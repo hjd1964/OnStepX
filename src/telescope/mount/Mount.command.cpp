@@ -472,12 +472,12 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
       if (arcSecs >= 0 && arcSecs <= 3600) {
         if (parameter[0] == 'D') {
           settings.backlash.axis2 = arcsecToRad(arcSecs);
-          axis2.setBacklash(settings.backlash.axis2);
+          if (park.state != PS_PARKING) axis2.setBacklash(settings.backlash.axis2);
           nv().kv().put(nvKey, settings);
         } else
         if (parameter[0] == 'R') {
           settings.backlash.axis1 = arcsecToRad(arcSecs);
-          axis1.setBacklash(settings.backlash.axis1);
+          if (park.state != PS_PARKING) axis1.setBacklash(settings.backlash.axis1);
           nv().kv().put(nvKey, settings);
         } else *commandError = CE_CMD_UNKNOWN;
       } else *commandError = CE_PARAM_RANGE;

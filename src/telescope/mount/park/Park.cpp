@@ -22,6 +22,7 @@ void parkSignalWrapper() { park.signal(); }
 
 void Park::init() {
   nvKey = nv().kv().computeKey("PARK_SETTINGS");
+  nvKeyAxisPosition = nv().kv().computeKey("PARK_AXES");
   if (!nv().kv().getOrInit(nvKey, settings)) { DLF("WRN: Nv, init failed for PARK_SETTINGS"); }
   state = settings.state;
   if (!settings.saved) set(true);
@@ -120,8 +121,7 @@ CommandError Park::request() {
     nv().kv().put(nvKey, settings);
 
     // get the park coordinate ready
-    axis1.setBacklash(0.0L);
-    axis2.setBacklash(0.0L);
+    backlashEnable(false);
     Coordinate parkTarget;
     parkTarget.h = settings.position.h;
     parkTarget.d = settings.position.d;
@@ -135,9 +135,8 @@ CommandError Park::request() {
     if (parkTarget.pierSide == PIER_SIDE_WEST) e = goTo.request(parkTarget, PSS_WEST_ONLY, false);
 
     if (e != CE_NONE) {
+      backlashEnable(true);
       mount.tracking(wasTracking);
-      axis1.setBacklash(mount.settings.backlash.axis1);
-      axis2.setBacklash(mount.settings.backlash.axis2);
 
       state = priorParkState;
       settings.state = state;
@@ -156,8 +155,7 @@ void Park::requestAborted() {
   nv().kv().put(nvKey, settings);
   
   // restore backlash settings
-  axis1.setBacklash(mount.settings.backlash.axis1);
-  axis2.setBacklash(mount.settings.backlash.axis2);
+  backlashEnable(true);
   
 }
 
@@ -169,13 +167,26 @@ void Park::requestDone() {
       VLF("MSG: Mount, park sense state indicates success.");
     } else {
       DLF("WRN: Mount, park sense state failed!");
-      axis1.setBacklash(mount.settings.backlash.axis1);
-      axis2.setBacklash(mount.settings.backlash.axis2);
       state = PS_PARK_FAILED;
       settings.state = state;
       nv().kv().put(nvKey, settings);
     }
   #endif
+
+  // Keep the actual landed instrument coordinates, including Sync offsets and grid rounding.
+  // Write these before the parked state so an interrupted park cannot use a partial snapshot.
+  if (state != PS_PARK_FAILED && !mount.hasAbsoluteEncoders()) {
+    ParkAxisPosition position = {
+      axis1.getInstrumentCoordinateSteps(), axis2.getInstrumentCoordinateSteps(),
+      axis1.getStepsPerMeasure(), axis2.getStepsPerMeasure()
+    };
+    if (nv().kv().put(nvKeyAxisPosition, position) != KvPartition::Status::Ok) {
+      DLF("ERR: Mount, saving parked axis position failed");
+      state = PS_PARK_FAILED;
+      settings.state = state;
+      nv().kv().put(nvKey, settings);
+    }
+  }
 
   if (state != PS_PARK_FAILED) {
     #if DEBUG == VERBOSE
@@ -204,7 +215,29 @@ void Park::requestDone() {
     VLF("MSG: Mount, parking done");
   } else { DLF("ERR: Mount::parkFinish(), Parking failed"); }
 
+  backlashEnable(true);
   mount.enable(MOUNT_ENABLE_IN_STANDBY == ON);
+}
+
+void Park::backlashEnable(bool enable) {
+  if ((enable && !backlashDisabled) || (!enable && backlashDisabled)) return;
+
+  Axis* axes[2] = {&axis1, &axis2};
+  for (Axis* axis : axes) {
+    if (axis->motor->driverType != STEP_DIR) {
+      axis->setBacklash(enable ? (axis == &axis1 ? mount.settings.backlash.axis1 : mount.settings.backlash.axis2) : 0.0F);
+      continue;
+    }
+    // Stop any remaining takeup before changing the bookkeeping.
+    axis->motor->inBacklash = false;
+    axis->motor->setFrequencySteps(0.0F);
+    long coordinate = axis->getInstrumentCoordinateSteps();
+    if (enable) axis->motor->enableBacklash(); else axis->motor->disableBacklash();
+    axis->setInstrumentCoordinateSteps(coordinate);
+    axis->motor->resetTargetToMotorPosition();
+    if (enable) axis->setBacklash(axis == &axis1 ? mount.settings.backlash.axis1 : mount.settings.backlash.axis2);
+  }
+  backlashDisabled = !enable;
 }
 
 // returns a parked telescope to operation
@@ -244,6 +277,14 @@ CommandError Park::restore(bool withTrackingOn) {
 
   if (!mount.hasAbsoluteEncoders()) {
 
+    ParkAxisPosition position = {};
+    KvPartition::Status positionStatus = KvPartition::Status::NotFound;
+    if (state == PS_PARKED) positionStatus = nv().kv().get(nvKeyAxisPosition, position);
+    if (positionStatus != KvPartition::Status::Ok && positionStatus != KvPartition::Status::NotFound) {
+      DLF("ERR: Mount, reading parked axis position failed");
+      return CE_SLEW_ERR_UNSPECIFIED;
+    }
+
     // reset the mount, zero backlash
     CommandError e = home.reset();
     if (e != CE_NONE) {
@@ -274,8 +315,24 @@ CommandError Park::restore(bool withTrackingOn) {
     if (transform.mountType == ALTALT) transform.equToAa(&parkTarget);
 
     transform.mountToInstrument(&parkTarget, &a1, &a2);
-    axis1.setInstrumentCoordinatePark(a1);
-    axis2.setInstrumentCoordinatePark(a2);
+    if (positionStatus == KvPartition::Status::Ok &&
+        position.axis1StepsPerMeasure > 0.0 && position.axis2StepsPerMeasure > 0.0) {
+      // Do not round the landed position onto a new grid after resetting the counters.
+      long steps1 = position.axis1Steps;
+      long steps2 = position.axis2Steps;
+      if (position.axis1StepsPerMeasure != axis1.getStepsPerMeasure()) {
+        steps1 = lround((position.axis1Steps/position.axis1StepsPerMeasure)*axis1.getStepsPerMeasure());
+      }
+      if (position.axis2StepsPerMeasure != axis2.getStepsPerMeasure()) {
+        steps2 = lround((position.axis2Steps/position.axis2StepsPerMeasure)*axis2.getStepsPerMeasure());
+      }
+      axis1.setInstrumentCoordinateSteps(steps1);
+      axis2.setInstrumentCoordinateSteps(steps2);
+    } else {
+      // Compatibility for parks saved before the landed-position record was introduced.
+      axis1.setInstrumentCoordinatePark(a1);
+      axis2.setInstrumentCoordinatePark(a2);
+    }
     mount.captureNominalIndexPositions();
 
     // restore the saved PEC index only when the mount was actually parked

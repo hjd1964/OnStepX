@@ -23,6 +23,14 @@ typedef struct ParkSettings {
   ParkState    state;
   long         wormSensePositionSteps; // worm position from the PEC index at park, plus one; 0 if not known
 } ParkSettings;
+
+// Saved separately so existing PARK_SETTINGS records and the configured destination stay intact.
+typedef struct ParkAxisPosition {
+  long axis1Steps;
+  long axis2Steps;
+  double axis1StepsPerMeasure;
+  double axis2StepsPerMeasure;
+} ParkAxisPosition;
 #pragma pack()
 
 class Park {
@@ -57,11 +65,16 @@ class Park {
     ParkSettings settings = {{0, 0, PIER_SIDE_NONE}, false, PS_UNPARKED, 0};
 
   private:
+    // Fold backlash into the pulse count during parking without changing coordinates.
+    void backlashEnable(bool enable);
+    bool backlashDisabled = false;
+
     uint8_t parkSenseHandle = 0;
     uint8_t parkSignalHandle = 0;
     bool wasTracking = false;
     
     uint32_t nvKey;
+    uint32_t nvKeyAxisPosition;
 };
 
 extern Park park;

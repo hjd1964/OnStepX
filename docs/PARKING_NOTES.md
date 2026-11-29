@@ -14,6 +14,34 @@ coordinate basis.
 
 An accepted park command means the operation started, not that parking finished.
 
+Step/dir parking rounds the pulse position to a four-full-step electrical cycle,
+using the tracking microstep resolution. Residual backlash is included in that
+pulse position without changing the pointing coordinates. Use zero axis target
+tolerance when exact arrival on this grid is required; nonzero goto tolerances
+can stop the slew short of the rounded target.
+
+When relying on this step/dir parking scheme, do not use reset/home to re-zero
+the motor counters at an arbitrary position after driver initialization. A
+software counter reset, such as `:hF#` or a counter reset after a home-sensor
+search, does not reset the driver's internal sequencer. Disabling and enabling
+the driver also does not establish a new sequencer zero. Preserving PEC's worm
+index across a reset does not preserve this electrical-phase reference.
+
+Physically returning to the original home is fine when resetting the counters
+then leaves the original zero unchanged. More generally, a counter adjustment
+by a whole number of four-full-step electrical cycles preserves the reference.
+Home operations that retain the motor counters do not break this relationship.
+
+Backlash remains disabled throughout the parking move, including when
+`GUIDE_DISABLE_BACKLASH` is ON. Backlash setting changes made during parking are
+saved immediately and applied when parking finishes or is aborted.
+
+After a successful park, the actual landed axis coordinates are saved separately
+as `PARK_AXES`; the configured destination remains unchanged. Unpark restores
+those coordinates directly instead of rounding them onto a new grid. Parks saved
+by older firmware use the previous restoration behavior until the next successful
+park records the landed position. The existing `PARK_SETTINGS` format is unchanged.
+
 While parking, goto requests return `4` (mount parked or parking) and leave
 parking running. Use `:Q#` to explicitly abort parking; once the axes stop, the
 mount is marked unparked.

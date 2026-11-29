@@ -120,7 +120,7 @@ CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, boo
     mount.tracking(true);
     firstGoto = false;
   }
-  guide.backlashEnableControl(true);
+  if (park.state != PS_PARKING) guide.backlashEnableControl(true);
 
   // allow slewing near target for Eq modes but disable for alt/az, parking, homing if encoders are not present
   nearDestinationRefineStages = 0;
