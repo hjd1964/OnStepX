@@ -247,9 +247,18 @@ So PEC playback is intentionally shifted slightly ahead in effect.
 ## During recording
 
 - guide contribution on axis1 is accumulated
+- elapsed motion at the old requested rate is accounted for before every RA
+  guide-rate change, including continuous guiding, timed pulses, and reversals
+- the PEC poll also flushes the elapsed interval before storing each ended slot
 - once per sidereal second, that accumulated correction is quantized into a
   small signed step value
 - that value becomes the PEC table entry for the second that has just ended
+
+The guide clock starts fresh when recording begins and is invalidated when PEC
+is disabled or recording is interrupted. Zero and wraparound values of
+`micros()` are valid timestamps. Fractional guide steps carry between slots.
+This measures requested guide motion; Axis application delay and physical motor
+response are not measured by this accounting.
 
 ## If this is not the first recording
 

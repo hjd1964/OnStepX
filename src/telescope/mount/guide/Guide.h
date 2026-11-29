@@ -90,6 +90,9 @@ class Guide {
     GuideSettings settings = { GR_HALF, GR_20X, GR_20X };
 
   private:
+    // preserve elapsed PEC guide motion before changing the RA correction rate
+    void setRateAxis1(float rate);
+
     // apply the guide duration policy, including the safety limit used while soft limits are disabled
     void finalizeTimeLimit(unsigned long &guideTimeLimit);
 

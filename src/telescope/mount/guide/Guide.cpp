@@ -15,6 +15,7 @@
 #include "../goto/Goto.h"
 #include "../home/Home.h"
 #include "../park/Park.h"
+#include "../pec/Pec.h"
 #include "../home/Home.h"
 #include "../limits/Limits.h"
 #include "../startupAuthority/StartupAuthority.h"
@@ -43,6 +44,15 @@ void Guide::init() {
   if (taskHandle) { VLF("success"); } else { VLF("FAILED!"); }
 }
 
+// All RA correction-rate changes account for the old interval first, including
+// continuous low-rate guiding, timed pulses, reversals, and transitions to slews.
+void Guide::setRateAxis1(float rate) {
+  #if AXIS1_PEC == ON
+    pec.accumulateGuideSteps();
+  #endif
+  rateAxis1 = rate;
+}
+
 // start guide at a given direction and rate on Axis1
 CommandError Guide::startAxis1(GuideAction guideAction, GuideRateSelect rateSelect, unsigned long guideTimeLimit, bool pulseGuide) {
   if (guideAction == GA_NONE) return CE_NONE;
@@ -69,11 +79,11 @@ CommandError Guide::startAxis1(GuideAction guideAction, GuideRateSelect rateSele
   if (usePulseGuide) {
     backlashEnableControl(false);
     state = GU_PULSE_GUIDE;
-    if (guideAction == GA_REVERSE) { VF("MSG: Guide, Axis1 rev @"); rateAxis1 = -rate; } else { VF("MSG: Guide, Axis1 fwd @"); rateAxis1 = rate; }
+    if (guideAction == GA_REVERSE) { VF("MSG: Guide, Axis1 rev @"); setRateAxis1(-rate); } else { VF("MSG: Guide, Axis1 fwd @"); setRateAxis1(rate); }
     V(rate); VL("X");
     mount.update();
   } else {
-    rateAxis1 = 0.0F;
+    setRateAxis1(0.0F);
     state = GU_GUIDE;
     backlashEnableControl(true);
     if (rateSelect != GR_CUSTOM) {
@@ -93,7 +103,7 @@ void Guide::stopAxis1(GuideAction stopDirection, bool abort) {
 
   if (guideActionAxis1 > GA_BREAK || axis1.isSlewing() || rateAxis1 != 0.0F) {
     if (stopDirection != GA_BREAK && guideActionAxis1 > GA_BREAK && guideActionAxis1 != stopDirection && guideActionAxis1 != GA_HOME) return;
-    rateAxis1 = 0.0F;
+    setRateAxis1(0.0F);
     // Stop the actual slew even if a pulse left a nonzero correction rate.
     if (axis1.isSlewing()) {
       guideActionAxis1 = GA_BREAK;

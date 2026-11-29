@@ -37,6 +37,9 @@ class Pec {
       void init();
       void poll();
 
+      // account for elapsed guiding before changing guide.rateAxis1, or closing a recording slot
+      void accumulateGuideSteps();
+
       // worm position, in steps from the index plus one, or 0 if the index isn't known
       // for keeping the index across a reset of axis1's motor step count (park, unpark and home)
       long getWormPosition();
@@ -74,6 +77,7 @@ class Pec {
       long     wormRotationElapsedSeconds = 0;    // seconds counted since wormRotationStartTimeFs
       long     wormRotationSeconds      = 0;      // time for a worm rotation, in seconds
       unsigned long accGuideStartTime   = 0;
+      bool     accGuideTimeValid        = false;  // micros() can legitimately be zero or wrap
 
       double   accGuideAxis1            = 0.0L;
       float    accBlendAxis1            = 0.0F;   // rounding left over from the weighted average, in steps

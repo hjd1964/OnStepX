@@ -144,7 +144,12 @@
 
     #endif
 
-    if (settings.state == PEC_NONE) { rate = 0.0F; return; }
+    if (settings.state == PEC_NONE) {
+      accGuideTimeValid = false;
+      accGuideStartTime = 0;
+      rate = 0.0F;
+      return;
+    }
     if (!wormSenseFirst) return;
 
     // worm step position corrected for any index found
@@ -193,6 +198,8 @@
         wormRotationElapsedSeconds = 0;
         accGuideAxis1 = 0.0L;
         accBlendAxis1 = 0.0F;
+        accGuideStartTime = micros();
+        accGuideTimeValid = true;
       }
     } else
     // and once the PEC data is all stored, indicate that it's valid and start using it
@@ -217,12 +224,8 @@
     if ((long)(lastFs - wormRotationStartTimeFs) >= lroundf((wormRotationElapsedSeconds + 1)*FRACTIONAL_SEC)) { wormRotationElapsedSeconds++; bufferIndex++; }
     bufferIndex = ((bufferIndex % wormRotationSeconds) + wormRotationSeconds) % wormRotationSeconds;
 
-    // accumulate guide steps for PEC
-    if (guide.rateAxis1 != 0.0F) {
-      if (accGuideStartTime != 0) accGuideAxis1 += stepsPerMicroSecond*(micros() - accGuideStartTime)*guide.rateAxis1;
-      accGuideStartTime = micros();
-      if (accGuideStartTime == 0) accGuideStartTime = 1;
-    } else accGuideStartTime = 0;
+    // Flush the current guide interval before storing the second that just ended.
+    accumulateGuideSteps();
 
     // falls in whenever the pecIndex changes, which is once a sidereal second
     if (bufferIndex != lastBufferIndex) {
@@ -276,6 +279,27 @@
     }
   }
 
+  // Integrate the old requested rate before Guide changes it. Polling also flushes
+  // this interval, so guide starts/stops/reversals between polls aren't lost.
+  void Pec::accumulateGuideSteps() {
+    bool recording = settings.state == PEC_RECORD && mount.isTracking() && guide.state <= GU_PULSE_GUIDE;
+    #if GOTO_FEATURE == ON
+      recording = recording && park.state == PS_UNPARKED && goTo.state == GS_NONE;
+    #endif
+    if (!recording) {
+      accGuideTimeValid = false;
+      accGuideStartTime = 0;
+      return;
+    }
+
+    unsigned long now = micros();
+    if (accGuideTimeValid) {
+      accGuideAxis1 += stepsPerMicroSecond*(unsigned long)(now - accGuideStartTime)*guide.rateAxis1;
+    }
+    accGuideStartTime = now;
+    accGuideTimeValid = true;
+  }
+
   // worm position, in steps from the index plus one, or 0 if the index isn't known
   long Pec::getWormPosition() {
     if (!wormSenseFirst || settings.wormRotationSteps <= 0) return 0;
@@ -294,6 +318,8 @@
 
   // disable PEC
   void Pec::disable() {
+    accGuideTimeValid = false;
+    accGuideStartTime = 0;
     #if (PEC_SENSE) != OFF
       // the index sensor isn't read while paused
       wormIndexStateValid = false;
