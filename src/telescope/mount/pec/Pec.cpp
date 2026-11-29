@@ -226,6 +226,8 @@
 
     // falls in whenever the pecIndex changes, which is once a sidereal second
     if (bufferIndex != lastBufferIndex) {
+      // the slot for the second that has just ended
+      long endedIndex = lastBufferIndex;
       lastBufferIndex = bufferIndex;
 
       // assume no change to tracking rate
@@ -233,7 +235,7 @@
       rate = 0.0F;
 
       if (settings.state == PEC_RECORD) {
-        // get guide steps taken from the accumulator
+        // get guide steps taken from the accumulator, during the second that has just ended
         int i = round(accGuideAxis1);
 
         // stay within +/- one sidereal rate for corrections
@@ -248,21 +250,21 @@
 
         // apply weighted average, carrying its rounding over to the next second so no steps are lost
         if (!firstRecording) {
-          float blend = (i + buffer[bufferIndex]*2)/3.0F + accBlendAxis1;
+          float blend = (i + buffer[endedIndex]*2)/3.0F + accBlendAxis1;
           i = lroundf(blend);
           if (i < -127) i = -127; else if (i >  127) i = 127;
           accBlendAxis1 = blend - i;
         }
 
-        buffer[bufferIndex] = i;
+        buffer[endedIndex] = i;
         playbackDirty = true;
       }
 
       if (settings.state == PEC_PLAY) {
-        // adjust one second before the value was recorded, an estimate of the latency between image acquisition and response
+        // play the next second's value, one second before it was recorded, an estimate of the latency between image acquisition and response
         // if sending values directly to OnStep from PECprep, etc. be sure to account for this
         // filtered, drift-corrected steps ahead or behind for this one-second slot
-        int j = bufferIndex - 1; if (j == -1) j += wormRotationSeconds;
+        int j = bufferIndex + 1; if (j == wormRotationSeconds) j = 0;
         float i = getPlaybackSteps(j);
         if (i >  stepsPerSiderealSecondI) i =  stepsPerSiderealSecondI;
         if (i < -stepsPerSiderealSecondI) i = -stepsPerSiderealSecondI;

@@ -230,12 +230,12 @@ consistent.
 ## During playback
 
 - PEC advances the buffer index once per sidereal second
-- it looks up the correction for the current worm segment
+- it computes the playback correction for the next worm segment
 - it applies that as a fractional tracking-rate offset
 
 ## One subtle detail
 
-- playback uses the correction from one second earlier than the current segment
+- playback uses the correction from one second ahead of the current segment
 
 The code comments describe this as a rough latency estimate between image
 acquisition and response.
@@ -249,7 +249,7 @@ So PEC playback is intentionally shifted slightly ahead in effect.
 - guide contribution on axis1 is accumulated
 - once per sidereal second, that accumulated correction is quantized into a
   small signed step value
-- that value becomes the PEC table entry for the current buffer slot
+- that value becomes the PEC table entry for the second that has just ended
 
 ## If this is not the first recording
 
