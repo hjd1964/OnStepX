@@ -193,6 +193,7 @@ Direction Motor::getDirection() {
 void Motor::disableBacklash() {
   noInterrupts();
   backlashAmountStepsStore = backlashAmountSteps;
+  backlashAmountSteps = 0;
   motorSteps += backlashSteps;
   backlashStepsStore = backlashSteps;
   backlashSteps = 0;
