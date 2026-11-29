@@ -71,13 +71,17 @@
         } else {
           VF("MSG: Mount, PEC allocated buffer "); V(bufferSize * (long)sizeof(*buffer)); VLF(" bytes");
 
-          bool bufferNeedsInit = true;
-          nvIv.readBytes(0, buffer, bufferSize);
-          for (int i = 0; i < bufferSize; i++) { if (buffer[i] != 0) bufferNeedsInit = false; }
-          if (bufferNeedsInit) {
-            for (int i = 0; i < bufferSize; i++) buffer[i] = 0; 
-            nvIv.writeBytes(0, buffer, bufferSize);
+          if (nvIv.readBytes(0, buffer, bufferSize) != NvVolume::Status::Ok) {
+            free(buffer);
+            buffer = nullptr;
+            bufferSize = 0;
+            settings.state = PEC_NONE;
+            settings.recorded = false;
+            initError.value = true;
+            DLF("ERR: Pec::init(), reading PEC data failed - PEC disabled");
+            return;
           }
+          playbackDirty = true;
 
           if (settings.state > PEC_RECORD) {
             settings.state = PEC_NONE;
@@ -196,7 +200,8 @@
       VLF("MSG: Mount, PEC recording complete switched to playing");
       settings.state = PEC_PLAY;
       settings.recorded = true;
-      cleanup();
+      // Apply the first playback correction now, even though the slot hasn't changed.
+      lastBufferIndex = -1;
     }
 
     // reset the buffer index to match the worm index
@@ -250,14 +255,15 @@
         }
 
         buffer[bufferIndex] = i;
+        playbackDirty = true;
       }
 
       if (settings.state == PEC_PLAY) {
         // adjust one second before the value was recorded, an estimate of the latency between image acquisition and response
         // if sending values directly to OnStep from PECprep, etc. be sure to account for this
-        // number of steps ahead or behind for this 1 second slot, up to +/-127
+        // filtered, drift-corrected steps ahead or behind for this one-second slot
         int j = bufferIndex - 1; if (j == -1) j += wormRotationSeconds;
-        int i = buffer[j];
+        float i = getPlaybackSteps(j);
         if (i >  stepsPerSiderealSecondI) i =  stepsPerSiderealSecondI;
         if (i < -stepsPerSiderealSecondI) i = -stepsPerSiderealSecondI;
         rate = i/stepsPerSiderealSecond;
@@ -306,62 +312,31 @@
     } 
   }
 
-  // applies low pass filter to smooth noise in PEC data and linear regression
-  void Pec::cleanup() {
-    VLF("MSG: Mount, applying low pass filter to PEC data");
-    int i,J1,J4,J9,J17;
-    for (int scc = 3; scc < wormRotationSeconds + 3; scc++) {
-      i = buffer[scc % wormRotationSeconds];
-
-      J1 = lroundf(i*0.01F);
-      J4 = lroundf(i*0.04F);
-      J9 = lroundf(i*0.09F);
-      J17 = lroundf(i*0.17F);
-      // Wrap the leftmost tap before taking the remainder; scc starts at 3.
-      int j = (scc - 4 + wormRotationSeconds) % wormRotationSeconds;
-      buffer[j] = buffer[j] + J1;
-      buffer[(scc - 3) % wormRotationSeconds] = (buffer[(scc - 3) % wormRotationSeconds]) + J4;
-      buffer[(scc - 2) % wormRotationSeconds] = (buffer[(scc - 2) % wormRotationSeconds]) + J9;
-      buffer[(scc - 1) % wormRotationSeconds] = (buffer[(scc - 1) % wormRotationSeconds]) + J17;
-      buffer[(scc    ) % wormRotationSeconds] = (buffer[(scc    ) % wormRotationSeconds]) - (J17+J17+J9+J9+J4+J4+J1+J1);
-      buffer[(scc + 1) % wormRotationSeconds] = (buffer[(scc + 1) % wormRotationSeconds]) + J17;
-      buffer[(scc + 2) % wormRotationSeconds] = (buffer[(scc + 2) % wormRotationSeconds]) + J9;
-      buffer[(scc + 3) % wormRotationSeconds] = (buffer[(scc + 3) % wormRotationSeconds]) + J4;
-      buffer[(scc + 4) % wormRotationSeconds] = (buffer[(scc + 4) % wormRotationSeconds]) + J1;
+  // Optional circular, symmetric binomial filter, spanning +/-PEC_FILTER seconds.
+  // Neither smoothing nor drift removal feeds back into recording.
+  float Pec::getPlaybackSteps(long index) {
+    if (wormRotationSeconds <= 0) return 0.0F;
+    if (playbackDirty) {
+      long sum = 0;
+      for (long i = 0; i < wormRotationSeconds; i++) sum += buffer[i];
+      playbackMean = (float)sum/wormRotationSeconds;
+      playbackDirty = false;
     }
 
-    // linear regression
-    VLF("MSG: Mount, applying linear regression to PEC data");
-    // the number of steps added should equal the number of steps subtracted (from the cycle)
-    // first, determine how far we've moved ahead or backward in steps
-    long stepsSum = 0; for (int scc = 0; scc < wormRotationSeconds; scc++) stepsSum += buffer[scc];
-
-    // this is the correction coefficient for a given location in the sequence
-    float Ccf = (float)stepsSum/wormRotationSeconds;
-
-    // now, apply the correction to the sequence to make the PEC adjustments null out
-    // this process was simulated in a spreadsheet and the roundoff error might leave us at +/- a step which is tacked on at the beginning
-    long lp2 = 0; stepsSum = 0; 
-    for (int scc = 0; scc < wormRotationSeconds; scc++) {
-      // the correction, "now"
-      long lp1 = lroundf(-scc*Ccf);
-      
-      // if the correction increases or decreases then add or subtract that many steps
-      buffer[scc] = buffer[scc] + (lp1 - lp2);
-
-      // sum the values for a final adjustment, if necessary
-      stepsSum += buffer[scc];
-      lp2 = lp1;
-    }
-    buffer[0] -= stepsSum;
-
-    // a reality check, make sure the buffer data looks good, if not forget it
-    if (stepsSum < -2 || stepsSum > 2) {
-      DF("ERR: Pec::cleanup(), linear regression residual "); D(stepsSum);
-      if (stepsSum > 2) { DLF(" > threshold of 2"); } else { DLF(" < threshold of -2"); }
-      settings.recorded = false;
-      settings.state = PEC_NONE;
-    }
+    #if PEC_FILTER > 0
+      long weightedSteps = 0;
+      int weight = 1;
+      for (int tap = 0; tap <= 2*PEC_FILTER; tap++) {
+        long slot = (index + tap - PEC_FILTER + wormRotationSeconds) % wormRotationSeconds;
+        weightedSteps += (long)weight*buffer[slot];
+        // Generate row 2*PEC_FILTER of Pascal's triangle without a coefficient buffer.
+        weight = weight*(2*PEC_FILTER - tap)/(tap + 1);
+      }
+      // Binomial weights sum to 2^(2*radius). Normalize before removing cycle drift.
+      return weightedSteps/(float)(1UL << (2*PEC_FILTER)) - playbackMean;
+    #else
+      return buffer[index] - playbackMean;
+    #endif
   }
 
 #endif

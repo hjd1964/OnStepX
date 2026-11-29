@@ -489,6 +489,10 @@
 #endif
 
 // PEC (max steps per degree 360000 * 360 degrees)
+#if PEC_FILTER < 0 || PEC_FILTER > 5
+  #error "Configuration (Config.h): Setting PEC_FILTER unknown, use 0 (off) or 1 to 5 (smoothing radius in seconds.)"
+#endif
+
 #if PEC_STEPS_PER_WORM_ROTATION < 0 || PEC_STEPS_PER_WORM_ROTATION > 129600000
   #error "Configuration (Config.h): Setting PEC_STEPS_PER_WORM_ROTATION unknown, use the value 0 to disable or 1 to 129600000 (steps.)"
 #endif

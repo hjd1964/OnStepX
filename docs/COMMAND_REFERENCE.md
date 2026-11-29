@@ -559,6 +559,12 @@ Object type codes written/read by library commands are:
 
 Available when PEC support is enabled for axis 1.
 
+PEC table reads, writes, and NV saves use the unsmoothed recording averages.
+Playback applies a circular binomial smoothing filter and removes the table mean
+without changing those stored values. `PEC_FILTER` sets the radius from 0 to 5
+sidereal seconds (default 4); 0 bypasses smoothing while retaining mean correction
+and rate limiting. Previously saved tables remain usable.
+
 | Command | Reply | Description |
 | --- | --- | --- |
 | `:GX91#` | `n#` | PEC analog value |

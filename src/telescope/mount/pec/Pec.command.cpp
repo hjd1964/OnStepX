@@ -152,6 +152,7 @@ bool Pec::command(char *reply, char *command, char *parameter, bool *suppressFra
         int8_t i = buffer[wormRotationSeconds - 1];
         memmove(&buffer[1], &buffer[0], wormRotationSeconds - 1);
         buffer[0] = i;
+        playbackDirty = true;
       } else
 
       // :WR-#      Move PEC Table back by one sidereal second
@@ -161,6 +162,7 @@ bool Pec::command(char *reply, char *command, char *parameter, bool *suppressFra
         int8_t i = buffer[0];
         memmove(&buffer[0], &buffer[1], wormRotationSeconds - 1);
         buffer[wormRotationSeconds - 1] = i;
+        playbackDirty = true;
       } else
 
       // :WR[n,sn]# Write PEC table entry for worm segment [n] (in sidereal seconds)
@@ -177,6 +179,7 @@ bool Pec::command(char *reply, char *command, char *parameter, bool *suppressFra
               if (convert.atoi2(parameter2, &j)) {
                 if (j >= -128 && j <= 127) {
                   buffer[i] = j;
+                  playbackDirty = true;
                   settings.recorded = true;
                 } else *commandError = CE_PARAM_RANGE;
               } else *commandError = CE_PARAM_FORM;
@@ -217,6 +220,7 @@ bool Pec::command(char *reply, char *command, char *parameter, bool *suppressFra
       //            Return: Nothing
       if (parameter[1] == 'Z') {
         for (int i = 0; i < bufferSize; i++) buffer[i] = 0;
+        playbackDirty = true;
         settings.state = PEC_NONE;
         settings.recorded = false;
         nv().kv().put("PEC_SETTINGS", settings);

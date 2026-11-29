@@ -51,8 +51,8 @@ class Pec {
       // disable PEC
       void disable();
 
-      // applies low pass filter to smooth noise in PEC data and linear regression
-      void cleanup();
+      // smooth and remove drift for playback without modifying the raw table
+      float getPlaybackSteps(long index);
     #endif
   
     double    stepsPerSiderealSecond    = 0.0L;
@@ -77,11 +77,13 @@ class Pec {
 
       double   accGuideAxis1            = 0.0L;
       float    accBlendAxis1            = 0.0F;   // rounding left over from the weighted average, in steps
+      float    playbackMean             = 0.0F;   // raw table's mean correction, in steps per second
+      bool     playbackDirty            = true;   // recalculate the mean after recording or editing
 
       bool     bufferStart              = false;
       long     bufferIndex              = 0;      // index into the pec buffer
       long     lastBufferIndex          = 0;      // buffer index at the last once a second update
-      int8_t*  buffer;
+      int8_t*  buffer;                            // unsmoothed per-second corrections, also used for averaging and NV
     #endif
 
     IvPartition nvIv;

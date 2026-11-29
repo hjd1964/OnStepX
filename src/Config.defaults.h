@@ -816,6 +816,9 @@
 #ifndef PEC_BUFFER_SIZE_LIMIT
 #define PEC_BUFFER_SIZE_LIMIT         720                         // fixed PEC buffer maximum size
 #endif
+#ifndef PEC_FILTER
+#define PEC_FILTER                    4                           // playback smoothing radius, 0=off or +/-1 to 5 sidereal seconds
+#endif
 #ifndef PEC_SENSE
 #define PEC_SENSE                     OFF
 #endif
