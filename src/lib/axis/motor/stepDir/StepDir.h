@@ -91,7 +91,7 @@ class StepDirMotor : public Motor {
     inline int getStepsPerStepSlewing() { return driver->getMicrostepRatio(); }
 
     // microstep sequencer steps
-    int getSequencerSteps() { return driver->getMicrostepMode(); };
+    int getSequencerSteps() override { return driver->getMicrostepMode(); };
 
     // set slewing state (hint that we are about to slew or are done slewing)
     void setSlewing(bool state);
