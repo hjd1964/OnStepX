@@ -88,9 +88,6 @@
           if (!settings.recorded) settings.state = PEC_NONE;
 
           #if (PEC_SENSE) == OFF
-            #if GOTO_FEATURE == ON
-              park.settings.wormSensePositionSteps = 0;
-            #endif
             settings.state = PEC_NONE;
           #else
             VLF("MSG: Mount, PEC adding sense");
@@ -269,6 +266,22 @@
       // apply the new rate now, not at the mount's next once a second update
       if (rate != lastRate) mount.update();
     }
+  }
+
+  // worm position, in steps from the index plus one, or 0 if the index isn't known
+  long Pec::getWormPosition() {
+    if (!wormSenseFirst || settings.wormRotationSteps <= 0) return 0;
+    long steps = (axis1.getMotorPositionSteps() - wormSenseSteps) % settings.wormRotationSteps;
+    if (steps < 0) steps += settings.wormRotationSteps;
+    return steps + 1;
+  }
+
+  // puts the index back so the worm is at this position, after the motor step count was reset
+  void Pec::setWormPosition(long value) {
+    if (value <= 0 || value > settings.wormRotationSteps) return;
+    wormSenseSteps = axis1.getMotorPositionSteps() - (value - 1);
+    wormSenseFirst = true;
+    VLF("MSG: Mount, PEC index position restored");
   }
 
   // disable PEC
