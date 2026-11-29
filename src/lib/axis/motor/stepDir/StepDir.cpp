@@ -390,7 +390,7 @@ void StepDirMotor::stopStepTimerAndClearPulse() {
   digitalWriteF(Pins->step, stepClr);
 }
 
-// clears backlash/state, sets microstep tracking, etc.
+// restore tracking pulse generation without changing position or backlash state
 void StepDirMotor::resetToTrackingBaseline() {
   if (taskHandle) tasks.setCallback(taskHandle, callback);
 
@@ -398,10 +398,6 @@ void StepDirMotor::resetToTrackingBaseline() {
   // clear any pending synthetic motion state
   step = 0;
   takeStep = false;
-
-  // clear backlash state so next start is “clean”
-  inBacklash = false;
-  backlashSteps = 0;
 
   interrupts();
 
