@@ -278,9 +278,9 @@ CommandError Park::restore(bool withTrackingOn) {
     axis2.setInstrumentCoordinatePark(a2);
     mount.captureNominalIndexPositions();
 
-    // the motor hasn't moved since park, so put the PEC index back where it was
+    // restore the saved PEC index only when the mount was actually parked
     #if AXIS1_PEC == ON
-      pec.setWormPosition(settings.wormSensePositionSteps);
+      if (state == PS_PARKED) pec.setWormPosition(settings.wormSensePositionSteps);
     #endif
 
     VF("MSG: Mount, unpark axis1 motor position "); VL(axis1.getMotorPositionSteps());
