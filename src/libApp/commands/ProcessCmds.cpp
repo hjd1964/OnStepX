@@ -47,12 +47,12 @@
   #define L_CE_UNK                     "unknown"
 
   static const char commandErrorStr[26][25] = {
-  L_CE_NONE, L_CE_1, L_CE_0, L_CE_CMD_UNKNOWN, L_CE_REPLY_UNKNOWN, L_CE_PARAM_RANGE,
+  L_CE_NONE, L_CE_0, L_CE_CMD_UNKNOWN, L_CE_REPLY_UNKNOWN, L_CE_PARAM_RANGE,
   L_CE_PARAM_FORM, L_CE_ALIGN_FAIL, L_CE_ALIGN_NOT_ACTIVE, L_CE_NOT_PARKED_OR_AT_HOME,
   L_CE_PARKED, L_CE_PARK_FAILED, L_CE_NOT_PARKED, L_CE_NO_PARK_POSITION_SET, L_CE_SLEW_FAIL,
   L_CE_LIBRARY_FULL, L_CE_SLEW_ERR_BELOW_HORIZON, L_CE_SLEW_ERR_ABOVE_OVERHEAD,
   L_CE_SLEW_ERR_IN_STANDBY, L_CE_SLEW_ERR_IN_PARK, L_CE_SLEW_ERR_SLEW, L_CE_SLEW_ERR_OUTSIDE_LIMITS,
-  L_CE_SLEW_ERR_HARDWARE_FAULT, L_CE_MOUNT_IN_MOTION, L_CE_SLEW_ERR_UNSPECIFIED, L_CE_UNK
+  L_CE_SLEW_ERR_HARDWARE_FAULT, L_CE_MOUNT_IN_MOTION, L_CE_SLEW_ERR_UNSPECIFIED, L_CE_UNK, L_CE_1
   };
 #endif
 
@@ -115,7 +115,17 @@ void CommandProcessor::poll() {
   if (!serialReady) { delay(200); SerialPort.begin(serialBaud); serialReady = true; }
 
   unsigned long tout = micros() + 500;
-  while (SerialPort.available()) { char c = SerialPort.read(); buffer.add(c); if (buffer.ready() || (long)(micros() - tout) > 0) break; }
+  while (true) {
+    bool newClient = false;
+    int count = SerialPort.available(newClient);
+    // Reset partial and overflowed frames even when the new client has no data yet.
+    if (newClient) buffer.flush();
+    if (count <= 0) break;
+    int c = SerialPort.read();
+    if (c < 0) break;
+    buffer.add((char)c);
+    if (buffer.ready() || (long)(micros() - tout) > 0) break;
+  }
 
   if (buffer.ready()) {
     char reply[80] = "";
@@ -148,18 +158,18 @@ void CommandProcessor::poll() {
       if (DEBUG_ECHO_COMMANDS_CH == channel) {
     #endif
     #if DEBUG_ECHO_COMMANDS != OFF
-      if (DEBUG_ECHO_COMMANDS == ON || commandError > CE_0) {
+      if (DEBUG_ECHO_COMMANDS == ON || (commandError > CE_0 && commandError != CE_1)) {
         DF("MSG: cmd"); D(channel); D(" = "); D(buffer.getCmd()); D(buffer.getParameter()); DF(", reply = "); D(reply);
       }
     #endif
     if (commandError != CE_NULL) {
       lastCommandError = commandError;
       #if DEBUG_ECHO_COMMANDS != OFF
-        if (commandError > CE_0) { DF(", Error "); D(commandErrorStr[commandError]); }
+        if (commandError > CE_0 && commandError != CE_1) { DF(", Error "); D(commandErrorStr[commandError]); }
       #endif
     }
     #if DEBUG_ECHO_COMMANDS != OFF
-      if (DEBUG_ECHO_COMMANDS == ON || commandError > CE_0) { DL(""); }
+      if (DEBUG_ECHO_COMMANDS == ON || (commandError > CE_0 && commandError != CE_1)) { DL(""); }
     #endif
     #ifdef DEBUG_ECHO_COMMANDS_CH
       }
@@ -190,19 +200,19 @@ CommandError CommandProcessor::command(char *reply, char *command, char *paramet
   //            Returns: 1 (at the current baud rate and then changes to the new rate for further communication)
   if (command[0] == 'S' && command[1] == 'B') {
     int rate = parameter[0] - '0';
-    if (parameter[0] == 'A') {
+    if (parameter[0] == 'A' && parameter[1] == 0) {
       SerialPort.print("1");
       tasks.yield(50);
       SerialPort.begin(230400);
       *numericReply = false;
     } else
-    if (parameter[0] == 'B') {
+    if (parameter[0] == 'B' && parameter[1] == 0) {
       SerialPort.print("1");
       tasks.yield(50);
       SerialPort.begin(460800);
       *numericReply = false;
     } else
-    if (rate >= 0 && rate <= 9) {
+    if (rate >= 0 && rate <= 9 && parameter[1] == 0) {
       const static long baud[10] = {115200, 56700, 38400, 28800, 19200, 14400, 9600, 4800, 2400, 1200};
       SerialPort.print("1");
       tasks.yield(50);

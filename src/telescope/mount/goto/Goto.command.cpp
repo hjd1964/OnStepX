@@ -166,7 +166,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
     //            Returns: sDD*MM'SS.SSS# (high precision)
     if (command[1] == 'a' && (parameter[0] == 'H' || parameter[0] == 'l') && parameter[1] == 0) {
       if (parameter[0] == 'H') precisionMode = PM_HIGHEST;
-      convert.doubleToHms(reply, radToDeg(gotoTarget.a), false, precisionMode);
+      convert.doubleToDms(reply, radToDeg(gotoTarget.a), false, true, precisionMode);
       *numericReply = false;
     } else
 
