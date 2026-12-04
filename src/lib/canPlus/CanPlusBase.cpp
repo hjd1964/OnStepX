@@ -29,7 +29,8 @@ int CanPlus::write(uint8_t byte) {
 
 int CanPlus::write(const uint8_t *buffer, size_t size) {
   if (!ready) return 0;
-  if (sendCount < 0 || size < 1 || sendCount + size > 8) return 0;
+  if (!buffer || sendCount < 0 || sendCount > 8 || size < 1) return 0;
+  if (size > (size_t)(8 - sendCount)) return 0;
 
   for (unsigned int i = 0; i < size; i++) { if (!write(buffer[i])) return 0; }
   return size;

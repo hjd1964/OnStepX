@@ -31,6 +31,8 @@ static twai_timing_config_t timingFromBaud() {
 }
 
 void CanPlusESP32::init() {
+  if (ready) return;
+
   VF("MSG: CanPlus, CAN_ESP32 (TWAI) Start... ");
 
   // General config: NORMAL mode means we transmit and ACK others.
@@ -65,9 +67,6 @@ void CanPlusESP32::init() {
     return;
   }
 
-  twaiReady = true;
-  ready = true;
-
   VLF("success");
 
   VF("MSG: CanPlus, start callback monitor task (rate "); V(CAN_RECV_RATE_MS);
@@ -80,7 +79,13 @@ void CanPlusESP32::init() {
 
   } else {
     VLF("FAILED!");
+    twai_stop();
+    twai_driver_uninstall();
+    return;
   }
+
+  twaiReady = true;
+  ready = true;
 }
 
 int CanPlusESP32::writePacket(int id, const uint8_t *buffer, size_t size) {
@@ -127,6 +132,8 @@ int CanPlusESP32::writePacketRtr(int id, size_t dlc) {
 }
 
 void CanPlusESP32::rxBurst(uint32_t periodUs) {
+  if (!ready || !burst) return;
+
   const uint32_t now = micros();
   const uint32_t until = now + periodUs;
 
@@ -158,19 +165,16 @@ void CanPlusESP32::poll() {
     esp_err_t err = twai_receive(&msg, 0);  // non-blocking
     if (err != ESP_OK) break;
 
-    // drop extended IDs (unless you want to support them)
-    if (msg.extd) { rx_drop_ext++; continue; }
-    // drop RTR frames (unless you want them)
-    if (msg.rtr)  { rx_drop_rtr++; continue; }
-    // DLC sanity
-    if (msg.data_length_code < 1 || msg.data_length_code > 8) { rx_drop_len++; continue; }
+    if (msg.extd) { rx_drop_ext++; }
+    else if (msg.rtr) { rx_drop_rtr++; }
+    else if (msg.data_length_code < 1 || msg.data_length_code > 8) { rx_drop_len++; }
+    else {
+      rx_ok++;
+      callbackProcess((int)(msg.identifier & 0x7FF), (uint8_t*)msg.data, msg.data_length_code);
+      debugStatus();
+    }
 
-    rx_ok++;
-
-    callbackProcess((int)(msg.identifier & 0x7FF), (uint8_t*)msg.data, msg.data_length_code);
-
-    debugStatus();
-
+    // Discarding a frame also consumes the polling task's time budget.
     if ((uint32_t)(micros() - start) > budgetUs) break;
   }
 }

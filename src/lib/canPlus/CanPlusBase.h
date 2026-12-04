@@ -47,7 +47,7 @@ class CanPlus {
     virtual int endPacket();
     virtual int write(uint8_t byte);
     virtual int write(const uint8_t *buffer, size_t size);
-    virtual int writePacket(int id, const uint8_t *buffer, size_t size);
+    virtual int writePacket(int id, const uint8_t *buffer, size_t size) = 0;
     // RTR policy: supports sending RTR, but drops on receive
     virtual int writePacketRtr(int id, size_t dlc) { UNUSED(id); UNUSED(dlc); return 0; }
 

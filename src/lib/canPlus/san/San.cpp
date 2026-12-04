@@ -20,12 +20,14 @@ CanPlusSan::CanPlusSan() {
 }
 
 void CanPlusSan::init() {
-  CAN.setClockFrequency(CAN_SAN_CLOCK); 
+  if (ready) return;
+
+  CAN.setClockFrequency(CAN_SAN_CLOCK);
   CAN.setPins(CAN_RX_PIN, CAN_TX_PIN);
   VF("MSG: CanPlus, CAN Start... ");
   ready = CAN.begin(CAN_BAUD);
   if (ready) { VLF("success"); } else { VLF("FAILED!"); }
-  CAN.onReceive(onReceive);
+  if (ready) CAN.onReceive(onReceive);
 }
 
 int CanPlusSan::beginPacket(int id) {
@@ -111,7 +113,12 @@ IRAM_ATTR void CanPlusSan::poll(int packetSize) {
   uint8_t buffer[8] = {0};
   for (int i = 0; i < packetSize; i++) {
     int b = CAN.read();
-    buffer[i] = (b < 0) ? 0 : (uint8_t)b;
+    if (b < 0) {
+      rx_drop_len++;
+      while (CAN.available()) (void)CAN.read();
+      return;
+    }
+    buffer[i] = (uint8_t)b;
   }
   while (CAN.available()) (void)CAN.read();
 

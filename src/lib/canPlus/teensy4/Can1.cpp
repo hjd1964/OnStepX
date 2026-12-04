@@ -16,7 +16,13 @@ CanPlus1Teesny4::CanPlus1Teesny4() {
 }
 
 void CanPlus1Teesny4::init() {
-  VF("MSG: CanPlus, CAN_TEENSY4 CAN1 Start...");
+  if (ready) return;
+
+  VLF("MSG: CanPlus, CAN_TEENSY4 CAN1 Start...");
+  VF("MSG: CanPlus, start callback monitor task (rate "); V(CAN_RECV_RATE_MS); VF("ms priority 3)... ");
+  if (!tasks.add(CAN_RECV_RATE_MS, 0, true, 3, canT4Poll1, "SysCan1")) { VLF("FAILED!"); return; }
+  VLF("success");
+
   can1.begin();
   can1.setBaudRate(CAN_BAUD);
   can1.setMaxMB(16);
@@ -24,15 +30,6 @@ void CanPlus1Teesny4::init() {
   can1.enableFIFOInterrupt();
   can1.onReceive(canT4Recv1);
   ready = true;
-
-  if (ready) {
-    VLF("success");
-
-    VF("MSG: CanPlus, start callback monitor task (rate "); V(CAN_RECV_RATE_MS); VF("ms priority 3)... ");
-    if (tasks.add(CAN_RECV_RATE_MS, 0, true, 3, canT4Poll1, "SysCan1")) { VLF("success"); } else { VLF("FAILED!"); }
-  } else {
-    VLF("FAILED!");
-  }
 }
 
 int CanPlus1Teesny4::writePacket(int id, const uint8_t *buffer, size_t size) {
@@ -82,6 +79,7 @@ void CanPlus1Teesny4::poll(const CAN_message_t &msg) {
 }
 
 void CanPlus1Teesny4::events() {
+  if (!ready) return;
   can1.events();
 }
 

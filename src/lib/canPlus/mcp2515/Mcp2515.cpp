@@ -38,6 +38,8 @@ static inline can_bitrate_t toBitrate() {
 }
 
 void CanPlusMCP2515::init() {
+  if (ready) return;
+
   VF("MSG: CanPlus, CAN_MCP2515 (autowp) Start... ");
 
   #if CAN_INT_PIN != OFF
@@ -47,10 +49,10 @@ void CanPlusMCP2515::init() {
   SPI.begin();
   mcp2515.reset();
 
-  ready = (mcp2515.setBitrate(toBitrate(), CAN_MCP2515_CLOCK) == MCP2515::ERROR_OK);
-  if (ready) ready = (mcp2515.setNormalMode() == MCP2515::ERROR_OK);
+  bool configured = (mcp2515.setBitrate(toBitrate(), CAN_MCP2515_CLOCK) == MCP2515::ERROR_OK);
+  if (configured) configured = (mcp2515.setNormalMode() == MCP2515::ERROR_OK);
 
-  if (ready) {
+  if (configured) {
     VLF("success");
     VF("MSG: CanPlus, start callback monitor task (rate "); V(CAN_RECV_RATE_MS);
     VF("ms priority 3)... ");
@@ -59,8 +61,13 @@ void CanPlusMCP2515::init() {
 
       // setup the burst task disabled (period 0) and so it only runs once
       burst = tasks.add(0, 0, true, 3, canMcp2515Monitor, "CanBrst");
+      ready = true;
 
-    } else VLF("FAILED!");
+    } else {
+      VLF("FAILED!");
+      // Leave the controller in configuration mode until a retry gets the receive task.
+      mcp2515.reset();
+    }
   } else {
     VLF("FAILED!");
   }
@@ -96,6 +103,8 @@ int CanPlusMCP2515::writePacketRtr(int id, size_t dlc) {
 }
 
 void CanPlusMCP2515::rxBurst(uint32_t periodUs) {
+  if (!ready || !burst) return;
+
   const uint32_t now = micros();
   const uint32_t until = now + periodUs;
 
@@ -133,15 +142,16 @@ void CanPlusMCP2515::poll() {
     // If you're NOT using INT, this is your "no more frames" exit
     if (err != MCP2515::ERROR_OK) break;
 
-    if (frame.can_id & CAN_EFF_FLAG) { rx_drop_ext++; continue; }
-    if (frame.can_id & CAN_RTR_FLAG) { rx_drop_rtr++; continue; }
-
     const uint8_t dlc = frame.can_dlc;
-    if (dlc < 1 || dlc > 8) { rx_drop_len++; continue; }
+    if (frame.can_id & CAN_EFF_FLAG) { rx_drop_ext++; }
+    else if (frame.can_id & CAN_RTR_FLAG) { rx_drop_rtr++; }
+    else if (dlc < 1 || dlc > 8) { rx_drop_len++; }
+    else {
+      rx_ok++;
+      callbackProcess((int)(frame.can_id & CAN_SFF_MASK), frame.data, dlc);
+    }
 
-    rx_ok++;
-    callbackProcess((int)(frame.can_id & CAN_SFF_MASK), frame.data, dlc);
-
+    // Discarding a frame also consumes the polling task's time budget.
     if ((uint32_t)(micros() - start) > budgetUs) break;
   }
 }
