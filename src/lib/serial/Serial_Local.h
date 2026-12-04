@@ -15,6 +15,7 @@ class SerialLocal : public Stream {
     void setTimeout(long timeMs) { UNUSED(timeMs); }
 
     // sends a command for processing
+    // leaves queued commands unchanged if the full string will not fit
     void transmit(const char *data);
 
     // receive has the last commands response, if one exists
@@ -23,6 +24,7 @@ class SerialLocal : public Stream {
     int read(void);
 
     inline int receiveAvailable() {
+      if (!initialized) return 0;
       #ifdef ESP32
         xSemaphoreTake(mutex, portMAX_DELAY);
       #endif
@@ -43,6 +45,7 @@ class SerialLocal : public Stream {
     }
 
     inline int available(void) { 
+      if (!initialized) return 0;
       #ifdef ESP32
         xSemaphoreTake(mutex, portMAX_DELAY);
       #endif
@@ -58,13 +61,13 @@ class SerialLocal : public Stream {
     }
 
     inline int peek(void) {
-      if (!available()) return -1;
+      if (!initialized) return -1;
 
       #ifdef ESP32
         xSemaphoreTake(mutex, portMAX_DELAY);
       #endif
 
-      char c = recv_buffer[recv_head];
+      int c = recv_head != recv_tail ? (uint8_t)recv_buffer[recv_head] : -1;
 
       #ifdef ESP32
         xSemaphoreGive(mutex);
@@ -73,15 +76,25 @@ class SerialLocal : public Stream {
     }
 
     inline void flush(void) {
+      if (!initialized) return;
       #ifdef ESP32
         while (receiveAvailable()) { yield(); }
       #endif
     }
 
     inline size_t write(uint8_t data) {
+      // Responses are C strings; a queued NUL would strand all following bytes.
+      if (!initialized || data == 0) return 0;
       #ifdef ESP32
         xSemaphoreTake(mutex, portMAX_DELAY);
       #endif
+
+      if (((xmit_tail + 1) & 0b1111111) == xmit_index) {
+        #ifdef ESP32
+          xSemaphoreGive(mutex);
+        #endif
+        return 0;
+      }
 
       xmit_buffer[xmit_tail] = data;
       xmit_tail++;
@@ -95,7 +108,8 @@ class SerialLocal : public Stream {
     }
 
     size_t write(const uint8_t* data, size_t count) {
-      for (int i = 0; i < (int)count; i++) { if (!write(data[i])) return i; }
+      if (!data) return 0;
+      for (size_t i = 0; i < count; i++) { if (!write(data[i])) return i; }
       return count;
     }
 
@@ -107,6 +121,8 @@ class SerialLocal : public Stream {
     using Print::write;
 
   private:
+    bool initialized = false;
+
     char recv_buffer[256] = "";
     uint8_t recv_head = 0;
     uint8_t recv_tail = 0;
@@ -117,7 +133,7 @@ class SerialLocal : public Stream {
     uint8_t xmit_tail = 0;
     
     #ifdef ESP32
-      SemaphoreHandle_t mutex;
+      SemaphoreHandle_t mutex = nullptr;
     #endif
 };
 

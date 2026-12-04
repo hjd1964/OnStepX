@@ -3,6 +3,8 @@
 
 #include "SerialWrapper.h"
 
+uint16_t SerialWrapper::wrapperChannels = 0;
+
 #if SERIAL_A == HardSerial
   #undef SERIAL_A
   HardwareSerial HWSerialA(SERIAL_A_RX, SERIAL_A_TX);
@@ -29,7 +31,7 @@
 #endif
 
 SerialWrapper::SerialWrapper() {
-  static uint8_t channel = 0;
+  uint8_t channel = 0;
   #ifdef SERIAL_A
     if (!hasChannel(channel)) { thisChannel = channel; setChannel(channel); return; }
     channel++;
@@ -117,7 +119,8 @@ void SerialWrapper::begin(long baud) {
     if (isChannel(channel++)) SERIAL_ST4.begin(baud);
   #endif
   #ifdef SERIAL_BT
-    //if (isChannel(channel++)) SERIAL_BT.begin(SERIAL_BT_NAME); // started early in .ino file
+    // Bluetooth is started separately, but still occupies a channel.
+    channel++;
   #endif
   #ifdef SERIAL_PIP1
     if (isChannel(channel++)) SERIAL_PIP1.begin(9996, 10L*1000L, true);
@@ -213,7 +216,7 @@ size_t SerialWrapper::write(uint8_t data) {
   #endif
   UNUSED(data);
   UNUSED(channel);
-  return -1;
+  return 0;
 }
 
 size_t SerialWrapper::write(const uint8_t *data, size_t quantity) {
@@ -254,10 +257,13 @@ size_t SerialWrapper::write(const uint8_t *data, size_t quantity) {
   UNUSED(data);
   UNUSED(quantity);
   UNUSED(channel);
-  return -1;
+  return 0;
 }
 
-int SerialWrapper::available() {
+int SerialWrapper::available() { bool newClient; return available(newClient); }
+
+int SerialWrapper::available(bool &newClient) {
+  newClient = false;
   uint8_t channel = 0;
   #ifdef SERIAL_A
     if (isChannel(channel++)) return SERIAL_A.available();
@@ -278,16 +284,16 @@ int SerialWrapper::available() {
     if (isChannel(channel++)) return SERIAL_BT.available();
   #endif
   #ifdef SERIAL_PIP1
-    if (isChannel(channel++)) return SERIAL_PIP1.available();
+    if (isChannel(channel++)) return SERIAL_PIP1.available(newClient);
   #endif
   #ifdef SERIAL_PIP2
-    if (isChannel(channel++)) return SERIAL_PIP2.available();
+    if (isChannel(channel++)) return SERIAL_PIP2.available(newClient);
   #endif
   #ifdef SERIAL_PIP3
-    if (isChannel(channel++)) return SERIAL_PIP3.available();
+    if (isChannel(channel++)) return SERIAL_PIP3.available(newClient);
   #endif
   #ifdef SERIAL_SIP
-    if (isChannel(channel++)) return SERIAL_SIP.available();
+    if (isChannel(channel++)) return SERIAL_SIP.available(newClient);
   #endif
   #ifdef SERIAL_LOCAL
     if (isChannel(channel++)) return SERIAL_LOCAL.available();

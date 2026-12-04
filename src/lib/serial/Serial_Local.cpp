@@ -6,8 +6,11 @@
 #if defined(SERIAL_LOCAL_MODE) && SERIAL_LOCAL_MODE == ON
 
 void SerialLocal::begin(long baud) {
+  if (initialized) return;
+
   // init the buffers
   xmit_index = 0;
+  xmit_tail = 0;
   xmit_buffer[0] = 0;
   recv_head = 0;
   recv_tail = 0;
@@ -16,20 +19,27 @@ void SerialLocal::begin(long baud) {
 
   #ifdef ESP32
     mutex = xSemaphoreCreateMutex();
+    if (!mutex) { DLF("ERR: SerialLocal, couldn't get mutex!"); return; }
   #endif
+
+  initialized = true;
 }
 
 void SerialLocal::end() { }
 
 void SerialLocal::transmit(const char *data) {
+  if (!initialized) return;
   #ifdef ESP32
     xSemaphoreTake(mutex, portMAX_DELAY);
   #endif
 
-  int data_len = strlen(data);
-  for (int i = 0; i < data_len; i++) {
-    recv_buffer[recv_tail] = data[i];
-    recv_tail++;
+  size_t data_len = strlen(data);
+  uint8_t space = (uint8_t)(recv_head - recv_tail - 1);
+  if (data_len <= space) {
+    for (size_t i = 0; i < data_len; i++) {
+      recv_buffer[recv_tail] = data[i];
+      recv_tail++;
+    }
   }
 
   #ifdef ESP32
@@ -38,6 +48,7 @@ void SerialLocal::transmit(const char *data) {
 }
 
 char *SerialLocal::receive() {
+  if (!initialized) { xmit_result[0] = 0; return xmit_result; }
   #ifdef ESP32
     xSemaphoreTake(mutex, portMAX_DELAY);
   #endif
@@ -57,15 +68,15 @@ char *SerialLocal::receive() {
 }
 
 int SerialLocal::read(void) {
-  if (!available()) return -1;
+  if (!initialized) return -1;
 
   #ifdef ESP32
     xSemaphoreTake(mutex, portMAX_DELAY);
   #endif
 
   recv_buffer[recv_tail] = 0;
-  char c = recv_buffer[recv_head];
-  if (c) recv_head++;
+  int c = -1;
+  if (recv_head != recv_tail) c = (uint8_t)recv_buffer[recv_head++];
 
   #ifdef ESP32
     xSemaphoreGive(mutex);

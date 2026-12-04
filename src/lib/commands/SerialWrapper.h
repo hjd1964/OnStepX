@@ -14,8 +14,6 @@
 #endif
 #include "../serial/Serial_Local.h"
 
-static uint8_t _wrapper_channels = 0;
-
 #define isChannel(x) (x == thisChannel)
 
 class SerialWrapper : public Stream {
@@ -30,6 +28,8 @@ class SerialWrapper : public Stream {
     virtual size_t write(uint8_t);
     virtual size_t write(const uint8_t *, size_t);
     virtual int available(void);
+    // Also report whether this call accepted a new TCP client.
+    int available(bool &newClient);
     virtual int read(void);
     virtual int peek(void);
     virtual void flush(void);
@@ -39,12 +39,14 @@ class SerialWrapper : public Stream {
     inline size_t write(unsigned int n) { return write((uint8_t)n); }
     inline size_t write(int n) { return write((uint8_t)n); }
 
-    inline bool hasChannel(uint8_t channel) { return bitRead(_wrapper_channels, channel); }
-    inline void setChannel(uint8_t channel) { bitSet(_wrapper_channels, channel); }
-    inline void clrChannel(uint8_t channel) { bitClear(_wrapper_channels, channel); }
+    inline bool hasChannel(uint8_t channel) { return channel < 16 && bitRead(wrapperChannels, channel); }
+    inline void setChannel(uint8_t channel) { if (channel < 16) bitSet(wrapperChannels, channel); }
+    inline void clrChannel(uint8_t channel) { if (channel < 16) bitClear(wrapperChannels, channel); }
 
     using Print::write;
 
   private:
-    uint8_t thisChannel = 0;
+    // One allocation mask shared by all translation units; supports all 11 ports.
+    static uint16_t wrapperChannels;
+    uint8_t thisChannel = 0xFF;
 };
