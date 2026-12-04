@@ -12,9 +12,14 @@
 #define OPERATIONAL_MODE              OFF
 #endif
 
-// optional web-server
+// optional HTTP server support
 #ifndef WEB_SERVER
-#define WEB_SERVER                    OFF // ON for website at port 80
+#define WEB_SERVER                    OFF
+#endif
+
+// Create the default www server on port 80 unless the application opts out.
+#ifndef WEB_SERVER_DEFAULT_INSTANCE
+#define WEB_SERVER_DEFAULT_INSTANCE    WEB_SERVER
 #endif
 
 // optional LX200 command server IP channels 9996 to 9999 (listens to clients) used by SWS

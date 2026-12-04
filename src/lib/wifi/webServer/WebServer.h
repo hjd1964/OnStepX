@@ -16,10 +16,14 @@
   #endif
 
   #if defined(ESP32)
-    extern WebServer www;
+    #if WEB_SERVER_DEFAULT_INSTANCE == ON
+      extern WebServer www;
+    #endif
     #define sendContentAndClear(x) sendContent(x); x = "";
   #elif defined(ESP8266)
-    extern ESP8266WebServer www;
+    #if WEB_SERVER_DEFAULT_INSTANCE == ON
+      extern ESP8266WebServer www;
+    #endif
     #define sendContentAndClear(x) sendContent(x); x = ""; delay(1);
   #endif
 

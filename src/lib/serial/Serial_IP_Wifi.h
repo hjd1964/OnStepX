@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------------
-// Polling serial IP for ESP32
+// Polling serial IP for ESP32 and ESP8266
 #pragma once
 
 #include "../../Common.h"
@@ -26,6 +26,8 @@
 
       void flush(void);
       int available(void);
+      // Also report whether this call accepted a new TCP client.
+      int available(bool &newClient);
       int peek(void);
       int read(void);
       size_t write(uint8_t data);

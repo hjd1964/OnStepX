@@ -35,7 +35,8 @@
     if (!persist) {
       lastActivityTimeMs = millis();
       VF("MSG: Setup, start IPSerialClient monitor task (rate 1s priority 7)... ");
-      if (tasks.add(1000, 0, true, 7, pollIPClient, "PollIP")) { VLF("success"); } else { VLF("FAILED!"); }
+      monitorHandle = tasks.add(1000, 0, true, 7, pollIPClient, "PollIP");
+      if (monitorHandle) { VLF("success"); } else { VLF("FAILED!"); return false; }
     }
 
     active = true;
@@ -48,20 +49,20 @@
     cmdSvrClient.stop();
     VLF("MSG: IPSerialClient, connection to target closed");
 
-    tasks.remove(tasks.getHandleByName("PollIP"));
-  
-    WiFi.disconnect();
-    VLF("MSG: IPSerialClient, WiFi disconnected");
+    if (monitorHandle) tasks.remove(monitorHandle);
+    monitorHandle = 0;
 
     active = false;
   }
 
   bool IPSerialClient::isConnected() {
+    if (!active) return false;
     lastActivityTimeMs = millis();
     if (WiFi.status() == WL_CONNECTED) {
       if (!cmdSvrClient.connected()) {
         cmdSvrClient.stop();
         if (cmdSvrClient.connect(onStep, port)) {
+          cmdSvrClient.setNoDelay(true);
           VLF("MSG: IPSerialClient, connection to target restarted");
           return true;
         } else {
@@ -69,7 +70,7 @@
           return false;
         }
       } else return true;
-    } else { active = false; return false; }
+    } else return false;
   }
 
   void IPSerialClient::flush(void) {
@@ -109,6 +110,7 @@
   }
 
   void IPSerialClient::poll() {
+    if (!active || persist) return;
     if (millis() - lastActivityTimeMs > clientTimeoutMs && cmdSvrClient.connected()) cmdSvrClient.stop();
   }
 

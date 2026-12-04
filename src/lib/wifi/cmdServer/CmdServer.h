@@ -16,8 +16,9 @@
       WiFiServer *cmdSvr;
       WiFiClient cmdSvrClient;
 
-      char cmdBuffer[40];
+      char cmdBuffer[80];
       int cmdBufferPos;
+      bool cmdBufferOverflow;
 
       unsigned long clientTimeoutMs;
       unsigned long clientEndTimeMs;

@@ -37,10 +37,11 @@ bool WifiManager::init() {
       settings.accessPointEnabled = true;
     }
 
+    bool apStarted = false;
   TryAgain:
     if (settings.accessPointEnabled && !settings.stationEnabled) {
       VF("MSG: WiFi, starting Soft AP for SSID "); V(settings.ap.ssid); V(" PWD "); V(settings.ap.pwd); V(" CH "); VL(settings.ap.channel);
-      WiFi.softAP(settings.ap.ssid, settings.ap.pwd, settings.ap.channel);
+      apStarted = WiFi.softAP(settings.ap.ssid, settings.ap.pwd, settings.ap.channel);
       #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32C3)
         WiFi.setTxPower(WIFI_POWER_8_5dBm);
       #endif
@@ -56,7 +57,7 @@ bool WifiManager::init() {
     } else
     if (settings.accessPointEnabled && settings.stationEnabled) {
       VF("MSG: WiFi, starting Soft AP for SSID "); V(settings.ap.ssid); V(" PWD "); V(settings.ap.pwd); V(" CH "); VL(settings.ap.channel);
-      WiFi.softAP(settings.ap.ssid, settings.ap.pwd, settings.ap.channel);
+      apStarted = WiFi.softAP(settings.ap.ssid, settings.ap.pwd, settings.ap.channel);
       VF("MSG: WiFi, starting Station for SSID "); V(sta->ssid); V(" PWD "); VL(staPwd->password);
       WiFi.begin(sta->ssid, staPwd->password);
       #if defined(CONFIG_IDF_TARGET_ESP32S2) || defined(CONFIG_IDF_TARGET_ESP32C3)
@@ -65,10 +66,12 @@ bool WifiManager::init() {
       WiFi.mode(WIFI_AP_STA);
     }
 
+    if (settings.accessPointEnabled && !apStarted) { DLF("WRN: WiFi, starting Soft AP failed"); }
+
     // Keep command links responsive; ESP cores may enable modem sleep by default.
     #if !defined(WIFI_MANAGER_ALLOW_SLEEP)
       #if defined(ESP32)
-          WiFi.setSleep(false);
+        WiFi.setSleep(false);
       #elif defined(ESP8266)
         WiFi.setSleepMode(WIFI_NONE_SLEEP);
       #endif
@@ -84,7 +87,8 @@ bool WifiManager::init() {
       for (int i = 0; i < 8; i++) if (WiFi.status() != WL_CONNECTED) delay(1000); else break;
     }
 
-    if (settings.stationEnabled && WiFi.status() != WL_CONNECTED) {
+    const bool stationFailed = settings.stationEnabled && WiFi.status() != WL_CONNECTED;
+    if (stationFailed) {
 
       // if connection fails fall back to access-point mode
       if (settings.stationApFallback && !settings.accessPointEnabled) {
@@ -97,26 +101,34 @@ bool WifiManager::init() {
         goto TryAgain;
       }
 
-      // no fallback but the AP is still enabled
-      if (settings.accessPointEnabled) {
+      // No fallback is needed if the AP actually started.
+      if (apStarted) {
         active = true;
         VLF("MSG: WiFi, started AP but station failed");
       } else {
-        // the station failed to connect and the AP isn't enabled
+        // The station failed to connect and no AP is available.
         DLF("WRN: WiFi, starting station failed");
         WiFi.disconnect();
       }
     } else {
-      active = true;
+      // An enabled AP setting does not mean its interface started successfully.
+      active = apStarted || settings.stationEnabled;
+      if (!active) return false;
       VLF("MSG: WiFi, started");
+    }
 
+    // A working AP still needs name service when the station cannot connect.
+    if (active) {
       #if MDNS_SERVER == ON && !defined(ESP8266)
         sstrcpy(name, MDNS_NAME);
         strtohostname2(name);
         if (MDNS.begin(name)) { VF("MSG: WiFi, mDNS started for "); VL(name); } else { DF("WRN: WiFi, mDNS start FAILED for "); DL(name); }
+      #elif MDNS_CLIENT == ON && !defined(ESP8266)
+        // Start the resolver without registering a responder hostname.
+        if (mdns_init() == ESP_OK) { VLF("MSG: WiFi, mDNS client started"); } else { DLF("WRN: WiFi, mDNS client start FAILED"); }
       #endif
 
-      if (staNameLookup && strlen(wifiManager.sta->host) > 0) {
+      if (!stationFailed && staNameLookup && strlen(wifiManager.sta->host) > 0) {
         IPAddress ip;
         bool resolved = false;
         char name[32] = "";
@@ -147,14 +159,15 @@ bool WifiManager::init() {
           VF("MSG: WiFi, using gateway as target "); VL(IPAddress(wifiManager.sta->target).toString().c_str());
         }
       }
-
-      #if STA_AUTO_RECONNECT == true
-        if (settings.stationEnabled) {
-          VF("MSG: WiFi, start connection check task (rate 8s priority 7)... ");
-          if (tasks.add(8000, 0, true, 7, reconnectStationWrapper, "WifiChk")) { VLF("success"); } else { VLF("FAILED!"); }
-        }
-      #endif
     }
+
+    #if STA_AUTO_RECONNECT == true
+      if (active && settings.stationEnabled && !tasks.getHandleByName("WifiChk")) {
+        // Allow time for association and DHCP before starting another attempt.
+        VF("MSG: WiFi, start connection check task (rate 30s priority 7)... ");
+        if (tasks.add(30000, 0, true, 7, reconnectStationWrapper, "WifiChk")) { VLF("success"); } else { VLF("FAILED!"); }
+      }
+    #endif
   }
 
   return active;
@@ -162,9 +175,9 @@ bool WifiManager::init() {
 
 #if STA_AUTO_RECONNECT == true
   void WifiManager::reconnectStation() {
-    if (WiFi.status() != WL_CONNECTED) {
+    if (active && settings.stationEnabled && WiFi.status() != WL_CONNECTED) {
       VLF("MSG: WiFi, attempting reconnect");
-      WiFi.disconnect();
+      // disconnect() clears the saved station credentials on ESP8266.
       WiFi.reconnect();
     }
   }
@@ -177,9 +190,12 @@ void WifiManager::setStation(int number) {
 }
 
 void WifiManager::disconnect() {
+  #if STA_AUTO_RECONNECT == true
+    tasks.remove(tasks.getHandleByName("WifiChk"));
+  #endif
+  active = false;
   WiFi.disconnect();
   WiFi.softAPdisconnect(true);
-  active = false;
   VLF("MSG: WiFi, disconnected");      
 }
 

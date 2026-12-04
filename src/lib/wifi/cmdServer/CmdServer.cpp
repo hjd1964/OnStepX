@@ -10,6 +10,7 @@
     cmdSvr = nullptr;
     cmdBuffer[0] = 0;
     cmdBufferPos = 0;
+    cmdBufferOverflow = false;
     clientEndTimeMs = 0;
     this->clientTimeoutMs = clientTimeoutMs;
     this->persist = persist;
@@ -17,12 +18,14 @@
   }
 
   void CmdServer::begin() {
-    cmdSvr = new WiFiServer(port);
+    if (cmdSvr == nullptr) cmdSvr = new WiFiServer(port);
+    if (cmdSvr == nullptr) { DLF("ERR: CmdServer, couldn't allocate WiFi server!"); return; }
     cmdSvr->begin();
     cmdSvr->setNoDelay(true);
   }
 
   void CmdServer::handleClient() {
+    if (cmdSvr == nullptr) return;
     const unsigned long now = millis();
 
     // drop stale client socket (disconnected or timed out/hung)
@@ -34,6 +37,7 @@
       cmdSvrClient = WiFiClient();
       cmdBuffer[0] = 0;
       cmdBufferPos = 0;
+      cmdBufferOverflow = false;
     }
 
     // new client
@@ -43,6 +47,7 @@
         clientEndTimeMs = now + clientTimeoutMs;
         cmdBuffer[0] = 0;
         cmdBufferPos = 0;
+        cmdBufferOverflow = false;
       }
     }
 
@@ -54,16 +59,22 @@
       // get the data
       int c = cmdSvrClient.read();
       if (c < 0 || c > 255) break;
-      
-      // insert into the command buffer
-      cmdBuffer[cmdBufferPos] = (char)c;
-      cmdBufferPos++;
-      if (cmdBufferPos > 39) cmdBufferPos = 39;
+
+      // Reject the entire frame on overflow or NUL, then resynchronize at its terminator.
+      if (cmdBufferOverflow || c == 0 || cmdBufferPos >= (int)sizeof(cmdBuffer) - 1) {
+        cmdBufferOverflow = c != '#';
+        cmdBuffer[0] = 0;
+        cmdBufferPos = 0;
+        tasks.yield();
+        continue;
+      }
+
+      cmdBuffer[cmdBufferPos++] = (char)c;
       cmdBuffer[cmdBufferPos] = 0;
 
       // send cmd and pickup the response
       if (c == '#' || (strlen(cmdBuffer) == 1 && c == (char)6)) {
-        char result[40] = "";
+        char result[80] = "";
 
         onStep.processCommand(cmdBuffer, result, cmdTimeout); 
 
