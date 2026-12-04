@@ -405,6 +405,7 @@ CommandError Goto::validate() {
   // Homing also starts its own goto; competing requests must not abort it.
   if (home.state == HS_HOMING && state != GS_NONE) return CE_SLEW_IN_MOTION;
   if (state != GS_NONE)        return CE_SLEW_IN_SLEW;
+  guide.stopPulseGuides();
   if (guide.state != GU_NONE)  return CE_SLEW_IN_MOTION;
   if (mount.isSlewing())       return CE_SLEW_IN_MOTION;
   if (limits.isGotoError())    return CE_SLEW_ERR_OUTSIDE_LIMITS;

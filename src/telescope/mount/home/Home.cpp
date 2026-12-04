@@ -64,6 +64,7 @@ CommandError Home::request() {
     }
     if (!site.dateIsReady || !site.timeIsReady) return CE_SLEW_ERR_IN_STANDBY;
     if (goTo.state != GS_NONE) return CE_SLEW_IN_MOTION;
+    guide.stopPulseGuides();
     if (guide.state != GU_NONE) return CE_SLEW_IN_MOTION;
 
     failed = false;
@@ -258,6 +259,7 @@ CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoor
       return CE_SLEW_IN_MOTION;
     }
   #endif
+  guide.stopPulseGuides();
   if (guide.state != GU_NONE) {
     if (guide.state == GU_HOME_GUIDE) guide.stop();
     return CE_SLEW_IN_MOTION;

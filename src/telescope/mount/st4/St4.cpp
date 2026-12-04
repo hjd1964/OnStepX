@@ -6,6 +6,7 @@
 #ifdef MOUNT_PRESENT
 
 #include "../../../lib/tasks/OnTask.h"
+#include "../../../lib/gpioEx/GpioEx.h"
 
 #include "../../Telescope.h"
 #include "../Mount.h"
@@ -45,7 +46,9 @@
   }
 
   void serialSt4Wrapper() {
+    #if ST4_HAND_CONTROL == ON
     st4.pollSerial();
+    #endif
   }
 
   void St4::init() {
@@ -87,8 +90,8 @@
 
       // Smart Hand Controller activate
       if (!shcActive && st4Axis1Rev.hasTone() && st4Axis1Fwd.hasTone()) {
-        pinMode(ST4_DEC_S_PIN, OUTPUT);     // SerialST4 clock
-        pinMode(ST4_DEC_N_PIN, OUTPUT);     // SerialST4 data out
+        pinModeEx2(ST4_DEC_S_PIN, OUTPUT, LOW); // SerialST4 clock
+        pinModeEx2(ST4_DEC_N_PIN, OUTPUT, LOW); // SerialST4 data out
 
         serialST4.begin();
 
@@ -237,38 +240,59 @@
 
     if (mount.isEnabled()) {
       // guide E/W
-      bool pulseGuiding = GUIDE_SEPARATE_PULSE_RATE == ON && ST4_HAND_CONTROL != ON;
+      const bool pulseGuiding = ST4_HAND_CONTROL != ON;
       GuideAction st4GuideActionAxis1 = GA_BREAK;
       static GuideAction lastSt4GuideActionAxis1 = GA_BREAK;
+      static bool pulseGuidingAxis1 = false;
       if (st4Axis1Fwd.isDown() && st4Axis1Rev.isUp()) st4GuideActionAxis1 = GA_FORWARD;
       if (st4Axis1Rev.isDown() && st4Axis1Fwd.isUp()) st4GuideActionAxis1 = GA_REVERSE;
 
       if (st4GuideActionAxis1 != lastSt4GuideActionAxis1) {
         lastSt4GuideActionAxis1 = st4GuideActionAxis1;
         if (st4GuideActionAxis1 != GA_BREAK) {
+          GuideRateSelect rate = pulseGuiding && GUIDE_SEPARATE_PULSE_RATE == ON ? guide.settings.pulseRateSelect : guide.settings.axis1RateSelect;
+          if (pulseGuiding && rate > GR_1X) rate = GR_1X;
           #if ST4_HAND_CONTROL == ON && GOTO_FEATURE == ON
             if (goTo.isHomePaused()) goTo.homeContinue(); else
             if (goTo.state == GS_GOTO) goTo.abort(); else
           #endif
-          guide.startAxis1(st4GuideActionAxis1, pulseGuiding ? guide.settings.pulseRateSelect : guide.settings.axis1RateSelect, GUIDE_TIME_LIMIT*1000, pulseGuiding);
-        } else guide.stopAxis1();
+          pulseGuidingAxis1 = guide.startAxis1(st4GuideActionAxis1, rate, GUIDE_TIME_LIMIT*1000, pulseGuiding) == CE_NONE;
+        } else {
+          #if ST4_HAND_CONTROL == ON
+            guide.stopAxis1();
+          #else
+            // A rejected or preempted ST4 pulse cannot stop another motion.
+            if (pulseGuidingAxis1 && guide.activePulseGuide()) guide.stopAxis1();
+          #endif
+          pulseGuidingAxis1 = false;
+        }
       }
 
       // guide N/S
       GuideAction st4GuideActionAxis2 = GA_BREAK;
       static GuideAction lastSt4GuideActionAxis2 = GA_BREAK;
+      static bool pulseGuidingAxis2 = false;
       if (st4Axis2Fwd.isDown() && st4Axis2Rev.isUp()) st4GuideActionAxis2 = GA_FORWARD;
       if (st4Axis2Rev.isDown() && st4Axis2Fwd.isUp()) st4GuideActionAxis2 = GA_REVERSE;
 
       if (st4GuideActionAxis2 != lastSt4GuideActionAxis2) {
         lastSt4GuideActionAxis2 = st4GuideActionAxis2;
         if (st4GuideActionAxis2 != GA_BREAK) {
+          GuideRateSelect rate = pulseGuiding && GUIDE_SEPARATE_PULSE_RATE == ON ? guide.settings.pulseRateSelect : guide.settings.axis2RateSelect;
+          if (pulseGuiding && rate > GR_1X) rate = GR_1X;
           #if ST4_HAND_CONTROL == ON && GOTO_FEATURE == ON
             if (goTo.isHomePaused()) goTo.homeContinue(); else
             if (goTo.state == GS_GOTO) goTo.abort(); else
           #endif
-          guide.startAxis2(st4GuideActionAxis2, pulseGuiding ? guide.settings.pulseRateSelect : guide.settings.axis2RateSelect, GUIDE_TIME_LIMIT*1000, pulseGuiding);
-        } else guide.stopAxis2();
+          pulseGuidingAxis2 = guide.startAxis2(st4GuideActionAxis2, rate, GUIDE_TIME_LIMIT*1000, pulseGuiding) == CE_NONE;
+        } else {
+          #if ST4_HAND_CONTROL == ON
+            guide.stopAxis2();
+          #else
+            if (pulseGuidingAxis2 && guide.activePulseGuide()) guide.stopAxis2();
+          #endif
+          pulseGuidingAxis2 = false;
+        }
       }
 
     }

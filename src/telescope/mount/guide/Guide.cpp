@@ -253,6 +253,12 @@ void Guide::stop() {
   stopAxis2();
 }
 
+void Guide::stopPulseGuides() {
+  if (state != GU_PULSE_GUIDE) return;
+  stop();
+  poll();
+}
+
 // abort both axes of guide
 void Guide::abort() {
   if (state == GU_HOME_GUIDE) {
@@ -357,7 +363,7 @@ CommandError Guide::validate(int axis, GuideAction guideAction, bool pulseGuide)
   if (pulseGuide) {
     if (state >= GU_GUIDE || mount.isSlewing()) return CE_SLEW_IN_MOTION;
     #if GOTO_FEATURE == ON
-      if (goTo.state != GS_NONE) return CE_SLEW_IN_MOTION;
+      if (goTo.state != GS_NONE || home.state == HS_HOMING || park.state == PS_PARKING) return CE_SLEW_IN_MOTION;
     #endif
     if (!limits.isMotionAllowed()) return CE_SLEW_ERR_OUTSIDE_LIMITS;
   }

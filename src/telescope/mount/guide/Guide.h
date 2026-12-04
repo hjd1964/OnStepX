@@ -58,6 +58,9 @@ class Guide {
     // stop both axes of guide
     void stop();
 
+    // end tracking corrections immediately so another operation can proceed
+    void stopPulseGuides();
+
     // abort both axes of guide
     void abort();
 

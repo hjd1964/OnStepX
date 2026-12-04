@@ -47,6 +47,7 @@ CommandError Park::set(bool ignoreTrust) {
   if (state == PS_PARK_FAILED) return CE_PARK_FAILED;
   if (state == PS_PARKED)      return CE_PARKED;
   if (goTo.state != GS_NONE)   return CE_SLEW_IN_MOTION;
+  guide.stopPulseGuides();
   if (guide.state != GU_NONE)  return CE_SLEW_IN_MOTION;
   if (mount.motorFault())      return CE_SLEW_ERR_HARDWARE_FAULT;
   if (!ignoreTrust && !startupAuthority.trusted()) {
@@ -100,6 +101,7 @@ CommandError Park::request() {
     }
     if (!mount.isEnabled())      return CE_SLEW_ERR_IN_STANDBY;
     if (goTo.state != GS_NONE)   return CE_SLEW_IN_MOTION;
+    guide.stopPulseGuides();
     if (guide.state != GU_NONE)  return CE_SLEW_IN_MOTION;
     if (mount.motorFault())      return CE_SLEW_ERR_HARDWARE_FAULT;
 
