@@ -70,11 +70,13 @@ public:
 
   template <typename T>
   NvVolStatus readArray(uint16_t offset, T* outVals, uint16_t count) {
+    if (count > 0xFFFFu / sizeof(T)) return NvVolStatus::OutOfRange;
     return readBytes(offset, outVals, (uint16_t)(sizeof(T) * count));
   }
 
   template <typename T>
   NvVolStatus writeArray(uint16_t offset, const T* vals, uint16_t count) {
+    if (count > 0xFFFFu / sizeof(T)) return NvVolStatus::OutOfRange;
     return writeBytes(offset, vals, (uint16_t)(sizeof(T) * count));
   }
 

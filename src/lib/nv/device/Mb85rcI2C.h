@@ -74,8 +74,8 @@ public:
   // Accelerator: 16-byte block read in one I2C transaction
   IoStatus readBlock16(uint16_t blockIdx, void* dst16) override {
     if (!dst16) return IoStatus::OutOfRange;
-    const uint16_t addr = (uint16_t)(blockIdx << 4);
-    if ((uint32_t)addr + 16u > sizeBytes()) return IoStatus::OutOfRange;
+    const uint32_t addr = (uint32_t)blockIdx << 4;
+    if (addr + 16u > sizeBytes()) return IoStatus::OutOfRange;
 
     // Set address pointer, keep bus (repeated start)
     wire_->beginTransmission(addr_);
@@ -100,8 +100,8 @@ public:
   // Accelerator: 16-byte block write in one I2C transaction
   IoStatus writeBlock16(uint16_t blockIdx, const void* src16) override {
     if (!src16) return IoStatus::OutOfRange;
-    const uint16_t addr = (uint16_t)(blockIdx << 4);
-    if ((uint32_t)addr + 16u > sizeBytes()) return IoStatus::OutOfRange;
+    const uint32_t addr = (uint32_t)blockIdx << 4;
+    if (addr + 16u > sizeBytes()) return IoStatus::OutOfRange;
     if (!isWritable()) return IoStatus::ReadOnly;
 
     wire_->beginTransmission(addr_);

@@ -58,19 +58,21 @@ bool KvPartition32::initGeom_() {
 }
 
 KvPartition32::Status KvPartition32::init(NvVolume& vol, uint8_t partIdx) {
+  vol_ = nullptr;
+  allocInit_ = false;
   if (!vol.isMounted()) return status_ = Status::NotBound;
   if (partIdx >= vol.partitionCount()) return status_ = Status::BadGeom;
 
   vol_ = &vol;
   partIdx_ = partIdx;
-  allocInit_ = false;
   memset(allocBits_, 0, sizeof(allocBits_));
 
-  if (!initGeom_()) return status_ = Status::BadGeom;
+  if (!initGeom_()) { vol_ = nullptr; return status_ = Status::BadGeom; }
 
   const Status s = initAllocMap_();
   if (s != Status::Ok) {
     allocInit_ = false;
+    vol_ = nullptr;
     return status_ = s;
   }
 
@@ -78,6 +80,8 @@ KvPartition32::Status KvPartition32::init(NvVolume& vol, uint8_t partIdx) {
 }
 
 KvPartition32::Status KvPartition32::init(NvVolume& vol, uint16_t partitionName16) {
+  vol_ = nullptr;
+  allocInit_ = false;
   if (partitionName16 == 0u) return status_ = Status::BadGeom;
   if (!vol.isMounted()) return status_ = Status::NotBound;
 
@@ -88,6 +92,8 @@ KvPartition32::Status KvPartition32::init(NvVolume& vol, uint16_t partitionName1
 }
 
 KvPartition32::Status KvPartition32::init(NvVolume& vol, const char* partitionAscii) {
+  vol_ = nullptr;
+  allocInit_ = false;
   if (!partitionAscii || !partitionAscii[0]) return status_ = Status::BadGeom;
   if (!vol.isMounted()) return status_ = Status::NotBound;
 
@@ -255,13 +261,13 @@ bool KvPartition32::isUsed_(uint16_t blockIdx) const {
   return (allocBits_[byteIdx] & mask) != 0u;
 }
 
-void KvPartition32::freeEntryBlocksFromMap_(const uint8_t A[32]) {
+void KvPartition32::markEntryBlocksInMap_(const uint8_t A[32], bool used) {
   Decoded d;
   if (decodeEntry_(A, d) != Status::Ok) return;
 
   if (d.mode == Mode::AddrList) {
     for (uint8_t i = 0; i < d.blockCount; i++) {
-      if (dataAddrValid_(d.blocks[i])) markUsed_(dataAddrToBlock_(d.blocks[i]), false);
+      if (dataAddrValid_(d.blocks[i])) markUsed_(dataAddrToBlock_(d.blocks[i]), used);
     }
   }
 }
@@ -455,7 +461,7 @@ KvPartition32::Status KvPartition32::put(uint32_t name24, const void* src, uint1
   {
     const Status vs = validateEntryCrc_(Aold);
     if (vs == Status::Ok) {
-      freeEntryBlocksFromMap_(Aold);
+      markEntryBlocksInMap_(Aold, false);
       freedOld = true;
     } else if (vs == Status::IoError) {
       return Status::IoError;
@@ -492,7 +498,8 @@ KvPartition32::Status KvPartition32::put(uint32_t name24, const void* src, uint1
   uint8_t addrs[ADDR_CAP] = {0};
   s = allocDataBlocks_(blocksNeeded, addrs);
   if (s != Status::Ok) {
-    if (freedOld) invalidateAlloc_();
+    // Allocation failed before any write; retain the original reservations.
+    if (freedOld) markEntryBlocksInMap_(Aold, true);
     return s;
   }
 
@@ -543,7 +550,7 @@ KvPartition32::Status KvPartition32::del(uint32_t name24) {
   const Status fs = findSlot_(name24, slot, A);
   if (fs != Status::Ok) return fs;
 
-  if (validateEntryCrc_(A) == Status::Ok) freeEntryBlocksFromMap_(A);
+  if (validateEntryCrc_(A) == Status::Ok) markEntryBlocksInMap_(A, false);
 
   memset(A, 0xFF, sizeof(A));
 

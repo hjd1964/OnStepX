@@ -17,7 +17,9 @@ public:
       const uint32_t sz = sizeBytes();
       VLF("MSG: NvDevice, using built-in EEPROM 4KB via. ESP8266 core library");
       EEPROM.begin((int)sz);
-      return true;
+      // begin() returns void on ESP8266 and can leave the buffer unallocated.
+      // The const accessor checks it without marking the flash buffer dirty.
+      return EEPROM.length() == sz && EEPROM.getConstDataPtr() != nullptr;
     #else
       VLF("MSG: NvDevice, NOT FOUND!");
       return false;

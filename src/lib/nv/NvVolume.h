@@ -68,6 +68,7 @@ public:
   Status invalidateNextMount();
 
   // Format SB0 + SB1.
+  // starts contains 12-bit block indices; exactly 0x0FFF terminates the list.
   // Note the internal 16-bit tag is ONLY very probably unique for a unique name (65536 combinations.)
   Status formatAll(const char* projectAscii,
                    uint16_t storageVersion,
@@ -76,6 +77,7 @@ public:
                    const char* partAscii[kMaxParts]);
 
   // Builder API (chained calls style; strings must remain valid until formatCommit()).
+  // A fixed final partition leaving unused space requires a spare entry for its end marker.
   Status formatBegin(const char* projectAscii, uint16_t storageVersion);
   bool   formatAddPartition(const char* partitionAscii, uint32_t sizeBytes); // sizeBytes==0 => remainder
   Status formatCommit();

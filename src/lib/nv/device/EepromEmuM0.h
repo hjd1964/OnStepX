@@ -3,10 +3,9 @@
 
 #include "NvDeviceBase.h"
 
-// Arduino SAMD (M0/M0 Pro/Zero) EEPROM emulation.
-// Depending on core, the header may be <EEPROM.h> or <FlashAsEEPROM.h>.
+// Arduino SAMD (M0/M0 Pro/Zero) EEPROM emulation via cmaglie/FlashStorage.
 #if defined(ARDUINO_ARCH_SAMD)
-  #include <EEPROM.h>
+  #include <FlashAsEEPROM.h>
 #endif
 
 #ifndef E2END
@@ -24,9 +23,8 @@ public:
       // Match your old guard: M0 emu is expected to be exactly 1024 bytes.
       if (sz != 1024u) return false;
 
-      // Many SAMD EEPROM emu implementations don't require begin(size).
-      // If your core provides EEPROM.begin(size), you can add it here.
-      VLF("MSG: NvDevice, using built-in 1KB EEPROM via. M0 core library");
+      // FlashAsEEPROM initializes its buffer on first access.
+      VLF("MSG: NvDevice, using 1KB EEPROM via M0 FlashStorage library");
       return true;
     #endif
   }
@@ -78,7 +76,6 @@ public:
     #if !defined(ARDUINO_ARCH_SAMD)
       return IoStatus::IoError;
     #else
-      // Most SAMD EEPROM emulation layers expose EEPROM.commit().
       EEPROM.commit();
       return IoStatus::Ok;
     #endif

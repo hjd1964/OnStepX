@@ -57,7 +57,6 @@
 
 #include <stdint.h>
 #include <string.h>
-#include <type_traits>
 
 #include "NvVolume.h"
 #include "../math/Crc.h"
@@ -285,7 +284,7 @@ private:
   Status allocDataBlocks_(uint8_t count, uint8_t outAddrs[ADDR_CAP]);
   void invalidateAlloc_() { allocInit_ = false; }
 
-  void freeEntryBlocksFromMap_(const uint8_t A[16]);
+  void markEntryBlocksInMap_(const uint8_t A[16], bool used);
 
   bool initGeom_();
 

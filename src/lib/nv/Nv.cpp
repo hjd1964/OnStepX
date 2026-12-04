@@ -22,6 +22,11 @@
   #include "device/EepromEmuM0.h"
   using NvBackend = NvDeviceEepromEmuM0;
 
+#elif (NV_DRIVER == NV_PICO)
+
+  #include "device/EepromEmuPico.h"
+  using NvBackend = NvDeviceEepromEmuPico;
+
 #elif (NV_DRIVER == NV_2416)
 
   #include "device/24xxI2C.h"
@@ -69,7 +74,7 @@
 
 #elif (NV_DRIVER == OFF)
 
-  #include "device/Null.h"
+  #include "device/DeviceNull.h"
   using NvBackend = NvDeviceNull;
 
 #else

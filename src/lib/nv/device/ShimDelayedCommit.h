@@ -11,7 +11,9 @@
 // Behavior:
 // - write() passes through to backend.write() and schedules a commit for (now + delayMs).
 // - poll() calls backend.poll() then triggers commit when quiet expires or hard deadline expires.
-// - commitDone() is unified: "no pending scheduled commit AND backend reports done".
+// - commitDone() requires no pending/failed commit AND backend reports done.
+// - Failed commits get two retries, one second apart. After that, automatic
+//   commits stop until an explicit commit() succeeds; writes stay buffered.
 //
 class NvShimDelayedCommit : public NvDevice {
 public:
@@ -55,6 +57,9 @@ public:
     IoStatus st = backend.write(addr, src, len);
     if (st != IoStatus::Ok) { DLF("WRN: write failed!"); return st; }
 
+    // New writes must not postpone retries or restart an exhausted retry budget.
+    if (commitFailures != 0) return IoStatus::Ok;
+
     const uint32_t now = millis();
 
     // If this is the first write since we were idle, start the hard deadline window.
@@ -70,37 +75,47 @@ public:
 
   bool hasCommit() const override { return backend.hasCommit(); }
 
-  // Explicit commit barrier: commit immediately and clear any pending schedule.
+  // Explicit commit barrier: always attempt immediately, even after retries stop.
   IoStatus commit() override {
+    IoStatus st = backend.commit();
+    if (st != IoStatus::Ok) {
+      commitScheduled = true;
+      if (commitFailures < MAX_COMMIT_FAILURES) commitFailures++;
+      commitDueMs = millis() + COMMIT_RETRY_MS;
+      if (commitFailures == MAX_COMMIT_FAILURES) { DLF("WRN: Nv, commit failed; automatic retries stopped"); }
+      else { DLF("WRN: Nv, commit failed; retry scheduled"); }
+      return st;
+    }
+
     commitScheduled = false;
+    commitFailures = 0;
     commitDueMs = 0;
     commitHardDueMs = 0;
-    return backend.commit();
+    return st;
   }
 
-  // Unified "done" concept: no scheduled commit pending AND backend reports done.
+  // Failed commits remain pending, including after automatic retries stop.
   bool commitDone() const override {
     if (commitScheduled) return false;
     return backend.commitDone();
   }
 
-  // Optional: expose whether a commit is scheduled (useful for debugging).
+  // Pending includes failed work whose automatic retries have stopped.
   bool commitPending() const { return commitScheduled; }
+  bool commitFailed() const { return commitFailures != 0; }
 
   void poll() override {
     backend.poll();
     if (!commitScheduled) { return; }
+    if (commitFailures >= MAX_COMMIT_FAILURES) return;
 
     const uint32_t now = millis();
 
     const bool quietExpired = ((int32_t)(now - commitDueMs) >= 0);
-    const bool hardExpired  = (maxLatencyMs != 0) && ((int32_t)(now - commitHardDueMs) >= 0);
+    const bool hardExpired  = (commitFailures == 0) && (maxLatencyMs != 0) && ((int32_t)(now - commitHardDueMs) >= 0);
 
     if (quietExpired || hardExpired) {
-      (void)backend.commit();
-      commitScheduled = false;
-      commitDueMs = 0;
-      commitHardDueMs = 0;
+      (void)commit();
     }
   }
 
@@ -109,6 +124,9 @@ private:
   uint32_t  capacityBytes = 0;
 
   bool      commitScheduled = false;
+  uint8_t   commitFailures = 0;
+  static constexpr uint8_t MAX_COMMIT_FAILURES = 3;
+  static constexpr uint32_t COMMIT_RETRY_MS = 1000;
 
   uint32_t  delayMs = 0;
   uint32_t  commitDueMs = 0;

@@ -44,12 +44,10 @@ public:
     for (uint16_t i = 0; i < len; i++) {
       const uint16_t a = (uint16_t)(addr + i);
 
-      wire_->beginTransmission(addr_);
-      wire_->write((uint8_t)(a >> 8));
-      wire_->write((uint8_t)(a & 0xFF));
+      beginAddress_(a);
       if (wire_->endTransmission(false) != 0) return IoStatus::IoError;
 
-      if (wire_->requestFrom((int)addr_, (int)1) != 1) return IoStatus::IoError;
+      if (wire_->requestFrom((int)deviceAddress_(a), (int)1) != 1) return IoStatus::IoError;
       if (!wire_->available()) return IoStatus::IoError;
       out[i] = (uint8_t)wire_->read();
     }
@@ -67,13 +65,12 @@ public:
 
       if (!waitForDevice_()) return IoStatus::NotReady;
 
-      wire_->beginTransmission(addr_);
-      wire_->write((uint8_t)(a >> 8));
-      wire_->write((uint8_t)(a & 0xFF));
+      beginAddress_(a);
       wire_->write(in[i]);
       if (wire_->endTransmission() != 0) return IoStatus::IoError;
 
       lastWriteTimeMs_ = millis();
+      writePending_ = true;
     }
     return IoStatus::Ok;
   }
@@ -83,17 +80,15 @@ public:
   IoStatus readBlock16(uint16_t blockIdx, void* dst16) override {
     if (!dst16) return IoStatus::OutOfRange;
 
-    const uint16_t addr = (uint16_t)(blockIdx << 4);
-    if ((uint32_t)addr + 16u > sizeBytes()) return IoStatus::OutOfRange;
+    const uint32_t addr = (uint32_t)blockIdx << 4;
+    if (addr + 16u > sizeBytes()) return IoStatus::OutOfRange;
 
     if (!waitForDevice_()) return IoStatus::NotReady;
 
-    wire_->beginTransmission(addr_);
-    wire_->write((uint8_t)(addr >> 8));
-    wire_->write((uint8_t)(addr & 0xFF));
+    beginAddress_(addr);
     if (wire_->endTransmission(false) != 0) return IoStatus::IoError;
 
-    if (wire_->requestFrom((int)addr_, (int)16) != 16) return IoStatus::IoError;
+    if (wire_->requestFrom((int)deviceAddress_(addr), (int)16) != 16) return IoStatus::IoError;
 
     uint8_t* out = (uint8_t*)dst16;
     for (uint8_t i = 0; i < 16; i++) {
@@ -108,14 +103,12 @@ public:
   IoStatus writeBlock16(uint16_t blockIdx, const void* src16) override {
     if (!src16) return IoStatus::OutOfRange;
 
-    const uint16_t addr = (uint16_t)(blockIdx << 4);
-    if ((uint32_t)addr + 16u > sizeBytes()) return IoStatus::OutOfRange;
+    const uint32_t addr = (uint32_t)blockIdx << 4;
+    if (addr + 16u > sizeBytes()) return IoStatus::OutOfRange;
 
     if (!waitForDevice_()) return IoStatus::NotReady;
 
-    wire_->beginTransmission(addr_);
-    wire_->write((uint8_t)(addr >> 8));
-    wire_->write((uint8_t)(addr & 0xFF));
+    beginAddress_(addr);
 
     const uint8_t* p = (const uint8_t*)src16;
     for (uint8_t i = 0; i < 16; i++) wire_->write(p[i]);
@@ -123,25 +116,46 @@ public:
     if (wire_->endTransmission() != 0) return IoStatus::IoError;
 
     lastWriteTimeMs_ = millis();
+    writePending_ = true;
     return IoStatus::Ok;
   }
 
 private:
+  uint8_t deviceAddress_(uint32_t address) const {
+    // 24xx16 uses eight 256-byte banks selected by the I2C address's low bits.
+    if (DeviceBytes == 2048u) return (uint8_t)((addr_ & 0xF8u) | ((address >> 8) & 7u));
+    return addr_;
+  }
+
+  void beginAddress_(uint32_t address) {
+    wire_->beginTransmission(deviceAddress_(address));
+    if (DeviceBytes != 2048u) wire_->write((uint8_t)(address >> 8));
+    wire_->write((uint8_t)(address & 0xFF));
+  }
+
   bool waitForDevice_() {
-    if (lastWriteTimeMs_ == 0) return true;
+    // A write timestamp can legitimately be zero at startup or timer rollover.
+    if (!writePending_) return true;
 
     const uint32_t now = millis();
-    if ((uint32_t)(now - lastWriteTimeMs_) >= (uint32_t)EEPROM_ACK_SKIP_MS) return true;
+    if ((uint32_t)(now - lastWriteTimeMs_) >= (uint32_t)EEPROM_ACK_SKIP_MS) {
+      writePending_ = false;
+      return true;
+    }
 
     const uint32_t t0 = now;
     while ((uint32_t)(millis() - t0) < (uint32_t)EEPROM_ACK_TIMEOUT_MS) {
       wire_->beginTransmission(addr_);
-      if (wire_->endTransmission() == 0) return true;
+      if (wire_->endTransmission() == 0) {
+        writePending_ = false;
+        return true;
+      }
     }
     return false;
   }
 
   uint32_t lastWriteTimeMs_ = 0;
+  bool writePending_ = false;
   TwoWire*  wire_ = nullptr;
   uint8_t   addr_ = 0;
 };

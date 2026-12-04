@@ -47,18 +47,8 @@ void NvVolume::setBitsLSB(uint8_t* bytes11, uint32_t bitIndex, uint32_t bitCount
 }
 
 NvVolume::Status NvVolume::init(NvDevice& dev) {
-  dev_ = &dev;
-
-  uint32_t bytes = dev_->sizeBytes();
-  if (bytes < kBlockSize) return status_ = Status::BadGeometry;
-  if (bytes > 65536u)     return status_ = Status::BadGeometry;
-  if (bytes & (kBlockSize - 1u)) return status_ = Status::BadGeometry;
-
-  const uint32_t blocks = bytes / kBlockSize;
-  if (blocks > kMaxBlocks) return status_ = Status::BadGeometry;
-
-  blockCount_ = (uint16_t)blocks;
-
+  dev_ = nullptr;
+  blockCount_ = 0;
   mounted_ = false;
   partCount_ = 0;
   flags8_ = 0;
@@ -79,11 +69,24 @@ NvVolume::Status NvVolume::init(NvDevice& dev) {
     builderSizeBlocks_[i] = 0;
   }
 
+  const uint32_t bytes = dev.sizeBytes();
+  if (bytes < kBlockSize) return status_ = Status::BadGeometry;
+  if (bytes > 65536u)     return status_ = Status::BadGeometry;
+  if (bytes & (kBlockSize - 1u)) return status_ = Status::BadGeometry;
+
+  const uint32_t blocks = bytes / kBlockSize;
+  if (blocks > kMaxBlocks) return status_ = Status::BadGeometry;
+
+  dev_ = &dev;
+  blockCount_ = (uint16_t)blocks;
   status_ = Status::Ok;
   return status_;
 }
 
 NvVolume::Status NvVolume::mount() {
+  mounted_ = false;
+  partCount_ = 0;
+  hasPartNames_ = false;
   if (!dev_) return status_ = Status::NotReady;
   if (blockCount_ < 2) return status_ = Status::BadGeometry;
 
@@ -283,7 +286,7 @@ NvVolume::Status NvVolume::formatAll(const char* projectAscii,
   uint16_t prev = 0;
   uint8_t N = 0;
   for (uint8_t i = 0; i < kMaxParts; ++i) {
-    const uint16_t s = (uint16_t)(starts[i] & 0x0FFFu);
+    const uint16_t s = starts[i];
     if (s == 0x0FFFu) break;
     if (s < 2)            return status_ = Status::BadGeometry;
     if (s >= blockCount_) return status_ = Status::OutOfRange;
@@ -292,6 +295,11 @@ NvVolume::Status NvVolume::formatAll(const char* projectAscii,
     ++N;
   }
   if (lastIsEndMarker && N < 2) return status_ = Status::BadGeometry;
+
+  // Formatting may partially replace the on-disk layout; stop using the old mount before writing.
+  mounted_ = false;
+  partCount_ = 0;
+  hasPartNames_ = false;
 
   uint8_t sb0[16] = {0};
 
@@ -408,10 +416,18 @@ NvVolume::Status NvVolume::formatCommit() {
     }
   }
 
+  // Preserve a fixed final size instead of implicitly extending it to the device end.
+  const bool lastIsEndMarker = cur < blockCount_;
+  if (lastIsEndMarker) {
+    // The on-disk layout has seven 12-bit entries; 0xFFF denotes an unused entry.
+    if (builderCount_ >= kMaxParts || cur >= 0x0FFFu) return status_ = Status::BadGeometry;
+    starts[builderCount_] = cur;
+  }
+
   const char* partAscii[kMaxParts] = {nullptr};
   for (uint8_t i = 0; i < builderCount_; ++i) partAscii[i] = builderPartAscii_[i];
 
-  Status s = formatAll(builderProject_, builderStorageVersion_, starts, false, partAscii);
+  Status s = formatAll(builderProject_, builderStorageVersion_, starts, lastIsEndMarker, partAscii);
 
   builderActive_ = false;
   builderProject_ = nullptr;

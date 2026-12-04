@@ -52,16 +52,21 @@
 #endif
 
 // ---- Default shim selection for emulated EEPROM backends -----------------------
-#if (NV_DRIVER == NV_ESP) || (NV_DRIVER == NV_M0)
+#if (NV_DRIVER == NV_ESP) || (NV_DRIVER == NV_M0) || (NV_DRIVER == NV_PICO)
   #ifndef NV_SHIM
     #define NV_SHIM NV_SHIM_DELAYED
   #endif
 #endif
 
-// ---- Default shim selection for emulated EEPROM backends -----------------------
+// ---- Default shim selection for native/core EEPROM backends --------------------
 #if NV_DRIVER == NV_EEPROM
   #ifndef NV_SHIM
-    #define NV_SHIM NV_SHIM_CACHED
+    #if defined(ARDUINO_ARCH_AVR)
+      // Native AVR EEPROM needs no RAM cache.
+      #define NV_SHIM NV_SHIM_OFF
+    #else
+      #define NV_SHIM NV_SHIM_CACHED
+    #endif
   #endif
 #endif
 

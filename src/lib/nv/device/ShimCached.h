@@ -54,14 +54,17 @@ public:
       if (backend.hasCommit()) return false;
     #endif
 
-    capacityBytes = backend.sizeBytes();
-    if (capacityBytes == 0) return false;
+    const uint32_t capacity = backend.sizeBytes();
+    if (capacity == 0) return false;
 
     // We assume upstream respects "aligned usable size (multiple of 16)" contract.
-    if ((capacityBytes & 0x0Fu) != 0u) return false;
+    if ((capacity & 0x0Fu) != 0u) return false;
 
     // NOTE: public read/write use uint16_t address, so > 64K is not representable.
-    if (capacityBytes > 65536u) return false;
+    if (capacity > 65536u) return false;
+
+    // Invalid geometry must leave the wrapper empty, with no accessible cache.
+    capacityBytes = capacity;
 
     cache = new (std::nothrow) uint8_t[capacityBytes];
     if (!cache) { cleanup_(); return false; }

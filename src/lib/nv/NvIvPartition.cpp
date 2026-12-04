@@ -23,6 +23,8 @@ bool IvPartition::init(NvVolume& vol, uint8_t partIdx) {
 
 // bind by ASCII partition name (requires SB1 present/valid)
 bool IvPartition::init(NvVolume& vol, const char* partitionAscii) {
+  ready_ = false;
+  partBytes_ = 0;
   if (!partitionAscii || !partitionAscii[0]) return false;
   if (!vol.isMounted()) return false;
 
@@ -33,6 +35,8 @@ bool IvPartition::init(NvVolume& vol, const char* partitionAscii) {
 
 // bind by name16 tag (requires SB1 present/valid)
 bool IvPartition::init(NvVolume& vol, uint16_t partitionName16) {
+  ready_ = false;
+  partBytes_ = 0;
   if (partitionName16 == 0) return false; // 0 reserved/unnamed
   if (!vol.isMounted()) return false;
 
