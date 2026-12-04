@@ -6,18 +6,18 @@
 
 #if defined(SERVO_MOTOR_PRESENT) && defined(CALIBRATE_SERVO_DC)
 
-#include "../DcServoDriver.h"
-
 // -----------------------------------------------------------------------------
-// Axis selection mask:
-//   - Bit 0 -> Axis 1, Bit 1 -> Axis 2 (i.e., 1=Axis1, 2=Axis2, 3=both).
-//   - 0 also means all axes using SERVO_CAL_ALL_AXES_MASK
+// Select exactly one axis (1-9). Calibration begins when that servo is enabled.
 // -----------------------------------------------------------------------------
-#ifndef CALIBRATE_SERVO_AXIS_SELECT
-  #define CALIBRATE_SERVO_AXIS_SELECT 0
+#ifdef CALIBRATE_SERVO_AXIS_SELECT
+  #error "Replace CALIBRATE_SERVO_AXIS_SELECT with CALIBRATE_SERVO_AXIS (one axis number, 1-9)."
 #endif
-// When CALIBRATE_SERVO_AXIS_SELECT==0, use it as both axes
-#define SERVO_CAL_ALL_AXES_MASK 0x03  // bit0=axis1, bit1=axis2
+#ifndef CALIBRATE_SERVO_AXIS
+  #define CALIBRATE_SERVO_AXIS 1
+#endif
+#if CALIBRATE_SERVO_AXIS < 1 || CALIBRATE_SERVO_AXIS > 9
+  #error "CALIBRATE_SERVO_AXIS must be an axis number from 1 to 9."
+#endif
 
 // -----------------------------------------------------------------------------
 // Configuration constants (tuning and safety limits)
@@ -43,10 +43,7 @@
 enum CalibrationState {
   CALIBRATION_IDLE,            // Not running
   CALIBRATION_U_BREAK,         // Staircase upward to overcome stiction from rest
-  CALIBRATION_U_HOLD,          // Staircase downward to find minimum % that sustains motion
-  CALIBRATION_CHECK_IMBALANCE, // Compute/report per-axis FWD/REV imbalance and snapshot data
-  CALIBRATION_WAIT_PEER,       // Finished this axis; waiting for the other axis to finish (joint report)
-  CALIBRATION_WAIT_TURN        // Both axes selected; wait here until it's this axis' turn to start
+  CALIBRATION_U_HOLD           // Staircase downward to find minimum % that sustains motion
 };
 
 // -----------------------------------------------------------------------------
@@ -78,15 +75,15 @@ public:
     bool  everMoved  = false;// whether any motion was detected in this direction
   };
 
-  // axisNumber is 1-based (1=RA, 2=DEC in common mounts)
+  // axisNumber is 1-based (1-9).
   ServoCalibrateTrackingVelocity(uint8_t axisNumber);
 
   // One-time per-run init: clears state, resets local accumulators
   void init();
 
-  // Start the calibration sequence for this axis.
+  // Start the calibration sequence for CALIBRATE_SERVO_AXIS; other axes are skipped.
   //  - trackingFrequency: target sidereal steps/s reference (informational).
-  //  - instrumentCoordinateSteps: current encoder/step count baseline (unused here, caller passes live counts in updateState).
+  //  - instrumentCoordinateSteps: initial encoder/step count baseline.
   void start(float trackingFrequency, long instrumentCoordinateSteps);
 
   // Drive the state machine; call frequently from the main control loop.
@@ -112,18 +109,20 @@ private:
   void handleMotorState();                 // sub-state machine for settle/kick/hold
   void processUBreak();                    // staircase upward search
   void processUHold();                     // staircase downward refinement
-  void processImbalanceCheck();            // per-axis FWD/REV imbalance + joint sync/report
+  void finishCalibration();                // stop and report this axis's FWD/REV results
   void handleCalibrationFailure();         // timeout/fault recovery
 
   // --------------------------- Utilities -------------------------------------
   float calculateInstantaneousVelocity();  // steps/s from delta counts/time
+  void resetVelocityMeasurement();         // start a fresh encoder/time interval
   void startSettling();                    // enter MOTOR_SETTLING and timestamp
   void startTest(float velocityPercent);   // begin a test step (kick/hold based on phase)
   void setVelocity(float velocityPercent); // clamp+store experimentVelocity (signed %)
   void resetCalibrationValues();           // clear DirectionData (FWD/REV)
+  void resetRunState();                    // clear measurements and state for a new run
   void proceedToUHold();                   // transition helper (after u_break success)
   void finishUHold();                      // transition helper (after u_hold completes)
-  void switchDirectionOrComplete();        // flip FWD↔REV or exit to imbalance stage
+  void switchDirectionOrComplete();        // flip FWD↔REV or finish and report
 
   // --------------------------- Helpers ---------------------------------------
   DirectionData&       currentDirectionData();       // FWD or REV ref (mutable)
@@ -139,7 +138,6 @@ private:
   }
 
   // --------------------------- Hardware/context ------------------------------
-  ServoDcDriver* driver = nullptr; // optional driver hook if needed by platform
   uint8_t axisNumber;              // 1-based axis id
   char axisPrefix[32];             // used in logs (e.g., "Axis1 ServoCalibration")
 
@@ -181,6 +179,7 @@ private:
 
   long lastTicks = 0;                    // sample baseline
   unsigned long lastCheckTime = 0;       // sample timestamp
+  bool velocityMeasurementInitialized = false;
   int consecutiveMovingSamples = 0;      // counts consecutive moving samples for a candidate
 
   // --------------------------- Deferred start of next test --------------------

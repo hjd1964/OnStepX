@@ -1,74 +1,15 @@
-// ============================== TrackingVelocity.cpp ===============================
 // -----------------------------------------------------------------------------------
-// Servo Tracking Velocity Calibration — Overview
+// Servo breakaway/hold calibration for one selected axis (CALIBRATE_SERVO_AXIS, 1-9).
 //
-// Goal
-//   Calibrate, per direction, the minimum open-loop *driver command percent* (“u”, % of
-//   the driver’s velocity range) that:
-//     • breaks stiction from rest (u_break)
-//     • sustains motion after a short kick (u_hold)
+// Each direction searches upward from rest for u_break, then downward after a kick
+// for u_hold. Commands are percentages of the driver's velocity range. Encoder
+// counts determine motion; kick movement is excluded from hold measurements.
 //
-// Mode (Open-loop)
-//   While calibration is active (experimentMode=true) the axis runs open-loop:
-//     • Tracking/PID/hysteresis/nonlinear helpers are disabled in this TU
-//     • The driver is fed a fixed *command %* (experimentVelocity), interpreted as a
-//       fraction of the driver’s max velocity capability (not a PWM duty cycle)
-//     • “Velocity” in the logs means encoder-derived steps/s (not a PID setpoint)
-//
-// Per-direction phases
-//   1) Stiction Break (u_break)
-//      - Staircase upward from SERVO_CALIBRATION_START_VELOCITY_PERCENT.
-//      - Between steps, STOP and wait SERVO_CALIBRATION_MOTOR_SETTLE_TIME ms to kill carry-over.
-//      - Acceptance rule: must meet the SAME consecutive-moving requirement as u_hold
-//        (SERVO_CALIBRATION_REQUIRED_MOVING_SAMPLES). UB additionally enforces a hard
-//        per-candidate sample cap (SERVO_CAL_UB_MAX_SAMPLES) to avoid indefinite waiting.
-//   2) Velocity Hold (u_hold)
-//      - From u_break, staircase downward to find the minimum command % that keeps moving.
-//      - Each candidate is kick-started at u_break, then held at the candidate %.
-//      - Acceptance rule: SAME consecutive-moving requirement. Any failed sample
-//        immediately stalls the candidate.
-//
-// Reporting/imbalance
-//   After both directions finish, an imbalance warning is logged if FWD/REV u_hold
-//   differ beyond SERVO_CALIBRATION_IMBALANCE_ERROR_THRESHOLD.
-//
-// ------------------------------ How the state machine works -------------------------
-// There are TWO interleaved state machines:
-//
-//  (A) High-level PHASE machine (per axis) [CalibrationState]:
-//      IDLE → U_BREAK → U_HOLD → (flip direction) → U_BREAK → U_HOLD → CHECK_IMBALANCE
-//                                               ↘ (if both axes enabled) WAIT_PEER
-//      If both axes are enabled, we serialize execution RA first, DEC second via WAIT_TURN.
-//
-//  (B) Motor SUB-STATE machine (per axis) [MotorState]:
-//      STOPPED ↔ SETTLING → (start test) → KICKING → HOLDING → RUNNING_STEADY
-//
-//      - SETTLING: enforced pause after STOP to let motion decay.
-//      - KICKING:  briefly command u_break to overcome stiction for a u_hold test.
-//      - HOLDING:  hold candidate % and sample velocity at fixed cadence.
-//      - RUNNING_STEADY: means “accepted as moving” (name kept for API compatibility).
-//
-// ------------------------------ “Motor moved?” decision -----------------------------
-// At each HOLDING sample (every SERVO_CALIBRATION_VELOCITY_SETTLE_CHECK_INTERVAL ms):
-//   - Compute instantaneous velocity from encoder/step deltas.
-//   - Accept a single sample as MOVING if BOTH are true:
-//       • |velocity| > SERVO_CALIBRATION_MIN_DETECTABLE_VELOCITY  (noise floor guard)
-//       • |deltaCounts| ≥ SERVO_CALIBRATION_MIN_COUNTS_PER_SAMPLE (minimum progress)
-//
-// Acceptance rule (shared by UB & UH):
-//   - Require SERVO_CALIBRATION_REQUIRED_MOVING_SAMPLES consecutive MOVING samples
-//     to accept the candidate as RUNNING_STEADY.
-//   - For u_hold (UH): any non-moving sample immediately fails the candidate.
-//   - For u_break (UB): keep sampling until a small cap (SERVO_CAL_UB_MAX_SAMPLES);
-//     if we still haven’t reached the consecutive requirement, fail the candidate.
-//
-// ------------------------------ Two-axis coordination ------------------------------
-// - Selection mask: CALIBRATE_SERVO_AXIS_SELECT (bit0=Axis1, bit1=Axis2). In this .cpp,
-//   0 expands to “both” via SERVO_CAL_ALL_AXES_MASK (0x03).
-// - Turn-taking: If both axes are enabled, Axis 1 runs first while Axis 2 waits
-//   in WAIT_TURN. When Axis 1 ends, it grants the turn to Axis 2.
-// - Joint report: First finisher waits (WAIT_PEER) for the other; then a single
-//   combined report is printed.
+// Phases: IDLE -> U_BREAK -> U_HOLD -> reverse -> U_BREAK -> U_HOLD -> report/IDLE.
+// Motor states: STOPPED -> SETTLING -> KICKING (hold tests) -> HOLDING -> outcome.
+// Breakaway candidates stop and settle between attempts. Samples must exceed both
+// the minimum velocity and count thresholds; breakaway samples have a finite cap.
+// Results and forward/reverse imbalance are reported for this axis only.
 // -----------------------------------------------------------------------------------
 
 #include "TrackingVelocity.h"
@@ -103,58 +44,6 @@ static inline const char* PHASE_UH(){ return "UH"; }             // u_hold
   #define SERVO_CAL_UB_MAX_SAMPLES 6
 #endif
 
-// -------------------- Joint calibration coordination (for 2 axes) -------------------
-struct AxisCalibSnapshot {
-  bool valid = false;
-  ServoCalibrateTrackingVelocity::DirectionData fwd;
-  ServoCalibrateTrackingVelocity::DirectionData rev;
-  char axisPrefix[32] = {0};
-};
-
-// 1-based index: [1] and [2] used; [0] unused
-static volatile bool g_axisEnabledForCal[3] = {false,false,false};
-static volatile bool g_axisDone[3]          = {false,false,false};
-static AxisCalibSnapshot g_snapshot[3];
-static volatile bool g_jointReportPrinted   = false;
-
-// Turn-taking: 0 = none yet, 1 = Axis 1's turn, 2 = Axis 2's turn
-static volatile uint8_t g_currentAxisTurn   = 0;
-
-static inline uint8_t otherAxis(uint8_t axis) { return axis == 1 ? 2 : 1; }
-
-// Save final per-axis results for the joint report
-static void snapshotAxisData(uint8_t axis,
-                             const char* axisPrefix,
-                             const ServoCalibrateTrackingVelocity::DirectionData& fwd,
-                             const ServoCalibrateTrackingVelocity::DirectionData& rev) {
-  AxisCalibSnapshot &s = g_snapshot[axis];
-  s.valid = true;
-  s.fwd   = fwd;
-  s.rev   = rev;
-  snprintf(s.axisPrefix, sizeof(s.axisPrefix), "%s", axisPrefix ? axisPrefix : "");
-}
-
-// Print one axis table
-static void printOneAxisTable(const AxisCalibSnapshot& s) {
-  ServoCalibrateTrackingVelocity::printReport(s.axisPrefix, s.fwd, s.rev);
-}
-
-// Print the combined report for both axes (if present)
-static void printJointReport() {
-  VLF("\n===== Joint Servo Calibration =====");
-  if (g_snapshot[1].valid) printOneAxisTable(g_snapshot[1]);
-  if (g_snapshot[2].valid) printOneAxisTable(g_snapshot[2]);
-
-  if (g_snapshot[1].valid && g_snapshot[2].valid) {
-    float a1 = (g_snapshot[1].fwd.u_hold + g_snapshot[1].rev.u_hold) / 2.0f;
-    float a2 = (g_snapshot[2].fwd.u_hold + g_snapshot[2].rev.u_hold) / 2.0f;
-    float delta = fabsf(a1 - a2);
-    VF("Cross-axis avg u_hold delta: "); V(delta); VLF("%");
-    (void)delta; // silence if logs trimmed
-  }
-  VLF("==================================\n");
-}
-
 // ------------------------------------------------------------------------------------
 // Class methods
 // ------------------------------------------------------------------------------------
@@ -164,11 +53,15 @@ ServoCalibrateTrackingVelocity::ServoCalibrateTrackingVelocity(uint8_t axisNumbe
   snprintf(axisPrefix, sizeof(axisPrefix), "Axis%d ServoCalibrate", axisNumber);
 }
 
-void ServoCalibrateTrackingVelocity::init() {
+void ServoCalibrateTrackingVelocity::resetRunState() {
+  enabled = false;
   experimentVelocity = 0.0f;
   experimentMode = false;
   calibrationState = CALIBRATION_IDLE;
   motorState = MOTOR_STOPPED;
+  calibrationDirectionIsForward = true;
+  calibrationVelocity = targetVelocity = 0.0f;
+  currentTime = millis();
 
   resetCalibrationValues();
 
@@ -180,6 +73,7 @@ void ServoCalibrateTrackingVelocity::init() {
   steadySinceMs = 0;
   steadyStartTicks = 0;
   lastCheckTime = 0;
+  velocityMeasurementInitialized = false;
 
   staircaseIters = 0;
   currentSearchVelocity = 0.0f;
@@ -191,64 +85,36 @@ void ServoCalibrateTrackingVelocity::init() {
 
   consecutiveMovingSamples = 0;
   candidateSampleCount = 0;
-
-  if (axisNumber == 1) {
-    g_axisDone[1] = g_axisDone[2] = false;
-    g_axisEnabledForCal[1] = g_axisEnabledForCal[2] = false;  // set in start()
-    g_snapshot[1] = AxisCalibSnapshot();
-    g_snapshot[2] = AxisCalibSnapshot();
-    g_jointReportPrinted = false;
-    g_currentAxisTurn = 0;
-  }
-
-  setVelocity(0);
-  startSettling();
 }
 
-void ServoCalibrateTrackingVelocity::start(float trackingFrequency, long /*instrumentCoordinateSteps*/) {
-  // Expand 0 → all-axes mask, otherwise use the provided mask
-  const uint8_t effectiveMask =
-      (CALIBRATE_SERVO_AXIS_SELECT == 0) ? SERVO_CAL_ALL_AXES_MASK
-                                         : CALIBRATE_SERVO_AXIS_SELECT;
+void ServoCalibrateTrackingVelocity::init() {
+  resetRunState();
+}
 
-  // Respect axis selection bitmask (skip if not requested)
-  if (!(effectiveMask & (1U << (axisNumber - 1)))) {
-    LOG_HDR(axisPrefix); VLF("skip");
-    g_axisEnabledForCal[axisNumber] = false;
-    return;
-  }
+void ServoCalibrateTrackingVelocity::start(float trackingFrequency, long instrumentCoordinateSteps) {
+  if (axisNumber != CALIBRATE_SERVO_AXIS) return;
 
-  g_axisEnabledForCal[axisNumber] = true;
+  resetRunState();
+  currentTicks = instrumentCoordinateSteps;
+  resetVelocityMeasurement();
 
   LOG_HDR(axisPrefix); VLF("start");
 
   enabled = true;
   experimentMode = true;
   calibrationDirectionIsForward = true;
-  calibrationState = CALIBRATION_U_BREAK;   // may be overridden to WAIT_TURN
+  calibrationState = CALIBRATION_U_BREAK;
   motorState = MOTOR_STOPPED;
   calibrationVelocity = SERVO_CALIBRATION_START_VELOCITY_PERCENT;
   targetVelocity = trackingFrequency;
-  lastStateChangeTime = millis();
+  lastStateChangeTime = currentTime;
 
   staircaseIters = 0;
   currentSearchVelocity = calibrationVelocity;
   foundValidMotion = false;
 
-  const bool bothEnabled = (effectiveMask == SERVO_CAL_ALL_AXES_MASK);
-  if (bothEnabled) {
-    if (g_currentAxisTurn == 0) {
-      g_currentAxisTurn = 1; // Axis 1 starts
-    }
-    if (axisNumber != g_currentAxisTurn) {
-      LOG_HDR(axisPrefix); VLF("wait-turn");
-      calibrationState = CALIBRATION_WAIT_TURN;
-      setVelocity(0);
-      startSettling();
-      return;
-    }
-  }
-
+  // Test the initial command after settling instead of treating it as a failed test.
+  queueNextTest(CALIBRATION_U_BREAK, calibrationVelocity);
   setVelocity(0);
   startSettling();
 }
@@ -259,43 +125,14 @@ void ServoCalibrateTrackingVelocity::updateState(long instrumentCoordinateSteps)
   currentTime = millis();
   currentTicks = instrumentCoordinateSteps;
 
-  handleMotorState();
-
+  // An overdue transition must not start a test and refresh its own deadline.
   if (currentTime - lastStateChangeTime > SERVO_CALIBRATION_TIMEOUT) {
     LOG_HDR(axisPrefix); VLF("timeout → reset");
     handleCalibrationFailure();
     return;
   }
 
-  if (calibrationState == CALIBRATION_WAIT_TURN) {
-    if (g_currentAxisTurn == axisNumber) {
-      calibrationState = CALIBRATION_U_BREAK;
-      hasQueuedTest = false;
-      queueNextTest(CALIBRATION_U_BREAK, calibrationDirectionIsForward
-                                       ? SERVO_CALIBRATION_START_VELOCITY_PERCENT
-                                       : -SERVO_CALIBRATION_START_VELOCITY_PERCENT);
-      if (motorState != MOTOR_SETTLING) {
-        setVelocity(0);
-        startSettling();
-      }
-    }
-    return;
-  }
-
-  if (calibrationState == CALIBRATION_WAIT_PEER) {
-    uint8_t other = otherAxis(axisNumber);
-    if (!g_axisEnabledForCal[other] || g_axisDone[other]) {
-      if (!g_jointReportPrinted) {
-        g_jointReportPrinted = true;
-        printJointReport();
-      }
-      experimentMode = false;
-      calibrationState = CALIBRATION_IDLE;
-      setVelocity(0);
-      LOG_HDR(axisPrefix); VLF("done");
-    }
-    return;
-  }
+  handleMotorState();
 
   // Only run phase logic when a candidate outcome is resolvable
   if (motorState != MOTOR_RUNNING_STEADY && motorState != MOTOR_STOPPED) return;
@@ -303,7 +140,6 @@ void ServoCalibrateTrackingVelocity::updateState(long instrumentCoordinateSteps)
   switch (calibrationState) {
     case CALIBRATION_U_BREAK:          processUBreak(); break;
     case CALIBRATION_U_HOLD:           processUHold();  break;
-    case CALIBRATION_CHECK_IMBALANCE:  processImbalanceCheck(); break;
     default: break;
   }
 }
@@ -333,6 +169,7 @@ void ServoCalibrateTrackingVelocity::handleMotorState() {
         motorState = MOTOR_HOLDING;
         calibrationStepStartTime = currentTime;
         calibrationStepStartTicks = currentTicks;
+        resetVelocityMeasurement();
         lastVelocityTime = currentTime;
         lastVelocityMeasurement = 0;
         consecutiveMovingSamples = 0;
@@ -408,12 +245,17 @@ void ServoCalibrateTrackingVelocity::handleMotorState() {
   }
 }
 
+void ServoCalibrateTrackingVelocity::resetVelocityMeasurement() {
+  lastCheckTime = currentTime;
+  lastTicks = currentTicks;
+  lastDeltaCounts = 0;
+  velocityMeasurementInitialized = true;
+}
+
 // Compute instantaneous velocity in steps/s using elapsed time.
 float ServoCalibrateTrackingVelocity::calculateInstantaneousVelocity() {
-  if (lastCheckTime == 0) {
-    lastCheckTime = currentTime;
-    lastTicks = currentTicks;
-    lastDeltaCounts = 0;
+  if (!velocityMeasurementInitialized) {
+    resetVelocityMeasurement();
     return 0.0f;
   }
 
@@ -506,7 +348,10 @@ void ServoCalibrateTrackingVelocity::processUBreak() {
       proceedToUHold();
     } else {
       calibrationVelocity = calibrationDirectionIsForward ? nextAbsVelocity : -nextAbsVelocity;
-      startTest(calibrationVelocity);
+      // Each breakaway candidate must start from rest, without carry-over motion.
+      setVelocity(0);
+      startSettling();
+      queueNextTest(CALIBRATION_U_BREAK, calibrationVelocity);
     }
   }
 }
@@ -590,45 +435,14 @@ void ServoCalibrateTrackingVelocity::switchDirectionOrComplete() {
     queueNextTest(CALIBRATION_U_BREAK, calibrationVelocity);
     LOG_HDR(axisPrefix); VLF("→ REVERSE");
   } else {
-    calibrationState = CALIBRATION_CHECK_IMBALANCE;
-    processImbalanceCheck();
+    finishCalibration();
   }
 }
 
-void ServoCalibrateTrackingVelocity::processImbalanceCheck() {
-  snapshotAxisData(axisNumber, axisPrefix, fwdData, revData);
-
-  if (fwdData.u_hold > 0 && revData.u_hold > 0) {
-    float avgTracking = (fwdData.u_hold + revData.u_hold) / 2.0f;
-    float imbalance = fabsf(fwdData.u_hold - revData.u_hold) / avgTracking * 100.0f;
-
-    if (imbalance > SERVO_CALIBRATION_IMBALANCE_ERROR_THRESHOLD) {
-      LOG_HDR(axisPrefix); VF("imbalance "); V(imbalance); VLF("%");
-    }
-  }
-
-  g_axisDone[axisNumber] = true;
-
-  uint8_t other = otherAxis(axisNumber);
-  if (g_axisEnabledForCal[other] && !g_axisDone[other]) {
-    g_currentAxisTurn = other; // pass the turn
-  }
-
-  const bool peerEnabled = g_axisEnabledForCal[other];
-  const bool peerDone    = g_axisDone[other];
-
-  if (peerEnabled && !peerDone) {
-    calibrationState = CALIBRATION_WAIT_PEER;
-    setVelocity(0);
-    startSettling();
-    return;
-  }
-
-  if (!g_jointReportPrinted) {
-    g_jointReportPrinted = true;
-    printJointReport();
-  }
-
+void ServoCalibrateTrackingVelocity::finishCalibration() {
+  printReport();
+  motorState = MOTOR_STOPPED;
+  hasQueuedTest = false;
   experimentMode = false;
   calibrationState = CALIBRATION_IDLE;
   setVelocity(0);
@@ -639,18 +453,21 @@ void ServoCalibrateTrackingVelocity::handleCalibrationFailure() {
   LOG_HDR(axisPrefix); VLF("ERR reset");
   experimentMode = false;
   calibrationState = CALIBRATION_IDLE;
+  motorState = MOTOR_STOPPED;
   setVelocity(0);
   resetCalibrationValues();
   hasQueuedTest = false;
 }
 
 void ServoCalibrateTrackingVelocity::startSettling() {
-  settleStartTime = currentTime;
+  // start() and init() can call this before updateState() refreshes currentTime.
+  settleStartTime = millis();
   motorState = MOTOR_SETTLING;
 }
 
 void ServoCalibrateTrackingVelocity::startTest(float velocity) {
   calibrationVelocity = velocity;
+  resetVelocityMeasurement();
   lastVelocityTime = currentTime;
   lastVelocityMeasurement = 0;
   lastStateChangeTime = currentTime;
