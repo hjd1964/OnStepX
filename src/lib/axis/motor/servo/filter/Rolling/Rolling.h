@@ -10,6 +10,7 @@
 
 class RollingFilter : public Filter {
   public:
+    // Nonpositive sizes use a one-sample window (no smoothing).
     RollingFilter(int size);
 
     long update(long encoderCounts, long motorCounts, bool isTracking);
@@ -18,6 +19,7 @@ class RollingFilter : public Filter {
     bool initialized = false;
     int size;
     long long result;
+    float fraction = 0.0F;
 };
 
 #endif

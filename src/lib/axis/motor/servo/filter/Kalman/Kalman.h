@@ -18,6 +18,7 @@ class KalmanFilter : public Filter {
 
   private:
     bool initialized = false;
+    long long initialDelta;
     long long result;
  
     SimpleKalmanFilter *kalmanFilter;

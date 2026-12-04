@@ -14,13 +14,20 @@ KalmanFilter::KalmanFilter(float measurementUncertainty, float variance) {
 long KalmanFilter::update(long encoderCounts, long motorCounts, bool isTracking) {
   UNUSED(isTracking);
 
-  long delta = encoderCounts - motorCounts;
+  // Filtering is optional: an unavailable backend must preserve raw feedback.
+  if (kalmanFilter == nullptr) return encoderCounts;
+
+  const long long delta = (long long)encoderCounts - motorCounts;
 
   if (!initialized) {
-    result = encoderCounts - motorCounts;
+    initialDelta = delta;
+    result = delta;
     initialized = true;
   } else {
-    result = kalmanFilter->updateEstimate(delta);
+    // The library starts at zero: filter changes relative to the first offset.
+    const double correction = kalmanFilter->updateEstimate(delta - initialDelta);
+    // Round the fractional estimate; truncation can hide a steady one-count change.
+    result = initialDelta + (long long)(correction + (correction < 0 ? -0.5 : 0.5));
   }
 
   return result + motorCounts;
