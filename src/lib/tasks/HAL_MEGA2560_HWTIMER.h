@@ -60,10 +60,10 @@
   ISR(TIMER1_COMPA_vect) {
     TASKS_HWTIMER1_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep1 > 1) { count++; if (count%_nextRep1 != 0) goto done; }
+    if (_nextRep1 > 1) { if (++count < _nextRep1) goto done; count = 0; }
     if (_nextRep1) HAL_HWTIMER1_FUN();
-    HAL_HWTIMER1_SET_PERIOD();
-    done: {}
+    done:
+    HAL_HWTIMER1_SET_PERIOD(); // apply period changes even when the software prescaler skips the callback
     TASKS_HWTIMER1_PROFILER_SUFFIX;
   }
 #endif
@@ -91,10 +91,10 @@
   ISR(TIMER3_COMPA_vect) {
     TASKS_HWTIMER2_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep2 > 1) { count++; if (count%_nextRep2 != 0) goto done; }
+    if (_nextRep2 > 1) { if (++count < _nextRep2) goto done; count = 0; }
     if (_nextRep2) HAL_HWTIMER2_FUN();
+    done:
     HAL_HWTIMER2_SET_PERIOD();
-    done: {}
     TASKS_HWTIMER2_PROFILER_SUFFIX;
   }
 #endif
@@ -122,10 +122,10 @@
   ISR(TIMER4_COMPA_vect) {
     TASKS_HWTIMER3_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep3 > 1) { count++; if (count%_nextRep3 != 0) goto done; }
+    if (_nextRep3 > 1) { if (++count < _nextRep3) goto done; count = 0; }
     if (_nextRep3) HAL_HWTIMER3_FUN();
+    done:
     HAL_HWTIMER3_SET_PERIOD();
-    done: {}
     TASKS_HWTIMER3_PROFILER_SUFFIX;
   }
 #endif
@@ -153,10 +153,10 @@
   ISR(TIMER5_COMPA_vect) {
     TASKS_HWTIMER4_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep4 > 1) { count++; if (count%_nextRep4 != 0) goto done; }
+    if (_nextRep4 > 1) { if (++count < _nextRep4) goto done; count = 0; }
     if (_nextRep4) HAL_HWTIMER4_FUN();
+    done:
     HAL_HWTIMER4_SET_PERIOD();
-    done: {}
     TASKS_HWTIMER4_PROFILER_SUFFIX;
   }
 #endif

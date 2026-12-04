@@ -51,15 +51,16 @@ portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
 
   bool HAL_HWTIMER1_INIT(uint8_t priority) {
     itimer1 = timerBegin(16000000); // ESP32 timer frequency is 16MHz
+    if (itimer1 == NULL) return false;
     timerAttachInterrupt(itimer1, &HAL_HWTIMER1_WRAPPER);
     timerAlarm(itimer1, 1000*16, true, 0); // startup one millisecond
     return true;
   }
 
   void HAL_HWTIMER1_DONE() {
-    HAL_HWTIMER1_FUN = NULL;
     timerDetachInterrupt(itimer1);
     timerEnd(itimer1);
+    HAL_HWTIMER1_FUN = NULL;
   }
 
   #define HAL_HWTIMER1_SET_PERIOD() timerAlarm(itimer1, _nextPeriod1, true, 0)
@@ -67,10 +68,10 @@ portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
     portENTER_CRITICAL_ISR(&timerMux);
     TASKS_HWTIMER1_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep1 > 1) { count++; if (count % _nextRep1 != 0) goto done; }
+    if (_nextRep1 > 1) { if (++count < _nextRep1) goto done; count = 0; }
     if (_nextRep1) HAL_HWTIMER1_FUN();
-    HAL_HWTIMER1_SET_PERIOD();
-    done: {}
+    done:
+    HAL_HWTIMER1_SET_PERIOD(); // apply period changes even when the software prescaler skips the callback
     TASKS_HWTIMER1_PROFILER_SUFFIX;
     portEXIT_CRITICAL_ISR ( &timerMux );
   }
@@ -84,15 +85,16 @@ portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
 
   bool HAL_HWTIMER2_INIT(uint8_t priority) {
     itimer2 = timerBegin(16000000); // ESP32 timer frequency is 16MHz
+    if (itimer2 == NULL) return false;
     timerAttachInterrupt(itimer2, &HAL_HWTIMER2_WRAPPER);
     timerAlarm(itimer2, 1000*16, true, 0); // startup one millisecond
     return true;
   }
 
   void HAL_HWTIMER2_DONE() {
-    HAL_HWTIMER2_FUN = NULL;
     timerDetachInterrupt(itimer2);
     timerEnd(itimer2);
+    HAL_HWTIMER2_FUN = NULL;
   }
   
   #define HAL_HWTIMER2_SET_PERIOD() timerAlarm(itimer2, _nextPeriod2, true, 0)
@@ -100,10 +102,10 @@ portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
     portENTER_CRITICAL_ISR(&timerMux);
     TASKS_HWTIMER2_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep2 > 1) { count++; if (count % _nextRep2 != 0) goto done; }
+    if (_nextRep2 > 1) { if (++count < _nextRep2) goto done; count = 0; }
     if (_nextRep2) HAL_HWTIMER2_FUN();
+    done:
     HAL_HWTIMER2_SET_PERIOD();
-    done: {}
     TASKS_HWTIMER2_PROFILER_SUFFIX;
     portEXIT_CRITICAL_ISR ( &timerMux );
   }
@@ -117,15 +119,16 @@ portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
 
   bool HAL_HWTIMER3_INIT(uint8_t priority) {
     itimer3 = timerBegin(16000000); // ESP32 timer frequency is 16MHz
+    if (itimer3 == NULL) return false;
     timerAttachInterrupt(itimer3, &HAL_HWTIMER3_WRAPPER);
     timerAlarm(itimer3, 1000*16, true, 0); // startup one millisecond
     return true;
   }
 
   void HAL_HWTIMER3_DONE() {
-    HAL_HWTIMER3_FUN = NULL;
     timerDetachInterrupt(itimer3);
     timerEnd(itimer3);
+    HAL_HWTIMER3_FUN = NULL;
   }
   
   #define HAL_HWTIMER3_SET_PERIOD() timerAlarm(itimer3, _nextPeriod3, true, 0)
@@ -133,10 +136,10 @@ portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
     portENTER_CRITICAL_ISR(&timerMux);
     TASKS_HWTIMER3_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep3 > 1) { count++; if (count % _nextRep3 != 0) goto done; }
+    if (_nextRep3 > 1) { if (++count < _nextRep3) goto done; count = 0; }
     if (_nextRep3) HAL_HWTIMER3_FUN();
+    done:
     HAL_HWTIMER3_SET_PERIOD();
-    done: {}
     TASKS_HWTIMER3_PROFILER_SUFFIX;
     portEXIT_CRITICAL_ISR ( &timerMux );
   }
@@ -150,15 +153,16 @@ portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
 
   bool HAL_HWTIMER4_INIT(uint8_t priority) {
     itimer4 = timerBegin(16000000); // ESP32 timer frequency is 16MHz
+    if (itimer4 == NULL) return false;
     timerAttachInterrupt(itimer4, &HAL_HWTIMER4_WRAPPER);
     timerAlarm(itimer4, 1000*16, true, 0); // startup one millisecond
     return true;
   }
 
   void HAL_HWTIMER4_DONE() {
-    HAL_HWTIMER4_FUN = NULL;
     timerDetachInterrupt(itimer4);
     timerEnd(itimer4);
+    HAL_HWTIMER4_FUN = NULL;
   }
 
   #define HAL_HWTIMER4_SET_PERIOD() timerAlarm(itimer4, _nextPeriod4, true, 0)
@@ -166,10 +170,10 @@ portMUX_TYPE timerMux = portMUX_INITIALIZER_UNLOCKED;
     portENTER_CRITICAL_ISR(&timerMux);
     TASKS_HWTIMER4_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep4 > 1) { count++; if (count % _nextRep4 != 0) goto done; }
+    if (_nextRep4 > 1) { if (++count < _nextRep4) goto done; count = 0; }
     if (_nextRep4) HAL_HWTIMER4_FUN();
+    done:
     HAL_HWTIMER4_SET_PERIOD();
-    done: {}
     TASKS_HWTIMER4_PROFILER_SUFFIX;
     portEXIT_CRITICAL_ISR ( &timerMux );
   }

@@ -79,8 +79,8 @@
   }
 
   void HAL_HWTIMER1_DONE() {
-    HAL_HWTIMER1_FUN = NULL;
     itimer1.end();
+    HAL_HWTIMER1_FUN = NULL;
   }
 
   // the period register is buffered, so the new period starts after the current one ends
@@ -89,10 +89,10 @@
     (void)(args);
     TASKS_HWTIMER1_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep1 > 1) { count++; if (count % _nextRep1 != 0) goto done; }
+    if (_nextRep1 > 1) { if (++count < _nextRep1) goto done; count = 0; }
     if (_nextRep1) HAL_HWTIMER1_FUN();
-    HAL_HWTIMER1_SET_PERIOD();
-    done: {}
+    done:
+    HAL_HWTIMER1_SET_PERIOD(); // apply period changes even when the software prescaler skips the callback
     TASKS_HWTIMER1_PROFILER_SUFFIX;
   }
 #endif
@@ -108,8 +108,8 @@
   }
 
   void HAL_HWTIMER2_DONE() {
-    HAL_HWTIMER2_FUN = NULL;
     itimer2.end();
+    HAL_HWTIMER2_FUN = NULL;
   }
 
   #define HAL_HWTIMER2_SET_PERIOD() itimer2.set_period(_nextPeriod2)
@@ -117,10 +117,10 @@
     (void)(args);
     TASKS_HWTIMER2_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep2 > 1) { count++; if (count % _nextRep2 != 0) goto done; }
+    if (_nextRep2 > 1) { if (++count < _nextRep2) goto done; count = 0; }
     if (_nextRep2) HAL_HWTIMER2_FUN();
+    done:
     HAL_HWTIMER2_SET_PERIOD();
-    done: {}
     TASKS_HWTIMER2_PROFILER_SUFFIX;
   }
 #endif
@@ -136,8 +136,8 @@
   }
 
   void HAL_HWTIMER3_DONE() {
-    HAL_HWTIMER3_FUN = NULL;
     itimer3.end();
+    HAL_HWTIMER3_FUN = NULL;
   }
 
   #define HAL_HWTIMER3_SET_PERIOD() itimer3.set_period(_nextPeriod3)
@@ -145,10 +145,10 @@
     (void)(args);
     TASKS_HWTIMER3_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep3 > 1) { count++; if (count % _nextRep3 != 0) goto done; }
+    if (_nextRep3 > 1) { if (++count < _nextRep3) goto done; count = 0; }
     if (_nextRep3) HAL_HWTIMER3_FUN();
+    done:
     HAL_HWTIMER3_SET_PERIOD();
-    done: {}
     TASKS_HWTIMER3_PROFILER_SUFFIX;
   }
 #endif
@@ -164,8 +164,8 @@
   }
 
   void HAL_HWTIMER4_DONE() {
-    HAL_HWTIMER4_FUN = NULL;
     itimer4.end();
+    HAL_HWTIMER4_FUN = NULL;
   }
 
   #define HAL_HWTIMER4_SET_PERIOD() itimer4.set_period(_nextPeriod4)
@@ -173,10 +173,10 @@
     (void)(args);
     TASKS_HWTIMER4_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep4 > 1) { count++; if (count % _nextRep4 != 0) goto done; }
+    if (_nextRep4 > 1) { if (++count < _nextRep4) goto done; count = 0; }
     if (_nextRep4) HAL_HWTIMER4_FUN();
+    done:
     HAL_HWTIMER4_SET_PERIOD();
-    done: {}
     TASKS_HWTIMER4_PROFILER_SUFFIX;
   }
 #endif

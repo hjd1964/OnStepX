@@ -21,8 +21,9 @@ class Watchdog {
     void poll();
 
   private:
-    volatile int16_t count = 0;
-    volatile int16_t seconds = -1;
+    volatile uint32_t count = 0;
+    volatile uint32_t timeoutTicks = 0;
+    uint8_t monitorHandle = 0;
     volatile bool enabled = false;
 };
 

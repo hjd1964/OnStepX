@@ -32,6 +32,9 @@
 #pragma once
 #include <Arduino.h>
 
+// Load project task settings before declaring Task and Tasks.
+#include "../../Common.h"
+
 #ifndef IRAM_ATTR
   #define IRAM_ATTR
 #endif
@@ -56,8 +59,8 @@
   #define TASKS_HWTIMER4_ENABLE
 #endif
 
-// default provision is for 8 tasks, up to 255 are allowed, to change use:
-// #define TASKS_MAX 200 (for example)
+// Default provision is for 8 tasks; the supported maximum is 128. To change use:
+// #define TASKS_MAX 128 (for example)
 #ifndef TASKS_MAX
   #define TASKS_MAX 8
 #endif
@@ -86,9 +89,9 @@
 #define Y tasks.yield()
 
 // short macro to allow momentary postponement of the current task
-extern unsigned char __task_postpone;
+extern unsigned char _task_postpone;
 // postpone currently executing task (scheduler picks task up ASAP again on exit)
-#define task_postpone() __task_postpone = true;
+#define task_postpone() _task_postpone = true;
 
 enum PeriodUnits: uint8_t {PU_NONE, PU_MILLIS, PU_MICROS, PU_SUB_MICROS};
 
@@ -114,6 +117,7 @@ class Task {
     // note: tasks are timed in such a way as to achieve an accurate average frequency, if
     //       the task occurs late the next call is scheduled earlier to make up the difference
     bool poll();
+    inline bool isRunning() const { return running; }
 
     void refreshPeriod();
     void setPeriod(unsigned long period, PeriodUnits units = PU_MILLIS);
@@ -132,6 +136,7 @@ class Task {
     char *getNameStr();
 
     #ifdef TASKS_PROFILER_ENABLE
+      // Timing values are microseconds; the arrival average includes the period.
       float getArrivalAvg();
       float getArrivalMax();
       float getRuntimeTotal();
@@ -156,7 +161,7 @@ class Task {
     PeriodUnits            period_units      = PU_MILLIS;
     PeriodUnits            next_period_units = PU_NONE;
     unsigned long          start_time        = 0;
-    unsigned long          last_task_time    = 0;
+    unsigned long          last_task_time    = 0; // reference for long deadline comparisons
     unsigned long          next_task_time    = 0;
     TimingMode             timingMode        = TM_BALANCED;
     void (*volatile callback)() = NULL;
@@ -164,10 +169,10 @@ class Task {
     #ifdef TASKS_PROFILER_ENABLE
       volatile double        average_arrival_time       = 0;
       volatile unsigned long average_arrival_time_count = 0;
-      volatile long          max_arrival_time           = 0;
+      volatile double        max_arrival_time           = 0;
       volatile double        total_runtime              = 0;
       volatile unsigned long total_runtime_count        = 0;
-      volatile long          max_runtime                = 0;
+      volatile unsigned long max_runtime                = 0;
     #endif
 };
 
@@ -241,10 +246,11 @@ class Tasks {
 
     // set process period us
     // \param handle: task handle
-    // \param period: in milliseconds, use 0 for disabled
+    // \param period: in microseconds, use 0 for disabled
     // \return nothing
     // \note the period/frequency change takes effect on the next task cycle
     // \note if the period is > the hardware timers maximum period the task is disabled
+    // \note software periods above 2147483647us are rounded to milliseconds
     void setPeriodMicros(uint8_t handle, unsigned long period);
 
     // set process period sub-us
@@ -272,7 +278,7 @@ class Tasks {
 
     // set process to run immediately on the next pass (within its priority level)
     // \param handle: task handle
-    IRAM_ATTR inline void immediate(uint8_t handle) { if (handle != 0 && allocated[handle - 1]) { task[handle - 1]->immediate = true; } }
+    IRAM_ATTR inline void immediate(uint8_t handle) { if (isValidHandle(handle)) { task[handle - 1]->immediate = true; } }
 
     // change process duration
     // \param handle: task handle
@@ -281,7 +287,7 @@ class Tasks {
 
     // late removal of process task
     // \param handle: task handle
-    // \param note removes a task process, even if it is running
+    // \note requests removal even while running; deletion waits for the callback to return
     void setDurationComplete(uint8_t handle);
 
     // change process repeat
@@ -296,7 +302,7 @@ class Tasks {
 
     // gets process priority level, highest 0 to 7 lowest or -1 on failure
     // \param handle: task handle
-    inline int getPriority(uint8_t handle) { if (handle != 0 && allocated[handle - 1]) { return task[handle - 1]->getPriority(); } else return -1; }
+    inline int getPriority(uint8_t handle) { if (isValidHandle(handle)) { return task[handle - 1]->getPriority(); } else return -1; }
 
     // set the process name
     // \param handle: task handle
@@ -362,6 +368,9 @@ class Tasks {
     void yieldAllMicros(unsigned long microseconds);
 
   private:
+    inline bool isValidHandle(uint8_t handle) const {
+      return handle != 0 && handle <= TASKS_MAX && allocated[handle - 1];
+    }
     // keep track of the range of priorities so we don't waste cycles looking at empty ones
     void updatePriorityRange();
     // keep track of the range of tasks so we don't waste cycles looking at empty ones
@@ -369,7 +378,7 @@ class Tasks {
 
     uint8_t highest_task     = 0; // the highest task# assigned
     uint8_t highest_priority = 0; // the highest task priority
-    uint8_t count            = 0;
+    uint8_t highest_priority_active = 8; // retain the highest priority across nested callbacks
     uint8_t num_tasks        = 0; // the total number of tasks
     uint8_t number[8]        = {255, 255, 255, 255, 255, 255, 255, 255}; // the task# we are servicing at this priority level
     bool    allocated[TASKS_MAX];

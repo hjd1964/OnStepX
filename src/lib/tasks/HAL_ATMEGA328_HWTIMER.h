@@ -12,6 +12,7 @@
   volatile uint16_t _nextPeriod1 = 2000, _nextPeriod2 = 2000, _nextPeriod3 = 2000, _nextPeriod4 = 2000;
   volatile uint16_t _nextRep1 = 0, _nextRep2 = 0, _nextRep3 = 0, _nextRep4 = 0;
   void HAL_HWTIMER_PREPARE_PERIOD(uint8_t num, unsigned long period) {
+    if (num != 1) return;
     // maximum time is about 134 seconds for this design
     uint32_t counts, reps = 0;
     if (period != 0 && period <= 2144000000) {
@@ -43,18 +44,18 @@
   }
 
   void HAL_HWTIMER1_DONE() {
-    HAL_HWTIMER1_FUN = NULL;
     TIMSK1 = 0;
+    HAL_HWTIMER1_FUN = NULL;
   }
 
   #define HAL_HWTIMER1_SET_PERIOD() (OCR1A = _nextPeriod1)
   ISR(TIMER1_COMPA_vect) {
     TASKS_HWTIMER1_PROFILER_PREFIX;
     static uint16_t count = 0;
-    if (_nextRep1 > 1) { count++; if (count%_nextRep1 != 0) goto done; }
+    if (_nextRep1 > 1) { if (++count < _nextRep1) goto done; count = 0; }
     if (_nextRep1) HAL_HWTIMER1_FUN();
-    HAL_HWTIMER1_SET_PERIOD();
-    done: {}
+    done:
+    HAL_HWTIMER1_SET_PERIOD(); // apply period changes even when the software prescaler skips the callback
     TASKS_HWTIMER1_PROFILER_SUFFIX;
   }
 #endif
