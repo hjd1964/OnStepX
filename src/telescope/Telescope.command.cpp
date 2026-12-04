@@ -204,8 +204,7 @@ bool Telescope::command(char reply[], char command[], char parameter[], bool *su
         SERIAL_A.println("The SWS microcontroller will now be connected to USB for flashing firmware.");
         SERIAL_A.println("Once done uploading power cycle or reboot to restore normal operation.");
         tasks.yield(1000);
-        pinModeEx(ADDON_SELECT_PIN, OUTPUT);
-        digitalWriteEx(ADDON_SELECT_PIN, LOW);
+        pinModeEx2(ADDON_SELECT_PIN, OUTPUT, LOW);
       } else
     #endif
     *commandError = CE_CMD_UNKNOWN;

@@ -55,13 +55,11 @@ void Mount::releaseBrake() {
 
 void Mount::initBrake() {
   // Establish the engaged output before either mount motor is initialized.
-  engageBrake();
-  pinModeEx(MOUNT_BRAKE_PIN, OUTPUT);
+  pinModeEx2(MOUNT_BRAKE_PIN, OUTPUT, !MOUNT_BRAKE_RELEASE_STATE);
   #if MOUNT_BRAKE_HOLD_PIN != OFF
-    pinModeEx(MOUNT_BRAKE_HOLD_PIN, OUTPUT);
+    pinModeEx2(MOUNT_BRAKE_HOLD_PIN, OUTPUT, !MOUNT_BRAKE_HOLD_STATE);
   #endif
-  // Some cores ignore writes until OUTPUT is configured; establish the inactive levels again.
-  engageBrake();
+  brakeReleased = false;
 }
 
 void Mount::latchBrakeFault() {

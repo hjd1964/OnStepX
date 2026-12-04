@@ -51,6 +51,7 @@
 #include "src/Validate.h"
 #include "src/lib/nv/Nv.h"
 #include "src/lib/analog/Analog.h"
+#include "src/lib/gpioEx/GpioEx.h"
 #include "src/lib/sense/Sense.h"
 #include "src/lib/tasks/OnTask.h"
 
@@ -69,8 +70,7 @@ void sensesPoll() {
 
 void setup() {
   #if ADDON_SELECT_PIN != OFF
-    pinMode(ADDON_SELECT_PIN, OUTPUT);
-    digitalWrite(ADDON_SELECT_PIN, HIGH);
+    pinModeEx2(ADDON_SELECT_PIN, OUTPUT, HIGH);
   #endif
 
   #if DEBUG != OFF

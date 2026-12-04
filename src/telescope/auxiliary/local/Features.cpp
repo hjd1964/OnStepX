@@ -53,8 +53,7 @@ bool Features::init() {
     }
 
     if (device[i].purpose == SWITCH || device[i].purpose == MOMENTARY_SWITCH || device[i].purpose == HIDDEN_SWITCH) {
-      pinModeEx(device[i].pin, OUTPUT);
-      digitalWriteEx(device[i].pin, device[i].value == device[i].active);
+      pinModeEx2(device[i].pin, OUTPUT, device[i].value == device[i].active);
       if (device[i].purpose == MOMENTARY_SWITCH && device[i].value) momentarySwitchTime[i] = 50;
       if (device[i].purpose == HIDDEN_SWITCH) device[i].purpose = OFF;
     } else
@@ -72,22 +71,21 @@ bool Features::init() {
     #endif
 
     if (device[i].purpose == ANALOG_OUTPUT) {
-      pinModeEx(device[i].pin, OUTPUT);
+      pinModeEx2(device[i].pin, OUTPUT, LOW);
       analogWriteEx(device[i].pin, analog8BitToAnalogRange(device[i].value));
     } else
 
     if (device[i].purpose == DEW_HEATER) {
       device[i].dewHeater = new DewHeater;
       device[i].dewHeater->init(i);
-      pinModeEx(device[i].pin, OUTPUT);
+      pinModeEx2(device[i].pin, OUTPUT, !device[i].active);
       device[i].dewHeater->enable(device[i].value);
     } else
 
     if (device[i].purpose == INTERVALOMETER) {
       device[i].intervalometer = new Intervalometer;
       device[i].intervalometer->init(i);
-      pinModeEx(device[i].pin, OUTPUT);
-      digitalWriteEx(device[i].pin, device[i].value == device[i].active);
+      pinModeEx2(device[i].pin, OUTPUT, device[i].value == device[i].active);
     }
   }
 

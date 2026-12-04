@@ -24,8 +24,8 @@ extern HardwareSerial HWSerialB;
 
   void AddonFlasher::init() {
     VF("MSG: AddonFlasher, init gpio0="); V(ADDON_GPIO0_PIN); VF(", reset="); VL(ADDON_RESET_PIN);
-    pinModeEx(ADDON_GPIO0_PIN, OUTPUT);
-    pinModeEx(ADDON_RESET_PIN, OUTPUT);
+    pinModeEx2(ADDON_GPIO0_PIN, OUTPUT, HIGH);
+    pinModeEx2(ADDON_RESET_PIN, OUTPUT, HIGH);
 
     run();
 

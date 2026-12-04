@@ -38,7 +38,7 @@ void Status::init() {
   sound.enabled = settings.soundEnabled;
 
   #if PARK_STATUS != OFF && PARK_STATUS_PIN != OFF
-    pinModeEx(PARK_STATUS_PIN, OUTPUT);
+    pinModeEx2(PARK_STATUS_PIN, OUTPUT, park.state == PS_PARKED ? PARK_STATUS : !PARK_STATUS);
   #endif
 
   VF("MSG: Mount, status start general status task (1s rate priority 4)... ");
@@ -66,7 +66,7 @@ void Status::wake() {
   if (!ready) {
     #if STATUS_MOUNT_LED != OFF && MOUNT_LED_PIN != OFF
       if (!tasks.getHandleByName("mntLed")) {
-        pinModeEx(MOUNT_LED_PIN, OUTPUT);
+        pinModeEx2(MOUNT_LED_PIN, OUTPUT, !MOUNT_LED_ON_STATE);
         VF("MSG: Mount, status start LED task (variable rate priority 4)... ");
         statusTaskHandle = tasks.add(0, 0, true, 4, flash, "mntLed");
         if (statusTaskHandle) { VLF("success"); } else { VLF("FAILED!"); }
