@@ -24,18 +24,19 @@
 StepDirTmc2208::
 StepDirTmc2208(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirDriverSettings *Settings,
                int16_t currentHold, int16_t currentRun, int16_t currentSlewing, int8_t intpol)
-               :TmcStepDirDriver(axisNumber, Pins, Settings, currentHold, currentRun, currentSlewing, intpol) {
+               :TmcStepDirDriverNSG(axisNumber, Pins, Settings, currentHold, currentRun, currentSlewing, intpol) {
   strcpy(axisPrefix, " Axis_Tmc2208StepDir, ");
   axisPrefix[5] = '0' + axisNumber;
 }
 
 // setup driver
 bool StepDirTmc2208::init() {
+  if (initAllocated) return initSucceeded;
   if (!TmcStepDirDriver::init()) return false;
 
   // the MS1 and MS2 pins are unused
-  pinModeEx(Pins->m0, OUTPUT);
-  pinModeEx(Pins->m1, OUTPUT);
+  pinModeEx2(Pins->m0, OUTPUT, LOW);
+  pinModeEx2(Pins->m1, OUTPUT, LOW);
 
   // initialize the serial port
   #if defined(SERIAL_TMC_HARDWARE_UART)
@@ -57,6 +58,8 @@ bool StepDirTmc2208::init() {
     VF("SW UART driver pins rx="); V(Pins->rx); VF(", tx="); V(Pins->tx); VF(", baud="); V(SERIAL_TMC_BAUD); VLF(" bps");
     pinModeEx(Pins->rx, INPUT_PULLUP);
     SerialTMC = new SoftwareSerial(Pins->rx, Pins->tx);
+    if (SerialTMC == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC UART!"); return false; }
+    initAllocated = true;
     SerialTMC->begin(SERIAL_TMC_BAUD);
   #endif
 
@@ -66,10 +69,12 @@ bool StepDirTmc2208::init() {
   #else
     driver = new TMC2208Stepper(SerialTMC, rSense);
   #endif
+  if (driver == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC driver!"); return false; }
+  initAllocated = true;
   driver->begin();
   driver->intpol(intpol.value == ON);
   modeMicrostepTracking();
-  driver->rms_current(iRun, iHoldRatio);
+  current(iRun, iHoldRatio);
   driver->en_spreadCycle(true);
 
   // check to see if the driver is there and ok
@@ -81,6 +86,7 @@ bool StepDirTmc2208::init() {
     } else { VF("MSG:"); V(axisPrefix); VLF("motor driver device detected"); }
   #endif
 
+  initSucceeded = true;
   return true;
 }
 
@@ -115,9 +121,10 @@ void StepDirTmc2208::readStatus() {
   status_result.sr = driver->DRV_STATUS();
   if (driver->CRCerror) status_result.sr = 0xFFFFFFFF;
 
-  status.outputA.shortToGround  = status_result.s2ga;
+  // Include low-side shorts in the shared short-circuit fault fields.
+  status.outputA.shortToGround  = status_result.s2ga || status_result.s2vsa;
   status.outputA.openLoad       = status_result.ola;
-  status.outputB.shortToGround  = status_result.s2gb;
+  status.outputB.shortToGround  = status_result.s2gb || status_result.s2vsb;
   status.outputB.openLoad       = status_result.olb;
   status.overTemperatureWarning = status_result.otpw;
   status.overTemperature        = status_result.ot;

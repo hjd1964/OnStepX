@@ -17,7 +17,7 @@ class StepDirTmc5161 : public TmcStepDirDriverSG {
     // constructor
     StepDirTmc5161(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirDriverSettings *Settings, int16_t currentHold, int16_t currentRun, int16_t currentSlewing, int8_t intpol);
 
-    // setup driver
+    // Retain allocated backends; harmless failures before allocation may retry.
     bool init();
 
     // set microstep mode for tracking
@@ -63,7 +63,9 @@ class StepDirTmc5161 : public TmcStepDirDriverSG {
     // set peak current and hold current multiplier
     inline void current(float mA, float mult) { driver->rms_current(mA*0.7071F, mult); }
 
-    TMC5161Stepper *driver;
+    bool initAllocated = false;
+    bool initSucceeded = false;
+    TMC5161Stepper *driver = nullptr;
 };
 
 #endif

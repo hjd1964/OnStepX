@@ -24,6 +24,7 @@ StepDirTmc2130(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirD
 
 // setup driver
 bool StepDirTmc2130::init() {
+  if (initAllocated) return initSucceeded;
   if (!TmcStepDirDriverSG::init()) return false;
 
   #ifdef DRIVER_TMC_STEPPER_HW_SPI
@@ -31,6 +32,8 @@ bool StepDirTmc2130::init() {
   #else
     driver = new TMC2130Stepper(Pins->cs, rSense, Pins->mosi, Pins->miso, Pins->sck);
   #endif
+  if (driver == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC driver!"); return false; }
+  initAllocated = true;
   driver->begin();
   driver->intpol(intpol.value == ON);
   modeMicrostepTracking();
@@ -61,16 +64,17 @@ bool StepDirTmc2130::init() {
     }
   #endif
 
+  initSucceeded = true;
   return true;
 }
 
 void StepDirTmc2130::modeMicrostepTracking() {
-  driver->microsteps(normalizedMicrosteps);
+  if (normalizedMicrosteps == 1) driver->microsteps(0); else driver->microsteps(normalizedMicrosteps);
 }
 
 int StepDirTmc2130::modeMicrostepSlewing() {
   if (microstepRatio > 1) {
-    driver->microsteps(normalizedMicrostepsSlewing);
+    if (normalizedMicrostepsSlewing == 1) driver->microsteps(0); else driver->microsteps(normalizedMicrostepsSlewing);
   }
   return microstepRatio;
 }

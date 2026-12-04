@@ -13,7 +13,7 @@
 #define rx m3
 #define tx m2
 
-#define CurrentToPercent(current) ((current/1000.0)/(0.325/(rSense + 0.02)))*100.0
+#define CurrentToPercent(current) ((currentByPot && (current) == 2500.0F) ? 100.0 : (((current)/1000.0)/(0.325/(rSense + 0.02)))*100.0)
 
 // constructor
 StepDirTmc2209::StepDirTmc2209(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirDriverSettings *Settings,
@@ -25,14 +25,14 @@ StepDirTmc2209::StepDirTmc2209(uint8_t axisNumber, const StepDirDriverPins *Pins
 
 // setup driver
 bool StepDirTmc2209::init() {
+  if (initAllocated) return initSucceeded;
   if (!TmcStepDirDriver::init()) return false;
 
   // get TMC UART driver ready
-  pinModeEx(Pins->m0, OUTPUT);
-  pinModeEx(Pins->m1, OUTPUT);
 
   driver = new TMC2209Stepper();
   if (driver == NULL) return false; 
+  initAllocated = true;
 
   int16_t rxPin = Pins->rx;
 
@@ -41,12 +41,12 @@ bool StepDirTmc2209::init() {
     #if defined(DEDICATED_MODE_PINS)
       // program the device address 0,1,2,3 since M0 and M1 are all unique
       int deviceAddress = SERIAL_TMC_ADDRESS_MAP(axisNumber - 1);
-      digitalWriteEx(Pins->m0, bitRead(deviceAddress, 0));
-      digitalWriteEx(Pins->m1, bitRead(deviceAddress, 1));
+      pinModeEx2(Pins->m0, OUTPUT, bitRead(deviceAddress, 0));
+      pinModeEx2(Pins->m1, OUTPUT, bitRead(deviceAddress, 1));
     #else
       // help user hard code the device address 0,1,2,3 by cutting pins
-      digitalWriteEx(Pins->m0, HIGH);
-      digitalWriteEx(Pins->m1, HIGH);
+      pinModeEx2(Pins->m0, OUTPUT, HIGH);
+      pinModeEx2(Pins->m1, OUTPUT, HIGH);
     #endif
 
     VF("MSG:"); V(axisPrefix);
@@ -60,8 +60,8 @@ bool StepDirTmc2209::init() {
     rxPin = SERIAL_TMC_RX;
   #else
     // pull MS1 and MS2 low for device address 0
-    digitalWriteEx(Pins->m0, LOW);
-    digitalWriteEx(Pins->m1, LOW);
+    pinModeEx2(Pins->m0, OUTPUT, LOW);
+    pinModeEx2(Pins->m1, OUTPUT, LOW);
 
     #if SERIAL_TMC_RX_DISABLE == true
       rxPin = OFF;
@@ -96,10 +96,9 @@ bool StepDirTmc2209::init() {
   }
 
   modeMicrostepTracking();
-  driver->setRunCurrent(CurrentToPercent(iRun));
-  driver->setHoldCurrent(CurrentToPercent(iHold));
-  driver->disableStealthChop();
+  modeDecayTracking();
 
+  initSucceeded = true;
   return true;
 }
 
@@ -157,9 +156,7 @@ void StepDirTmc2209::calibrateDriver() {
     driver->setHoldCurrent(CurrentToPercent(iRun));
     driver->enableStealthChop();
     delay(1000);
-    driver->setRunCurrent(CurrentToPercent(iRun));
-    driver->setHoldCurrent(CurrentToPercent(iHold));
-    driver->disableStealthChop();
+    modeDecayTracking();
   }
 }
 

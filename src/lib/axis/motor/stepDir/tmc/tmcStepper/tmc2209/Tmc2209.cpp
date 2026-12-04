@@ -31,24 +31,23 @@ StepDirTmc2209(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirD
 
 // setup driver
 bool StepDirTmc2209::init() {
+  if (initAllocated) return initSucceeded;
   if (!TmcStepDirDriverSG::init()) return false;
 
   // get TMC UART driver address select pins ready
-  pinModeEx(Pins->m0, OUTPUT);
-  pinModeEx(Pins->m1, OUTPUT);
 
   // initialize the serial port
   #if defined(SERIAL_TMC_HARDWARE_UART)
     #if defined(DEDICATED_MODE_PINS)
       // program the device address 0,1,2,3 since M0 and M1 are all unique
       int deviceAddress = SERIAL_TMC_ADDRESS_MAP(axisNumber - 1);
-      digitalWriteEx(Pins->m0, bitRead(deviceAddress, 0));
-      digitalWriteEx(Pins->m1, bitRead(deviceAddress, 1));
+      pinModeEx2(Pins->m0, OUTPUT, bitRead(deviceAddress, 0));
+      pinModeEx2(Pins->m1, OUTPUT, bitRead(deviceAddress, 1));
     #else
       // pull MS1 and MS2 high for device address 3
       // the user can then hard code the device address 0,1,2,3 by cutting off pins as needed
-      digitalWriteEx(Pins->m0, HIGH);
-      digitalWriteEx(Pins->m1, HIGH);
+      pinModeEx2(Pins->m0, OUTPUT, HIGH);
+      pinModeEx2(Pins->m1, OUTPUT, HIGH);
     #endif
 
     #define SerialTMC SERIAL_TMC
@@ -67,10 +66,12 @@ bool StepDirTmc2209::init() {
     }
   #else
     // pull MS1 and MS2 low for device address 0
-    digitalWriteEx(Pins->m0, LOW);
-    digitalWriteEx(Pins->m1, LOW);
+    pinModeEx2(Pins->m0, OUTPUT, LOW);
+    pinModeEx2(Pins->m1, OUTPUT, LOW);
     VF("SW UART driver pins rx="); V(Pins->rx); VF(", tx="); V(Pins->tx); VF(", baud="); V(SERIAL_TMC_BAUD); VLF(" bps");
     SerialTMC = new SoftwareSerial(Pins->rx, Pins->tx);
+    if (SerialTMC == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC UART!"); return false; }
+    initAllocated = true;
     SerialTMC->begin(SERIAL_TMC_BAUD);
   #endif
 
@@ -80,6 +81,8 @@ bool StepDirTmc2209::init() {
   #else
     driver = new TMC2209Stepper(SerialTMC, rSense, SERIAL_TMC_ADDRESS_MAP(axisNumber - 1));
   #endif
+  if (driver == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC driver!"); return false; }
+  initAllocated = true;
   driver->begin();
 
   driver->pdn_disable(true);
@@ -109,6 +112,7 @@ bool StepDirTmc2209::init() {
     } else { VF("MSG:"); V(axisPrefix); VLF("motor driver device detected"); }
   #endif
 
+  initSucceeded = true;
   return true;
 }
 
@@ -143,9 +147,10 @@ void StepDirTmc2209::readStatus() {
   status_result.sr = driver->DRV_STATUS();
   if (driver->CRCerror) { status_result.sr = 0xFFFFFFFF; }
 
-  status.outputA.shortToGround  = status_result.s2ga;
+  // Include low-side shorts in the shared short-circuit fault fields.
+  status.outputA.shortToGround  = status_result.s2ga || status_result.s2vsa;
   status.outputA.openLoad       = status_result.ola;
-  status.outputB.shortToGround  = status_result.s2gb;
+  status.outputB.shortToGround  = status_result.s2gb || status_result.s2vsb;
   status.outputB.openLoad       = status_result.olb;
   status.overTemperatureWarning = status_result.otpw;
   status.overTemperature        = status_result.ot;

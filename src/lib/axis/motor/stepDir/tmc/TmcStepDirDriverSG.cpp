@@ -197,17 +197,17 @@ bool TmcStepDirDriverSG::parameterIsValid(AxisParameter* parameter, bool next) {
         decaySlewingValue = lround(decaySlewing.value);
       }
 
-      if (driverModel == TMC2209) {
+      if (driverModel == TMC2209 || driverModel == TMC2226) {
         if (sgEnabledValue == ON && decaySlewingValue != STEALTHCHOP) {
           DF("WRN:"); D(axisPrefix);
           DLF("stallGuard SG-Enable ON requires Decay-mode-Goto StealthChop");
-          return true;
+          return false;
         }
       } else {
         if (sgEnabledValue == ON && decaySlewingValue != SPREADCYCLE) {
           DF("WRN:"); D(axisPrefix);
           DLF("stallGuard SG-Enable ON requires Decay-mode-Goto SpreadCycle");
-          return true;
+          return false;
         }
       }
     }
@@ -296,16 +296,17 @@ bool TmcStepDirDriverSG::isStalled(float stepsPerSec, double axisPosition) {
     const uint16_t armWarmMs = (uint16_t)SG_ARM_WARM_MS;
 
     const uint16_t sg = readSg10();
+    // Valid zero readings must also advance warm-up, otherwise a motor that
+    // starts with SG==0 can remain in the grace period indefinitely.
+    if (sg != 0xFFFF && dtMs && sgWarmMs < armWarmMs) {
+      const uint32_t w = (uint32_t)sgWarmMs + (uint32_t)dtMs;
+      sgWarmMs = (w > armWarmMs) ? armWarmMs : (uint16_t)w;
+    }
+
     // Treat sg==0 as "not usable for training" until warmed; 0xFFFF is invalid read.
     if ((sg == 0 && sgWarmMs < armWarmMs) || sg == 0xFFFF) {
       if (dtMs) { if (sgBadMs >= dtMs) sgBadMs -= dtMs; else sgBadMs = 0; }
       return sgLatch;
-    }
-
-    // Warm-up accumulator while armed and samples are valid.
-    if (dtMs && sgWarmMs < armWarmMs) {
-      const uint32_t w = (uint32_t)sgWarmMs + (uint32_t)dtMs;
-      sgWarmMs = (w > armWarmMs) ? armWarmMs : (uint16_t)w;
     }
 
     // dir index: 0 = negative, 1 = positive.

@@ -12,12 +12,12 @@
 #include "../../../../Drivers.h"
 #include "../../TmcStepDirDriverNSG.h"
 
-class StepDirTmc2660 : public TmcStepDirDriver {
+class StepDirTmc2660 : public TmcStepDirDriverNSG {
   public:
     // constructor
     StepDirTmc2660(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirDriverSettings *Settings, int16_t currentHold, int16_t currentRun, int16_t currentSlewing, int8_t  intpol);
 
-    // setup driver
+    // Retain allocated backends; harmless failures before allocation may retry.
     bool init();
 
     // set microstep mode for tracking
@@ -45,7 +45,9 @@ class StepDirTmc2660 : public TmcStepDirDriver {
     // set peak current current multiplier
     inline void current(float mA) { driver->rms_current(mA*0.7071F); }
 
-    TMC2660Stepper *driver;
+    bool initAllocated = false;
+    bool initSucceeded = false;
+    TMC2660Stepper *driver = nullptr;
 };
 
 #endif

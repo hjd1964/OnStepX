@@ -20,7 +20,7 @@
   #define SERIAL_TMC_ADDRESS_MAP(x) (0) // driver addresses are 0 for all axes
 #endif
 
-#if SERIAL_TMC == SoftSerial
+#if SERIAL_TMC == SoftSerial && (defined(TMC2208_PRESENT) || defined(TMC2209_PRESENT) || defined(TMC2225_PRESENT) || defined(TMC2226_PRESENT))
   #include <SoftwareSerial.h> // must be built into the board libraries
 #endif
 
@@ -36,7 +36,19 @@ class TmcStepDirDriver : public StepDirDriver {
     bool parameterIsValid(AxisParameter* parameter, bool next = false);
 
   protected:
+    // OFF run current leaves the module's potentiometer in control.
+    // Set registers directly at full scale so RMS conversion cannot round down.
+    template <typename Driver>
+    bool setFullScaleCurrent(Driver* driver, float mA, float mult) {
+      if (!currentByPot || mA != 2500.0F) return false;
+      driver->vsense(false);
+      driver->irun(31);
+      driver->ihold((uint8_t)(31.0F*mult));
+      return true;
+    }
+
     // driver current control
+    bool currentByPot = false;
     float rSense = 0.11F;
     int16_t currentMax = 0;
 

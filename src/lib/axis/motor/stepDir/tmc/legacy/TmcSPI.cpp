@@ -14,7 +14,16 @@ bool TmcSPI::init(int model, int16_t mosi, int16_t sck, int16_t cs, int16_t miso
 
   if (model == TMC2130 || model == TMC5160) {
     active = softSpi.init(mosi, sck, cs, miso);
-    return true;
+    // A reset or replacement device need not match the previous register cache.
+    // No generated setting equals UINT32_MAX, so force the first writes,
+    // including settings whose requested value is zero.
+    last_GCONF = UINT32_MAX;
+    last_IHOLD_IRUN = UINT32_MAX;
+    last_TPOWERDOWN = UINT32_MAX;
+    last_TPWMTHRS = UINT32_MAX;
+    last_THIGH = UINT32_MAX;
+    last_PWMCONF = UINT32_MAX;
+    return active;
   } else
 
   return false;
@@ -47,6 +56,11 @@ bool TmcSPI::mode(bool intpol, int decay_mode, byte micro_step_code, int irun, i
   //          IHOLD       +  IRUN       +  IHOLDDELAY
   data_out = (IHOLD << 0) + (IRUN << 8) + (4UL << 16);
   if (last_IHOLD_IRUN != data_out) {
+    #ifdef MOTOR_DRIVER_DETECT
+      // Standstill is a startup presence check. Runtime current changes can
+      // occur while the motor is moving, when that flag is correctly clear.
+      const bool checkStandstill = last_IHOLD_IRUN == UINT32_MAX;
+    #endif
     last_IHOLD_IRUN = data_out;
     uint8_t statusFlag = write(REG_IHOLD_IRUN, data_out);
     softSpi.pause();
@@ -58,7 +72,7 @@ bool TmcSPI::mode(bool intpol, int decay_mode, byte micro_step_code, int irun, i
         bool standstill = statusFlag & 0b00001000;
         // check for fault status flag
         bool fault = statusFlag & 0b00000010;
-        if (!standstill || fault) {
+        if ((checkStandstill && !standstill) || fault) {
           softSpi.end();
           active = false;
           return false;
@@ -140,7 +154,7 @@ bool TmcSPI::mode(bool intpol, int decay_mode, byte micro_step_code, int irun, i
 }
 
 bool TmcSPI::error() {
-  if (!active) return false;
+  if (!active || softSpi.outOnly()) return false;
 
   if (model == TMC2130 || model == TMC5160) {
     softSpi.begin();
@@ -176,15 +190,16 @@ bool TmcSPI::refresh_CHOPCONF(byte micro_step_code) {
 }
 
 uint32_t TmcSPI::read_CHOPCONF() {
-  if (!active) return false;
+  if (!active || softSpi.outOnly()) return 0;
 
   if (model == TMC2130 || model == TMC5160) {
     softSpi.begin();
 
     uint32_t data_out = 0;
     read(REG_CHOPCONF, &data_out);
+    softSpi.pause();
 
-    // first write returns nothing, second the data
+    // The second transaction returns the register requested by the first.
     data_out = 0;
     read(REG_DRVSTATUS, &data_out);
     
@@ -196,7 +211,7 @@ uint32_t TmcSPI::read_CHOPCONF() {
 }  
 
 int TmcSPI::refresh_DRVSTATUS() {
-  if (!active) return false;
+  if (!active || softSpi.outOnly()) return false;
 
   if (model == TMC2130 || model == TMC5160) {
     softSpi.begin();
@@ -216,8 +231,9 @@ int TmcSPI::refresh_DRVSTATUS() {
       ds_stst       = (bool)bitRead(data_out,31); // DRV_STATUS 31 Standstill
       ds_olb        = (bool)bitRead(data_out,30); // DRV_STATUS 30 Open Load B
       ds_ola        = (bool)bitRead(data_out,29); // DRV_STATUS 29 Open Load A
-      ds_s2ga       = (bool)bitRead(data_out,28); // DRV_STATUS 28 Short to Ground B
-      ds_s2gb       = (bool)bitRead(data_out,27); // DRV_STATUS 27 Short to Ground A
+      // TMC5160 also reports short-to-supply faults in bits 12 and 13.
+      ds_s2ga       = (bool)bitRead(data_out,27) || (model == TMC5160 && bitRead(data_out,12));
+      ds_s2gb       = (bool)bitRead(data_out,28) || (model == TMC5160 && bitRead(data_out,13));
       ds_otpw       = (bool)bitRead(data_out,26); // DRV_STATUS 26 Overtemperature Pre-warning 120C
       ds_ot         = (bool)bitRead(data_out,25); // DRV_STATUS 25 Overtemperature Shutdown 150C
       ds_stallguard = (bool)bitRead(data_out,24); // DRV_STATUS 24 stallGuard2 status
@@ -230,7 +246,9 @@ int TmcSPI::refresh_DRVSTATUS() {
     }
 
     softSpi.end();
-    return data_out != 0;
+    // Report an update even on all-zero readback so callers copy the fault
+    // flags above instead of keeping the previous, potentially healthy status.
+    return true;
   } else
 
   return 0;

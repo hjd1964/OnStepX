@@ -17,20 +17,23 @@
 StepDirTmc2660::
 StepDirTmc2660(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirDriverSettings *Settings,
                int16_t currentHold, int16_t currentRun, int16_t currentSlewing, int8_t  intpol)
-               :TmcStepDirDriver(axisNumber, Pins, Settings, currentHold, currentRun, currentSlewing, intpol) {
+               :TmcStepDirDriverNSG(axisNumber, Pins, Settings, currentHold, currentRun, currentSlewing, intpol) {
   strcpy(axisPrefix, " Axis_Tmc2660StepDir, ");
   axisPrefix[5] = '0' + axisNumber;
 }
 
 // setup driver
 bool StepDirTmc2660::init() {
-  if (!TmcStepDirDriver::init()) return false;
+  if (initAllocated) return initSucceeded;
+  if (!TmcStepDirDriverNSG::init()) return false;
 
   #ifdef DRIVER_TMC_STEPPER_HW_SPI
     driver = new TMC2660Stepper(Pins->cs, rSense);
   #else
     driver = new TMC2660Stepper(Pins->cs, rSense, Pins->mosi, Pins->miso, Pins->sck);
   #endif
+  if (driver == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC driver!"); return false; }
+  initAllocated = true;
   driver->begin();
   driver->toff(5);
   driver->intpol(intpol.value == ON);
@@ -53,16 +56,17 @@ bool StepDirTmc2660::init() {
     }
   #endif
 
+  initSucceeded = true;
   return true;
 }
 
 void StepDirTmc2660::modeMicrostepTracking() {
-  driver->microsteps(normalizedMicrosteps);
+  if (normalizedMicrosteps == 1) driver->microsteps(0); else driver->microsteps(normalizedMicrosteps);
 }
 
 int StepDirTmc2660::modeMicrostepSlewing() {
   if (microstepRatio > 1) {
-    driver->microsteps(normalizedMicrostepsSlewing);
+    if (normalizedMicrostepsSlewing == 1) driver->microsteps(0); else driver->microsteps(normalizedMicrostepsSlewing);
   }
   return microstepRatio;
 }
@@ -76,7 +80,7 @@ void StepDirTmc2660::modeDecaySlewing() {
 }
 
 void StepDirTmc2660::readStatus() {
-  TMC2130_n::DRV_STATUS_t status_result;
+  READ_RDSEL00_t status_result;
   status_result.sr = driver->DRV_STATUS();
 
   status.outputA.shortToGround = status_result.s2ga;
@@ -92,8 +96,9 @@ void StepDirTmc2660::readStatus() {
 bool StepDirTmc2660::enable(bool state) {
   if (state) {
     modeDecayTracking();
+    driver->toff(5);
   } else {
-    driver->rms_current(0);
+    driver->toff(0);
   }
   return true;
 }

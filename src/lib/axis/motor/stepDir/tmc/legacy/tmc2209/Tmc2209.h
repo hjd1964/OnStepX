@@ -39,7 +39,7 @@ class StepDirTmc2209 : public TmcStepDirDriverNSG {
     // constructor
     StepDirTmc2209(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirDriverSettings *Settings, int16_t currentHold, int16_t currentRun, int16_t currentSlewing, int8_t intpol);
 
-    // setup driver
+    // Retain allocated backends; harmless failures before allocation may retry.
     bool init();
 
     // set microstep mode for tracking
@@ -69,7 +69,9 @@ class StepDirTmc2209 : public TmcStepDirDriverNSG {
     uint32_t pc_pwm_auto  = 0x01; // default=1,   range 0 to 1   (PWM automatic current control 0: off, 1: on)
     uint32_t pc_pwm_ofs   = 0x1e; // default=30,  range 0 to 255 (PWM user defined amplitude offset related to full motor current)
     
-    TMC2209Stepper *driver;
+    bool initAllocated = false;
+    bool initSucceeded = false;
+    TMC2209Stepper *driver = nullptr;
 };
 
 #endif

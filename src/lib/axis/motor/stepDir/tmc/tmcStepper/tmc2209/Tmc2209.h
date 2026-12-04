@@ -17,7 +17,7 @@ class StepDirTmc2209 : public TmcStepDirDriverSG {
     // constructor
     StepDirTmc2209(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirDriverSettings *Settings, int16_t currentHold, int16_t currentRun, int16_t currentSlewing, int8_t  intpol);
 
-    // setup driver
+    // Retain allocated backends; harmless failures before allocation may retry.
     bool init();
 
     // set microstep mode for tracking
@@ -61,13 +61,15 @@ class StepDirTmc2209 : public TmcStepDirDriverSG {
     void readStatus();
 
     // set peak current and hold current multiplier
-    inline void current(float mA, float mult) { driver->rms_current(round(mA*0.7071F), mult); }
+    inline void current(float mA, float mult) { if (!setFullScaleCurrent(driver, mA, mult)) driver->rms_current(round(mA*0.7071F), mult); }
 
     #if SERIAL_TMC == SoftSerial
-      SoftwareSerial *SerialTMC;
+      SoftwareSerial *SerialTMC = nullptr;
     #endif
 
-    TMC2209Stepper *driver;
+    bool initAllocated = false;
+    bool initSucceeded = false;
+    TMC2209Stepper *driver = nullptr;
 };
 
 #endif

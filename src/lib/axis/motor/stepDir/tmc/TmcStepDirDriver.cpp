@@ -40,6 +40,10 @@
 #define TMC2226_MAX_CURRENT (2820*0.8) // chip rated at 2.0A RMS, downrated to 80% due to typical step-stick form
 #endif
 
+#ifndef TMC2240_MAX_CURRENT
+#define TMC2240_MAX_CURRENT 3000       // 3.0A peak (about 2.1A RMS); module cooling limits still apply
+#endif
+
 #ifndef TMC2660_RSENSE
 #define TMC2660_RSENSE 0.075F
 #endif
@@ -148,9 +152,10 @@ TmcStepDirDriver::TmcStepDirDriver(uint8_t axisNumber, const StepDirDriverPins *
   if (driverModel == TMC2660) { currentMax = TMC2660_MAX_CURRENT; rSense = TMC2660_RSENSE; } else
   if (driverModel == TMC5160) { currentMax = TMC5160_MAX_CURRENT; rSense = TMC5160_RSENSE; } else
   if (driverModel == TMC5161) { currentMax = TMC5161_MAX_CURRENT; rSense = TMC5161_RSENSE; } else
-  if (driverModel == TMC2208) { currentMax = TMC2208_MAX_CURRENT; rSense = TMC2208_RSENSE; } else
+  if (driverModel == TMC2208 || driverModel == TMC2225) { currentMax = TMC2208_MAX_CURRENT; rSense = TMC2208_RSENSE; } else
   if (driverModel == TMC2209) { currentMax = TMC2209_MAX_CURRENT; rSense = TMC2209_RSENSE; } else
   if (driverModel == TMC2226) { currentMax = TMC2226_MAX_CURRENT; rSense = TMC2226_RSENSE; } else
+  if (driverModel == TMC2240) { currentMax = TMC2240_MAX_CURRENT; } else
   driverModel = 0;
 
   if (user_rSense != 0) rSense = user_rSense;
@@ -158,7 +163,13 @@ TmcStepDirDriver::TmcStepDirDriver(uint8_t axisNumber, const StepDirDriverPins *
 
   // set current defaults for TMC drivers
   if (lround(currentRun) == OFF) {
-    if (driverModel == TMC2130) currentRun = 2500.0F; else currentRun = 300.0F;
+    currentByPot = driverModel == TMC2130 || driverModel == TMC2208 || driverModel == TMC2225 ||
+                   driverModel == TMC2209 || driverModel == TMC2226;
+    if (currentByPot) {
+      // Full digital scale leaves current adjustment to the module's pot.
+      currentRun = 2500;
+      if (user_currentMax == 0 && currentMax < currentRun) currentMax = currentRun;
+    } else currentRun = 300;
   }
   currentHold = lround(currentHold) == OFF ? currentRun/2.0F : currentHold;
   currentSlewing = lround(currentSlewing) == OFF ? currentRun : currentSlewing;
@@ -197,7 +208,7 @@ bool TmcStepDirDriver::init() {
   iHold = currentHold.value;
   iRun = currentRun.value;
   iGoto = currentSlewing.value;
-  iHoldRatio = (float)iHold/iRun;
+  iHoldRatio = iRun > 0.0F ? iHold/iRun : 0.0F;
 
   VF("MSG:"); V(axisPrefix);
   VF("IHOLD="); V(lround(iHold)); VF("mA, ");

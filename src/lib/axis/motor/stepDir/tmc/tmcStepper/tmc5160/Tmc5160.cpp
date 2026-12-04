@@ -24,6 +24,7 @@ StepDirTmc5160(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirD
 
 // setup driver
 bool StepDirTmc5160::init() {
+  if (initAllocated) return initSucceeded;
   if (!TmcStepDirDriverSG::init()) return false;
 
   #ifdef DRIVER_TMC_STEPPER_HW_SPI
@@ -31,6 +32,8 @@ bool StepDirTmc5160::init() {
   #else
     driver = new TMC5160Stepper(Pins->cs, rSense, Pins->mosi, Pins->miso, Pins->sck);
   #endif
+  if (driver == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC driver!"); return false; }
+  initAllocated = true;
   driver->begin();
   driver->intpol(intpol.value == ON);
   modeMicrostepTracking();
@@ -61,16 +64,17 @@ bool StepDirTmc5160::init() {
     }
   #endif
 
+  initSucceeded = true;
   return true;
 }
 
 void StepDirTmc5160::modeMicrostepTracking() {
-  driver->microsteps(normalizedMicrosteps);
+  if (normalizedMicrosteps == 1) driver->microsteps(0); else driver->microsteps(normalizedMicrosteps);
 }
 
 int StepDirTmc5160::modeMicrostepSlewing() {
   if (microstepRatio > 1) {
-    driver->microsteps(normalizedMicrostepsSlewing);
+    if (normalizedMicrostepsSlewing == 1) driver->microsteps(0); else driver->microsteps(normalizedMicrostepsSlewing);
   }
   return microstepRatio;
 }
@@ -89,9 +93,10 @@ void StepDirTmc5160::readStatus() {
   TMC2130_n::DRV_STATUS_t status_result;
   status_result.sr = driver->DRV_STATUS();
 
-  status.outputA.shortToGround = status_result.s2ga;
+  // The shared TMC2130 bitfields omit the newer chip's short-to-supply bits.
+  status.outputA.shortToGround = status_result.s2ga || (status_result.sr & (1UL << 12));
   status.outputA.openLoad      = status_result.ola;
-  status.outputB.shortToGround = status_result.s2gb;
+  status.outputB.shortToGround = status_result.s2gb || (status_result.sr & (1UL << 13));
   status.outputB.openLoad      = status_result.olb;
   status.overTemperatureWarning= status_result.otpw;
   status.overTemperature       = status_result.ot;

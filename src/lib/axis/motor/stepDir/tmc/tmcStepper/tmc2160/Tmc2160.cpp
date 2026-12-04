@@ -23,7 +23,8 @@ StepDirTmc2160(uint8_t axisNumber, const StepDirDriverPins *Pins, const StepDirD
 }
 
 // setup driver
-bool Tmc2160StepDirDriver::init() {
+bool StepDirTmc2160::init() {
+  if (initAllocated) return initSucceeded;
   if (!TmcStepDirDriverSG::init()) return false;
 
   #ifdef TMC2160_RSENSE_KRAKEN
@@ -34,6 +35,8 @@ bool Tmc2160StepDirDriver::init() {
   #else
     driver = new TMC2160Stepper(Pins->cs, rSense, Pins->mosi, Pins->miso, Pins->sck);
   #endif
+  if (driver == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC driver!"); return false; }
+  initAllocated = true;
   driver->begin();
   driver->intpol(intpol.value == ON);
   modeMicrostepTracking();
@@ -64,38 +67,40 @@ bool Tmc2160StepDirDriver::init() {
     }
   #endif
 
+  initSucceeded = true;
   return true;
 }
 
-void Tmc2160StepDirDriver::modeMicrostepTracking() {
+void StepDirTmc2160::modeMicrostepTracking() {
   int16_t microsteps = 0;
-  driver->microsteps(normalizedMicrosteps);
+  if (normalizedMicrosteps == 1) driver->microsteps(0); else driver->microsteps(normalizedMicrosteps);
 }
 
-int Tmc2160StepDirDriver::modeMicrostepSlewing() {
+int StepDirTmc2160::modeMicrostepSlewing() {
   if (microstepRatio > 1) {
-    driver->microsteps(normalizedMicrostepsSlewing);
+    if (normalizedMicrostepsSlewing == 1) driver->microsteps(0); else driver->microsteps(normalizedMicrostepsSlewing);
   }
   return microstepRatio;
 }
 
-void Tmc2160StepDirDriver::modeDecayTracking() {
+void StepDirTmc2160::modeDecayTracking() {
   setDecayMode(decay.value);
   current(iRun, iHoldRatio);
 }
 
-void Tmc2160StepDirDriver::modeDecaySlewing() {
+void StepDirTmc2160::modeDecaySlewing() {
   setDecayMode(decaySlewing.value);
   current(iGoto, 1.0F);
 }
 
-void Tmc2160StepDirDriver::readStatus() {
+void StepDirTmc2160::readStatus() {
   TMC2130_n::DRV_STATUS_t status_result;
   status_result.sr = driver->DRV_STATUS();
 
-  status.outputA.shortToGround = status_result.s2ga;
+  // The shared TMC2130 bitfields omit the newer chip's short-to-supply bits.
+  status.outputA.shortToGround = status_result.s2ga || (status_result.sr & (1UL << 12));
   status.outputA.openLoad      = status_result.ola;
-  status.outputB.shortToGround = status_result.s2gb;
+  status.outputB.shortToGround = status_result.s2gb || (status_result.sr & (1UL << 13));
   status.outputB.openLoad      = status_result.olb;
   status.overTemperatureWarning= status_result.otpw;
   status.overTemperature       = status_result.ot;
@@ -103,7 +108,7 @@ void Tmc2160StepDirDriver::readStatus() {
 }
 
 // secondary way to power down not using the enable pin
-bool Tmc2160StepDirDriver::enable(bool state) {
+bool StepDirTmc2160::enable(bool state) {
   if (state) {
     modeDecayTracking();
   } else {
@@ -114,7 +119,7 @@ bool Tmc2160StepDirDriver::enable(bool state) {
 }
 
 // calibrate the motor driver if required
-void Tmc2160StepDirDriver::calibrateDriver() {
+void StepDirTmc2160::calibrateDriver() {
   if (decay.value == STEALTHCHOP || decaySlewing.value == STEALTHCHOP) {
     VF("MSG:"); V(axisPrefix); VL("standstill automatic current calibration");
     current(iRun, 1.0F);
@@ -126,7 +131,7 @@ void Tmc2160StepDirDriver::calibrateDriver() {
 }
 
 // set the decay mode STEALTHCHOP or SPREADCYCLE
-void Tmc2160StepDirDriver::setDecayMode(int decayMode) {
+void StepDirTmc2160::setDecayMode(int decayMode) {
   driver->en_pwm_mode(decayMode != SPREADCYCLE);
 }
 
