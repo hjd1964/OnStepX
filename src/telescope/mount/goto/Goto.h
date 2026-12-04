@@ -68,6 +68,9 @@ class Goto {
     // abort any presently active goto
     void abort();
 
+    // preserve the live target's clock reference when sidereal time is rebased by whole turns
+    void rebaseSiderealTime(double radians);
+
     // general status checks ahead of sync or goto
     CommandError validate();
 

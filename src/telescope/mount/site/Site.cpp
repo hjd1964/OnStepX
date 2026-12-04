@@ -11,6 +11,7 @@
 #include "../../Telescope.h"
 #include "../park/Park.h"
 #include "../home/Home.h"
+#include "../goto/Goto.h"
 #include "../limits/Limits.h"
 #include "../Mount.h"
 #include "../startupAuthority/StartupAuthority.h"
@@ -263,8 +264,10 @@ JulianDate Site::getDateTime() {
 
 // sets the UT1 Julian date/time and updates sidereal time
 void Site::setDateTime(JulianDate julianDate) {
-  ut1 = julianDate;
   setSiderealTime(julianDate);
+  ut1 = julianDate;
+  // A large correction may have waited for a goto to stop; retain that elapsed time.
+  ut1.hour = fracHOUR;
 
   if (writeTime) nv().kv().put("DATE_TIME", ut1);
   
@@ -315,6 +318,44 @@ double Site::getTime() {
 // sets the time in sidereal hours
 void Site::setLAST(JulianDate julianDate, double time) {
   long fs = lround(hoursToFs(time));
+
+  #if GOTO_FEATURE == ON
+    if (goTo.state == GS_GOTO) {
+      noInterrupts();
+      unsigned long previousFs = fracLAST;
+      interrupts();
+
+      const double previousHour = fracHOUR + fsToHours((previousFs - fracSTART)/SIDEREAL_RATIO);
+      const double utcCorrection = (julianDate.day - ut1.day)*86400.0 + (julianDate.hour - previousHour)*3600.0;
+      const double clockShift = fsToHours((double)fs - (double)previousFs);
+      double siderealCorrection = clockShift;
+      while (siderealCorrection >= 12.0) siderealCorrection -= 24.0;
+      while (siderealCorrection < -12.0) siderealCorrection += 24.0;
+
+      // Allow half a clock tick for rounding at the inclusive limit.
+      const double limit = GOTO_TIME_CORRECTION_LIMIT + 0.5/FRACTIONAL_SEC;
+      if (fabs(utcCorrection) > limit || fabs(siderealCorrection)*3600.0/SIDEREAL_RATIO > limit) {
+        DLF("WRN: Site, clock correction exceeds goto tolerance; aborting goto before updating time");
+        // abort() freezes target updates immediately. The normal goto monitor stops both
+        // axes and completes park/home abort handling before the new clock is installed.
+        goTo.abort();
+        mount.tracking(false);
+        while (goTo.state != GS_NONE) tasks.yield();
+
+        noInterrupts();
+        unsigned long elapsedFs = fracLAST - previousFs;
+        interrupts();
+        julianDate.hour += fsToHours(elapsedFs/SIDEREAL_RATIO);
+        time += fsToHours(elapsedFs);
+        fs = lround(hoursToFs(rangeHours(time)));
+      } else {
+        // LAST is stored in 0..24 hours on reset, but a live goto uses an unwrapped
+        // RA reference. Remove only whole turns, leaving the permitted correction.
+        goTo.rebaseSiderealTime(hrsToRad(clockShift - siderealCorrection));
+      }
+    }
+  #endif
+
   fracHOUR = julianDate.hour;
   fracSTART = fs;
   noInterrupts();

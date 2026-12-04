@@ -396,6 +396,10 @@ void Goto::abort() {
   if (state == GS_GOTO && stage > GG_READY_ABORT) stage = GG_READY_ABORT;
 }
 
+void Goto::rebaseSiderealTime(double radians) {
+  if (state == GS_GOTO) target.r += radians;
+}
+
 // general status checks ahead of sync or goto
 CommandError Goto::validate() {
   if (!axis1.isEnabled())      return CE_SLEW_ERR_IN_STANDBY;
