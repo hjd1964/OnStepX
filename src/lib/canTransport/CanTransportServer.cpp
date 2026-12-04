@@ -10,10 +10,14 @@ bool CanTransportServer::init(bool startTask, uint16_t processPeriodMs) {
   if (!CanTransport::init()) return false;
 
   // Register request callback for this CAN ID; thunk routes to onFrame()
-  if (!canPlus.callbackRegisterId((int)requestCanId(), thunkForSlot(slot))) return false;
+  if (!callbackRegistered) {
+    if (!canPlus.callbackRegisterId((int)requestCanId(), thunkForSlot(slot))) return false;
+    callbackRegistered = true;
+  }
 
-  if (startTask) {
-    if (!tasks.add(processPeriodMs, 0, true, 5, &CanTransport::taskThunk, "CanTrS")) return false;
+  if (startTask && !processTaskHandle) {
+    processTaskHandle = tasks.add(processPeriodMs, 0, true, 5, &CanTransport::taskThunk, "CanTrS");
+    if (!processTaskHandle) return false;
   }
 
   return true;
@@ -24,6 +28,10 @@ void CanTransportServer::onFrame(const uint8_t data[8], uint8_t len) {
 }
 
 void CanTransportServer::process() {
+  // Handlers and response pacing can yield to another task that pumps all instances.
+  if (processing) return;
+  processing = true;
+
   Frame f;
   while (dequeue(f)) {
     if (f.len < 1) continue;
@@ -37,6 +45,7 @@ void CanTransportServer::process() {
     // Execute command in non-ISR context
     processCommand();
   }
+  processing = false;
 }
 
 void CanTransportServer::sendResponse(bool handled, bool suppressFrame, bool numericReply, CommandError commandError) {

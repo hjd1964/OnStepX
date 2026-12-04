@@ -26,6 +26,9 @@
 #ifndef TRANSPORT_CAN_SERVER_RXQ
   #define TRANSPORT_CAN_SERVER_RXQ 16
 #endif
+// One slot marks an empty queue; the size must fit the uint8_t ring indices.
+static_assert(TRANSPORT_CAN_SERVER_RXQ >= 2 && TRANSPORT_CAN_SERVER_RXQ <= 255,
+              "TRANSPORT_CAN_SERVER_RXQ must be between 2 and 255");
 
 class CanTransportServer : public CanTransport {
 public:
@@ -45,6 +48,10 @@ protected:
   void process() override;
 
 private:
+  bool callbackRegistered = false;
+  bool processing = false;
+  uint8_t processTaskHandle = 0;
+
   struct Frame {
     uint8_t len;
     uint8_t data[8];

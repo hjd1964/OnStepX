@@ -26,6 +26,9 @@
 #ifndef TRANSPORT_CAN_MAX_INSTANCES
   #define TRANSPORT_CAN_MAX_INSTANCES 8
 #endif
+// Callback dispatch has one thunk per supported slot.
+static_assert(TRANSPORT_CAN_MAX_INSTANCES >= 1 && TRANSPORT_CAN_MAX_INSTANCES <= 8,
+              "TRANSPORT_CAN_MAX_INSTANCES must be between 1 and 8");
 
 class CanTransport {
 public:

@@ -6,7 +6,7 @@
 
 #if defined(CAN_PLUS) && CAN_PLUS != OFF
 
-#include "../CanPlus/CanPlus.h"
+#include "../canPlus/CanPlus.h"
 
 CanTransport* CanTransport::s_instances[TRANSPORT_CAN_MAX_INSTANCES] = {nullptr};
 
@@ -123,14 +123,13 @@ bool CanTransport::readF32(float &v) {
 
 bool CanTransport::writeFixedI16(float value, int32_t scale) {
   if (scale == 0) return false;
-  if (isnan(value)) return writeI16(NAN_SENTINEL);
 
   const float scaled = value * (float)scale;
+  // Reserve INT16_MIN for NaN; reject values that round outside the payload range.
+  if (isnan(scaled) || isinf(scaled) || scaled <= -32767.5f || scaled >= 32767.5f) return writeI16(NAN_SENTINEL);
+
   const float adj = (scaled >= 0.0f) ? 0.5f : -0.5f;
   const int32_t v = (int32_t)(scaled + adj);
-
-  // reserve INT16_MIN for NaN sentinel; overflow => sentinel
-  if (v < -32767 || v > 32767) return writeI16(NAN_SENTINEL);
 
   return writeI16((int16_t)v);
 }
@@ -149,13 +148,13 @@ bool CanTransport::readFixedI16(float &value, int32_t scale) {
 
 bool CanTransport::writeFixedI16(double value, int32_t scale) {
   if (scale == 0) return false;
-  if (isnan(value)) return writeI16(NAN_SENTINEL);
 
   const double scaled = value * (double)scale;
+  // Reserve INT16_MIN for NaN; reject values that round outside the payload range.
+  if (isnan(scaled) || isinf(scaled) || scaled <= -32767.5 || scaled >= 32767.5) return writeI16(NAN_SENTINEL);
+
   const double adj = (scaled >= 0.0) ? 0.5 : -0.5;
   const int32_t v = (int32_t)(scaled + adj);
-
-  if (v < -32767 || v > 32767) return writeI16(NAN_SENTINEL);
 
   return writeI16((int16_t)v);
 }
@@ -192,6 +191,7 @@ void CanTransport::taskThunk() {
 }
 
 CanTransport::ThunkFn CanTransport::thunkForSlot(int8_t s) {
+  if (s < 0 || s >= TRANSPORT_CAN_MAX_INSTANCES) return nullptr;
   switch (s) {
     case 0:  return &CanTransport::onThunk0;
     case 1:  return &CanTransport::onThunk1;
@@ -201,7 +201,7 @@ CanTransport::ThunkFn CanTransport::thunkForSlot(int8_t s) {
     case 5:  return &CanTransport::onThunk5;
     case 6:  return &CanTransport::onThunk6;
     case 7:  return &CanTransport::onThunk7;
-    default: return &CanTransport::onThunk0;
+    default: return nullptr;
   }
 }
 
@@ -209,6 +209,7 @@ CanTransport::ThunkFn CanTransport::thunkForSlot(int8_t s) {
 
 #define TRANSPORT_CAN_THUNK(N) \
   void CanTransport::onThunk##N(uint8_t data[8], uint8_t len) { \
+    if (N >= TRANSPORT_CAN_MAX_INSTANCES) return; \
     CanTransport *p = s_instances[N]; \
     if (p) p->onFrame((const uint8_t*)data, len); \
   }

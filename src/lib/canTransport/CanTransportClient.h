@@ -60,7 +60,7 @@ private:
 
   uint16_t timeoutMs = 50;
 
-  // Per-instance TID (3 bits). No global coupling.
+  // Last reserved TID (3 bits), including a dual reply's second ID.
   uint8_t tid = 0;
 
   bool callbackRegistered = false;

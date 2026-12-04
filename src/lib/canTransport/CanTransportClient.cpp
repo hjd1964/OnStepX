@@ -24,12 +24,15 @@ bool CanTransportClient::init() {
 // Build request (TX cursor writes into base txBuf/txPos)
 // -----------------------------------------------------------------------------
 bool CanTransportClient::beginNewRequest(uint8_t opCode) {
-  if (!canPlus.ready) return false;
+  if (!canPlus.ready || rspMode != 0) return false;
 
   tid = (uint8_t)((tid + 1) & 0x07);
 
   opcode = (uint8_t)(opCode & 0x1F);
   tidop  = packTidOp(tid, opcode);
+
+  // Reserve the second response's transaction ID as well.
+  if (opcode >= opDualResponse) tid = (uint8_t)((tid + 1) & 0x07);
 
   // Use base TX buffer for request build
   resetTx();
@@ -45,7 +48,7 @@ bool CanTransportClient::beginNewRequest(uint8_t opCode) {
 // IMPORTANT: on failure, does NOT modify handled/suppressFrame/numericReply/commandError.
 // -----------------------------------------------------------------------------
 bool CanTransportClient::transactRequest(bool &handled, bool &suppressFrame, bool &numericReply, CommandError &commandError) {
-  if (!canPlus.ready) return false;
+  if (!canPlus.ready || rspMode != 0) return false;
 
   // Must have at least tidop written, and <= 8 total
   if (txPos < 1 || txPos > 8) return false;
@@ -177,6 +180,9 @@ bool CanTransportClient::transact2(uint8_t expectedTidOp,
   if (!(rsp1LenLatched >= 2 && rsp1LenLatched <= 8)) { rspMode = 0; return false; }
   if (rspBuf[0] != expectedTidOp) { rspMode = 0; return false; }
   if (rsp1Buf[0] != rsp1TidOpLatched) { rspMode = 0; return false; }
+  // Both halves carry the same command result. Conflicting status fields must
+  // not be combined into a successful response using only the first status.
+  if (rspBuf[1] != rsp1Buf[1]) { rspMode = 0; return false; }
 
   const uint8_t d0 = (uint8_t)(rspLenLatched  - 2); // 0..6
   const uint8_t d1 = (uint8_t)(rsp1LenLatched - 2); // 0..6
