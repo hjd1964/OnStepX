@@ -3,6 +3,8 @@
 
 #include "../../Common.h"
 #include "Convert.h"
+#include <float.h>
+#include <limits.h>
 
 #if defined(ARDUINO_ARDUINO_NANO33BLE) || \
     defined(__TEENSYDUINO__) || \
@@ -14,36 +16,65 @@
   }
 #else
   void sprintF(char *result, const char *source, double f) {
-    bool ok = false;
-    uint8_t mas = 0, frac = 0, len = 0;
-    char* a;
-    do {
-      a = (char*)strchr(source, '%');
-      if (a == NULL) return;
-      // "%f" form
-      if (a[1] == 'f') { len = 2; ok = true; break; }
-      // "%.2f" form
-      if (a[1] == '.' && a[2] >= '0' && a[2] <= '9' && a[3] == 'f') { frac = a[2] - '0'; len = 4; ok = true; break; }
-      // "%1.2f" form
-      if (a[1] >= '0' && a[1] <= '9' && a[2] == '.' && a[3] >= '0' && a[3] <= '9' && a[4] == 'f') {
-        mas = a[1] - '0';
-        frac = a[3] - '0';
-        len = 5;
-        ok = true;
-        break;
+    char *out = result;
+    bool converted = false;
+    while (*source) {
+      if (*source != '%') { *out++ = *source++; continue; }
+      source++;
+      if (*source == '%') { *out++ = *source++; continue; }
+      if (converted) { result[0] = 0; return; }
+
+      unsigned int width = 0, frac = 6;
+      while (*source >= '0' && *source <= '9') {
+        width = width*10 + (*source++ - '0');
+        if (width > 99) { result[0] = 0; return; }
       }
-    } while (!ok);
+      if (*source == '.') {
+        source++;
+        if (*source < '0' || *source > '9') { result[0] = 0; return; }
+        frac = 0;
+        while (*source >= '0' && *source <= '9') {
+          frac = frac*10 + (*source++ - '0');
+          if (frac > 9) { result[0] = 0; return; }
+        }
+      }
+      if (*source != 'f') { result[0] = 0; return; }
+      source++;
 
-    char s[20];
-    dtostrf(f, mas, frac, s);
-
-    uint8_t j = 0;
-    for (uint8_t i = 0; i < a - source; i++) result[j++] = source[i];
-    for (uint8_t i = 0; i < strlen(s); i++) result[j++] = s[i];
-    for (uint8_t i = len; i < strlen(a); i++) result[j++] = a[i];
-    result[j++] = 0;
+      // Enough for the largest double, sign, decimal point, and nine decimals,
+      // or a field padded to the maximum supported width of 99.
+      char s[(DBL_MAX_10_EXP + 14 > 100) ? DBL_MAX_10_EXP + 14 : 100];
+      dtostrf(f, width, frac, s);
+      for (const char *p = s; *p; p++) *out++ = *p;
+      converted = true;
+    }
+    *out = 0;
   }
 #endif
+
+bool Convert::dateToGregorian(GregorianDate *value, const char *date) {
+  if (strlen(date) != 10 || date[2] != '/' || date[5] != '/') return false;
+  for (int i = 0; i < 10; i++) {
+    if (i == 2 || i == 5) continue;
+    if (date[i] < '0' || date[i] > '9') return false;
+  }
+  int month = (date[0] - '0')*10 + date[1] - '0';
+  int day = (date[3] - '0')*10 + date[4] - '0';
+  int year = 0;
+  for (int i = 6; i < 10; i++) year = year*10 + date[i] - '0';
+  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+
+  const uint8_t daysInMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  int maxDay = daysInMonth[month - 1];
+  if (month == 2 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) maxDay++;
+  if (day > maxDay) return false;
+
+  value->year = year;
+  value->month = month;
+  value->day = day;
+  value->hour = 0.0;
+  return true;
+}
 
 bool Convert::tzToDouble(double *value, char *hm) {
   int16_t sign = 1;
@@ -53,6 +84,11 @@ bool Convert::tzToDouble(double *value, char *hm) {
 
   // if there's a decimal part just convert it and return
   if (strchr(hm, '.') != NULL) { return atof2(hm, value); }
+
+  // Split a local copy so both successful and failed parses preserve the input.
+  char text[7];
+  strcpy(text, hm);
+  hm = text;
 
   // determine if the sign was used, skip any '+'
   if (hm[0] == '-') { sign = -1; hm++; } else if (hm[0] == '+') hm++;
@@ -81,11 +117,16 @@ bool Convert::hmsToDouble(double *value, char *hms, PrecisionMode p) {
 
   while (*hms == ' ') hms++;
 
-  if (strlen(hms) > 13) hms[13] = 0;
-  int16_t length = strlen(hms);
+  size_t length = strlen(hms);
+  if (length > 13) return false;
   
-  if (p == PM_HIGHEST || p == PM_HIGH) { if (length != 8 && length < 10) return false; } else
-  if (p == PM_LOW) { if (length != 7) return false; }
+  if (p == PM_HIGHEST || p == PM_HIGH) {
+    if (length != 8 && length < 10) return false;
+    if (hms[6] < '0' || hms[6] > '9' || hms[7] < '0' || hms[7] > '9') return false;
+    if (length > 8 && hms[8] != '.') return false;
+  } else
+  if (p == PM_LOW) { if (length != 7) return false; } else
+  if (p == PM_LOWEST) { if (length != 5) return false; } else return false;
 
   // convert the hours part
   h[0] = *hms++; h[1] = *hms++; h[2] = 0;
@@ -116,7 +157,8 @@ bool Convert::hmsToDouble(double *value, char *hms, PrecisionMode p) {
 bool Convert::hmsToDouble(double *value, char *hms) {
   if (!hmsToDouble(value, hms, PM_HIGHEST))
     if (!hmsToDouble(value, hms, PM_HIGH))
-      if (!hmsToDouble(value, hms, PM_LOW)) return false;
+      if (!hmsToDouble(value, hms, PM_LOW))
+        if (!hmsToDouble(value, hms, PM_LOWEST)) return false;
   return true;
 }
 
@@ -136,14 +178,19 @@ bool Convert::dmsToDouble(double *value, char *dms, bool signPresent, PrecisionM
   bool secondsOff = false;
 
   while (*dms == ' ') dms++;
-  if (strlen(dms) > 13) dms[13] = 0;
+  if (strlen(dms) > 14) return false;
   length = strlen(dms);
 
-  if (p == PM_HIGHEST || p == PM_HIGH) { if (length != 9 && length < 11) return false; } else
+  if (p == PM_HIGHEST) {
+    if (length != 13 && length != 14) return false;
+  } else
+  if (p == PM_HIGH) {
+    if (length != 9) return false;
+  } else
   if (p == PM_LOW) {
     if (length == 6) secondsOff = true; else
-    if (length == 9) secondsOff = false; else return false;
-  }
+    if (length == (signPresent ? 10 : 9)) secondsOff = false; else return false;
+  } else return false;
 
   // determine if the sign was used and accept it if so, then convert the degrees part
   if (signPresent) {
@@ -160,14 +207,23 @@ bool Convert::dmsToDouble(double *value, char *dms, bool signPresent, PrecisionM
   m[0] = *dms++; m[1] = *dms++; m[2] = 0;
   if (!atoi2(m, &minute, false)) return false;
 
-  if ((p == PM_HIGHEST || p == PM_HIGH) && !secondsOff) {
+  if (!secondsOff) {
     // make sure the seperator is an allowed character, then convert the seconds part
-    if (*dms++ != ':' && *dms++ != '\'') return false;
+    if (*dms != ':' && *dms != '\'') return false;
+    dms++;
     if (!atof2(dms, &second, false)) return false;
+    const char* dot = strchr(dms, '.');
+    if (p == PM_HIGH && dot != NULL) return false;
+    if (p == PM_HIGHEST) {
+      if (dot == NULL) return false;
+      size_t fractionalDigits = strlen(dot + 1);
+      if (fractionalDigits != 3 && fractionalDigits != 4) return false;
+    }
   }
 
   if (signPresent) { lowLimit = -90; highLimit = 90; }
   if (deg < lowLimit || deg > highLimit || minute < 0 || minute > 59 || second < 0 || second > 59.999) return false;
+  if (deg == highLimit && (minute != 0 || second != 0)) return false;
 
   *value = sign*(deg + minute/60.0 + second/3600.0);
   return true;
@@ -189,33 +245,49 @@ bool Convert::dmsToDouble(double *value, char *dms, bool signPresent) {
   return true;
 }
 
-void Convert::doubleToHms(char *reply, double value, bool signPresent, PrecisionMode p) {
-  char sign[2] = "";
-  double hour, minute, second, decimal = 0;
+static bool roundedSexagesimal(double value, long unitsPerMeasure, int &measure, int &minute, long &remaining) {
+  if (isnan(value) || isinf(value) || value < 0.0) return false;
 
-  // setup formatting, handle adding the sign
-  if (signPresent) {
-    if (value < 0) { value = -value; strcpy(sign, "-"); } else strcpy(sign, "+");
+  double whole = floor(value);
+  if (whole > INT_MAX) return false;
+  double minutes = (value - whole)*60.0;
+  minute = (int)floor(minutes);
+  long unitsPerMinute = unitsPerMeasure/60;
+  // Round only the final field, keeping intermediates small on 32-bit doubles.
+  remaining = (long)floor((minutes - minute)*unitsPerMinute + 0.5);
+  if (remaining >= unitsPerMinute) { remaining = 0; minute++; }
+  if (minute >= 60) {
+    if (whole >= INT_MAX) return false;
+    whole++;
+    minute = 0;
   }
-  
-  // round to 0.00005 second or 0.5 second, depending on precision mode
-  if (p == PM_HIGHEST) value += 0.0000000139; else value += 0.000139;
+  measure = (int)whole;
+  return true;
+}
 
-  hour = floor(value);
-  minute = (value - hour)*60.0;
-  second = (minute - floor(minute))*60.0;
+void Convert::doubleToHms(char *reply, double value, bool signPresent, PrecisionMode p) {
+  reply[0] = 0;
+  long unitsPerHour;
+  switch (p) {
+    case PM_LOWEST: unitsPerHour = 60L; break;
+    case PM_LOW: unitsPerHour = 600L; break;
+    case PM_HIGH: unitsPerHour = 3600L; break;
+    case PM_HIGHEST: unitsPerHour = 36000000L; break;
+    default: return;
+  }
 
-  // finish off calculations for hms and form string template
-  char form[]="%s%02d:%02d:%02d.%04d";
-  if (p == PM_HIGHEST) { decimal = (second - floor(second))*10000.0; } else
-  if (p == PM_HIGH)    { form[16] = 0; } else
-  if (p == PM_LOW)     { form[16] = 0; form[11] = '.'; form[14] = '1'; second = second/6.0; } else
-  if (p == PM_LOWEST)  { form[11] = 0; second = 0; }
+  const char *sign = "";
+  if (signPresent) {
+    if (value < 0) { value = -value; sign = "-"; } else sign = "+";
+  }
+  int hour, minute;
+  long remaining;
+  if (!roundedSexagesimal(value, unitsPerHour, hour, minute, remaining)) return;
 
-  // set sign and return result string
-  if (p == PM_HIGHEST) sprintf(reply, form, sign, (int)hour, (int)minute, (int)second, (int)decimal); else
-  if (p == PM_LOWEST)  sprintf(reply, form, sign, (int)hour, (int)minute); else
-                       sprintf(reply, form, sign, (int)hour, (int)minute, (int)second);
+  if (p == PM_LOWEST) sprintf(reply, "%s%02d:%02d", sign, hour, minute); else
+  if (p == PM_LOW) sprintf(reply, "%s%02d:%02d.%01d", sign, hour, minute, (int)remaining); else
+  if (p == PM_HIGH) sprintf(reply, "%s%02d:%02d:%02d", sign, hour, minute, (int)remaining); else
+    sprintf(reply, "%s%02d:%02d:%02d.%04d", sign, hour, minute, (int)(remaining/10000L), (int)(remaining%10000L));
 }
 
 // convert double (in degrees) to string in format as follows:
@@ -226,115 +298,128 @@ void Convert::doubleToHms(char *reply, double value, bool signPresent, Precision
 // DDD:MM:SS       PM_HIGH
 // sDD:MM:SS.SSS   PM_HIGHEST
 void Convert::doubleToDms(char *reply, double value, bool fullRange, bool signPresent, PrecisionMode p) {
-  char sign[2] = "";
-  double deg, minute, second = 0, decimal = 0;
-
-  // setup formatting, handle adding the sign
-  if (signPresent) {
-    if (value < 0) { value = -value; strcpy(sign, "-"); } else strcpy(sign, "+");
+  reply[0] = 0;
+  long unitsPerDegree;
+  switch (p) {
+    case PM_LOW: unitsPerDegree = 60L; break;
+    case PM_HIGH: unitsPerDegree = 3600L; break;
+    case PM_HIGHEST: unitsPerDegree = 3600000L; break;
+    default: return;
   }
 
-  // round to 0.0005 arc-second or 0.5 arc-second, depending on precision mode
-  if (p == PM_HIGHEST) value += 0.000000139; else value += 0.000139; 
+  const char *sign = "";
+  if (signPresent) {
+    if (value < 0) { value = -value; sign = "-"; } else sign = "+";
+  }
+  int deg, minute;
+  long remaining;
+  if (!roundedSexagesimal(value, unitsPerDegree, deg, minute, remaining)) return;
 
-  deg = floor(value);
-  minute = (value - deg)*60.0;
-  second = (minute - floor(minute))*60.0;
-
-  // finish off calculations for dms and form string template
-  char form[]="%s%02d*%02d:%02d.%03d";
-  if (p != PM_HIGHEST) form[16] = 0; else decimal = (second - floor(second))*1000.0;
-  if (p == PM_LOW)     form[11] = 0;
-  if (fullRange)                   form[4]  = '3';
- 
-  // return result string
-  if (p == PM_HIGHEST) sprintf(reply, form, sign, (int)deg, (int)minute, (int)second, (int)decimal); else
-  if (p == PM_HIGH)    sprintf(reply, form, sign, (int)deg, (int)minute, (int)second); else
-  if (p == PM_LOW)     sprintf(reply, form, sign, (int)deg, (int)minute);
+  int width = fullRange ? 3 : 2;
+  if (p == PM_LOW) sprintf(reply, "%s%0*d*%02d", sign, width, deg, minute); else
+  if (p == PM_HIGH) sprintf(reply, "%s%0*d*%02d:%02d", sign, width, deg, minute, (int)remaining); else
+    sprintf(reply, "%s%0*d*%02d:%02d.%03d", sign, width, deg, minute, (int)(remaining/1000L), (int)(remaining%1000L));
 }
 
 bool Convert::atoi2(char *a, int16_t *i, bool sign) {
-  int16_t len = strlen(a);
+  size_t len = strlen(a);
   if (len == 0 || len > 6) return false;
-  for (int l = 0; l < len; l++) {
+  if (len == 1 && (a[0] == '+' || a[0] == '-')) return false;
+  for (size_t l = 0; l < len; l++) {
     if (l == 0 && (a[l] == '+' || a[l] == '-') && sign) continue;
     if (a[l] < '0' || a[l] > '9') return false; 
   }
   long l = atol(a);
-  if (l < -32767 || l > 32768) return false;
+  if (l < -32768L || l > 32767L) return false;
   *i = l;
   return true;
 }
 
 bool Convert::atoi2(char *a, uint8_t *u, bool sign) {
-  int16_t i = *u;
-  bool result = atoi2(a, &i, sign);
-  if (i >= 0 && i <= 255) { *u = i; return result; } else return false;
+  int16_t i;
+  if (!atoi2(a, &i, sign) || i < 0 || i > 255) return false;
+  *u = i;
+  return true;
 }
               
-bool Convert::atof2(char *a, double *d, bool sign) {
+bool Convert::atof2(const char *a, double *d, bool sign) {
   int16_t dc = 0;
   bool hasDigit = false;
-  int16_t len = strlen(a);
-  for (int l = 0; l < len; l++) {
+  size_t len = strlen(a);
+  for (size_t l = 0; l < len; l++) {
     if (l == 0 && (a[l] == '+' || a[l] == '-') && sign) continue;
     if (a[l] == '.') { if (dc == 0) { dc++; continue; } else return false; }
     if (a[l] < '0' || a[l] > '9') return false;
     hasDigit = true;
   }
   if (!hasDigit) return false;
-  *d = atof(a);
+  double value = atof(a);
+  if (isnan(value) || isinf(value)) return false;
+  *d = value;
   return true;
 }
 
 void Convert::stripNumericStr(char* s, bool trailingDecimal) {
-  int pp = -1;
-  for (unsigned int p = 0; p < strlen(s); p++) if (s[p] == '.') { pp = p; break; }
-  if (pp != -1) {
-    int p;
-    for (p = strlen(s) - 1; p >= pp; p--) {
-      if (trailingDecimal && p - 1 > 0 && s[p] == '0' && s[p - 1] == '.') break;
-      if (s[p] != '0') break;
-      s[p] = 0;
+  char* start = s;
+  if (*start == '-' || *start == '+') start++;
+  char* decimal = NULL;
+  bool hasDigit = false;
+  // Only simplify fixed decimal strings; preserve exponents and other formats.
+  for (char* p = start; *p; p++) {
+    if (*p >= '0' && *p <= '9') { hasDigit = true; continue; }
+    if (*p == '.' && decimal == NULL) { decimal = p; continue; }
+    return;
+  }
+  if (!hasDigit) return;
+
+  if (decimal != NULL) {
+    char* end = s + strlen(s);
+    while (end > decimal + 1 && end[-1] == '0') {
+      if (trailingDecimal && end == decimal + 2) break;
+      *--end = 0;
     }
-    if (s[p] == '.') s[p] = 0;
+    if (end == decimal + 1) *decimal = 0;
   }
-  if (s[0] == '-' || s[0] == '+') {
-    while (s[1] == '0' && s[2] != '.' && strlen(s) > 2) memmove(&s[1], &s[2], strlen(s) - 1);
-  } else {
-    while (s[0] == '0' && s[1] != '.' && strlen(s) > 1) memmove(&s[0], &s[1], strlen(s));
+  // A fractional zero such as .000 still needs one digit after removing the dot.
+  if (*start == 0) {
+    start[0] = '0';
+    start[1] = 0;
   }
+  char* digits = start;
+  while (digits[0] == '0' && digits[1] >= '0' && digits[1] <= '9') digits++;
+  if (digits != start) memmove(start, digits, strlen(digits) + 1);
 }
 
 uint8_t Convert::packSeconds(float t) {
-  float f = 10.0F;                             // default is 1 second
-  if (t <= 0.0162F) f = 0.0F; else             // 0.0156 (1/64 second)        (0)
-  if (t <= 0.0313F) f = 1.0F; else             // 0.0313 (1/32 second)        (1)
-  if (t <= 0.0625F) f = 2.0F; else             // 0.0625 (1/16 second)        (2)
-  if (t <= 1.0F) f = 2.0F + t*8.0F; else       // 0.125 seconds to 1 seconds  (2 to 10)
-  if (t <= 10.0F) f = 6.0F + t*4.0F; else      // 0.25 seconds to 10 seconds  (10 to 46)
-  if (t <= 30.0F) f = 26.0F + t*2.0F; else     // 0.5 seconds to 30 seconds   (46 to 86)
-  if (t <= 120.0F) f = 56.0F + t; else         // 1 second to 120 seconds     (86 to 176)
-  if (t <= 600.0F) f = 168.0F + t/15.0F; else  // 15 seconds to 300 seconds   (176 to 208)
-  if (t <= 3360.0F) f = 198.0F + t/60.0F; else // 1 minute to 56 minutes      (208 to 254)
-  if (t <= 3600.0F) f = 255.0F;                // 1 hour                      (255)
+  if (t > 3600.0F) return 255;
+  float f = 10.0F;                             // NaN defaults to code 10 (1 second)
+  if (t <= 0.0162F) f = 0.0F; else             // Input <= 0.0162 s: code 0 (1/64 s)
+  if (t <= 0.0313F) f = 1.0F; else             // Input (0.0162, 0.0313] s: code 1 (1/32 s)
+  if (t <= 0.0625F) f = 2.0F; else             // Input (0.0313, 0.0625] s: code 2 (1/16 s)
+  if (t <= 1.0F) f = 2.0F + t*8.0F; else       // Input (0.0625, 1] s: 0.125 s per code 3 to 10
+  if (t <= 10.0F) f = 6.0F + t*4.0F; else      // Input (1, 10] s: 0.25 s per code 11 to 46
+  if (t <= 30.0F) f = 26.0F + t*2.0F; else     // Input (10, 30] s: 0.5 s per code 47 to 86
+  if (t <= 120.0F) f = 56.0F + t; else         // Input (30, 120] s: 1 s per code 87 to 176
+  if (t <= 600.0F) f = 168.0F + t/15.0F; else  // Input (120, 600] s: 15 s per code 177 to 208
+  if (t <= 3360.0F) f = 198.0F + t/60.0F; else // Input (600, 3360] s: 60 s per code 209 to 254
+  if (t <= 3600.0F) f = 255.0F;                // Input (3360, 3600] s: code 255 (1 hour)
   if (f < 0.0F) f = 0.0F;
   if (f > 255.0F) f = 255.0F;
-  return lroundf(f);
+  return lroundf(f); // Round on the selected scale; adjacent scales can share a boundary code.
 }
 
 float Convert::unpackSeconds(uint8_t b) {
-  float f = 1.0;                               // default is 1 second
-  if (b == 0) f = 0.016125F; else              // 0.0156 (1/64 second)        (0)
-  if (b == 1) f = 0.03125F; else               // 0.0313 (1/32 second)        (1)
-  if (b == 2) f = 0.0625F; else                // 0.0625 (1/16 second)        (2)
-  if (b <= 10) f = (b - 2.0F)/8.0F; else       // 0.125 seconds to 1 seconds  (2 to 10)
-  if (b <= 46) f = (b - 6.0F)/4.0F; else       // 0.25 seconds to 10 seconds  (10 to 46)
-  if (b <= 86) f = (b - 26.0F)/2.0F; else      // 0.5 seconds to 30 seconds   (46 to 86)
-  if (b <= 176) f = (b - 56.0F); else          // 1 second to 120 seconds     (86 to 176)
-  if (b <= 208) f = (b - 168.0F)*15.0F; else   // 15 seconds to 300 seconds   (176 to 208)
-  if (b <= 254) f = (b - 198.0F)*60.0F; else   // 1 minute to 56 minutes      (208 to 254)
-  if (b == 255) f = 3600.0F;                   // 1 hour                      (255)
+  float f = 1.0;
+  if (b == 0) f = 0.015625F; else             // 1/64 second                              (0)
+  if (b == 1) f = 0.03125F; else              // 1/32 second                              (1)
+  if (b == 2) f = 0.0625F; else               // 1/16 second                              (2)
+  if (b <= 10) f = (b - 2.0F)/8.0F; else      // 0.125 to 1 s, in 0.125 s steps           (3 to 10)
+  if (b <= 46) f = (b - 6.0F)/4.0F; else      // 1.25 to 10 s, in 0.25 s steps            (11 to 46)
+  if (b <= 86) f = (b - 26.0F)/2.0F; else     // 10.5 to 30 s, in 0.5 s steps             (47 to 86)
+  if (b <= 176) f = (b - 56.0F); else         // 31 to 120 s, in 1 s steps                (87 to 176)
+  if (b <= 208) f = (b - 168.0F)*15.0F; else  // 135 to 600 s, in 15 s steps              (177 to 208)
+  if (b <= 254) f = (b - 198.0F)*60.0F; else  // 660 to 3360 s (11 to 56 min), 60 s steps (209 to 254)
+  if (b == 255) f = 3600.0F;                  // 1 hour                                   (255)
   return f;
 }
 

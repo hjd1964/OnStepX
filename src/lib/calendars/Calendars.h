@@ -23,6 +23,8 @@ typedef struct JulianDate {
 
 class Calendars {
   public:
+    // Gregorian rules apply to all years, including dates before the 1582 reform.
+    // Year 0 is 1 BCE; negative years continue the astronomical year numbering.
     // convert from Gregorian to Julian date/time
     JulianDate gregorianToJulian(GregorianDate date);
 
