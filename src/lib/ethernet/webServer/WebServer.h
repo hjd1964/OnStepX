@@ -106,10 +106,12 @@
 
       int lastMethod = HTTP_UNKNOWN;
 
-      long length;
+      long length = CONTENT_LENGTH_NOT_SET;
       String header;
   };
 
-  extern WebServer www;
+  #if WEB_SERVER_DEFAULT_INSTANCE == ON
+    extern WebServer www;
+  #endif
 
 #endif

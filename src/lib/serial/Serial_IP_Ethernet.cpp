@@ -20,8 +20,10 @@
       DLF("WRN: IPSerial, failed to start Ethernet");
       return;
     }
+    if (!ethernetManager.isReady()) return;
 
     cmdSvr = new EthernetServer(port);
+    if (cmdSvr == nullptr) { DLF("ERR: IPSerial, couldn't allocate Ethernet server!"); return; }
     cmdSvr->begin();
     VF("MSG: IPSerial, started EthernetServer on port "); VL(port);
 
@@ -31,6 +33,13 @@
   }
 
   void IPSerial::restart() {
+    // A failed startup has no server yet; retry with the saved configuration.
+    if (!active) {
+      if (port >= 0) begin(port, clientTimeoutMs, persist);
+      return;
+    }
+    if (!ethernetManager.active) return;
+
     VLF("IPSerial, restarted EthernetServer");
     cmdSvr->begin();
   }
@@ -49,12 +58,17 @@
     cmdSvrClient.flush();
   }
 
-  int IPSerial::available(void) {
-    if (!ethernetManager.active) return 0;
+  int IPSerial::available(void) { bool newClient; return available(newClient); }
+
+  int IPSerial::available(bool &newClient) {
+    newClient = false;
+    if (!active && port >= 0 && ethernetManager.isReady()) begin(port, clientTimeoutMs, persist);
+    if (!active || !ethernetManager.active) return 0;
 
     if (!cmdSvrClient) {
       cmdSvrClient = cmdSvr->available();
       if (cmdSvrClient) {
+        newClient = true;
         #if DEBUG_CMDSERVER == ON
           VLF("MSG: available(), NEW cmdSvrClient");
         #endif

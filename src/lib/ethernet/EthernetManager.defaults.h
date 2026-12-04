@@ -12,9 +12,14 @@
 #define OPERATIONAL_MODE                 OFF
 #endif
 
-// optional web-server
+// optional HTTP server support
 #ifndef WEB_SERVER
-#define WEB_SERVER                       OFF // ON for website at port 80
+#define WEB_SERVER                       OFF
+#endif
+
+// Create the default www server on port 80 unless the application opts out.
+#ifndef WEB_SERVER_DEFAULT_INSTANCE
+#define WEB_SERVER_DEFAULT_INSTANCE       WEB_SERVER
 #endif
 
 // optional LX200 command server IP channels 9996 to 9999 (listens to clients) used by SWS
@@ -23,8 +28,8 @@
 #define COMMAND_SERVER                   OFF
 #endif
 
-// optional Arduino Serial class work-alike IP channels 9996 to 9999 as a server (listens to clients)
-// OFF or STANDARD (port 9999), or PERSISTENT (ports 9996 to 9998), or BOTH
+// optional Arduino Serial class work-alike IP channels as a server (listens to clients)
+// OFF, STANDARD (SERIAL_SIP), PERSISTENT (SERIAL_PIP1), or BOTH
 #ifndef SERIAL_SERVER
 #define SERIAL_SERVER                    OFF    // SERIAL_SIP, SERIAL_PIP1, etc.
 #endif
@@ -56,6 +61,10 @@
 
 #ifndef DHCP_ENABLED
 #define DHCP_ENABLED                    true    // true to use LAN DHCP addresses
+#endif
+
+#ifndef STA_DHCP_ENABLED
+#define STA_DHCP_ENABLED        DHCP_ENABLED
 #endif
 
 #ifndef STA_IP_ADDR

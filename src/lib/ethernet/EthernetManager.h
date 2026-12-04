@@ -39,13 +39,13 @@ typedef struct EthernetStationSettings {
   uint8_t target[4];
 } EthernetStationSettings;
 
-#define EthernetSettingsSize 72
+#define EthernetSettingsSize 55
 typedef struct EthernetSettings {
   char masterPassword[32];
 
   unsigned char mac[6];
   bool dhcpEnabled;
-  IPAddress ip, dns, gw, sn;
+  uint8_t ip[4], dns[4], gw[4], sn[4];
 
 } EthernetSettings;
 
@@ -56,6 +56,12 @@ class EthernetManager {
 
     // resets Ethernet
     void restart();
+
+    // Acquire/maintain DHCP without resetting the interface on link loss.
+    void poll();
+
+    // True once an address is configured; listeners can then use hardware sockets.
+    bool isReady() const;
 
     // Ethernet disconnect is ignored!
     void disconnect();
@@ -83,9 +89,20 @@ class EthernetManager {
       STA_IP_ADDR, STA_GW_ADDR, STA_GW_ADDR, STA_SN_MASK
     };
 
+    // Hardware initialized; a cable and DHCP address may become available later.
     bool active = false;
     bool settingsReady = false;
   private:
+    uint8_t pollHandle = 0;
+    bool dhcpReady = false;
+    unsigned long nextDhcpAttemptMs = 0;
+    #if OPERATIONAL_MODE == ETHERNET_TEENSY41
+      bool staticConfigPending = false;
+    #endif
+    #if MDNS_SERVER == ON
+      // Retain a successful task; a failed allocation can be tried on later init().
+      uint8_t mdnsPollHandle = 0;
+    #endif
 
     EthernetStationSettings station[EthernetStationCount] = {
       #if EthernetStationCount > 0

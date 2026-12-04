@@ -47,6 +47,7 @@
       IPAddress onStep;
 
       int port = -1;
+      uint8_t monitorHandle = 0;
       unsigned long lastActivityTimeMs = 0;
       unsigned long clientTimeoutMs;
       unsigned long clientEndTimeMs = 0;

@@ -16,12 +16,14 @@
       EthernetServer *cmdSvr;
       EthernetClient cmdSvrClient;
 
-      char cmdBuffer[40];
+      char cmdBuffer[80];
       int cmdBufferPos;
+      bool cmdBufferOverflow;
 
       unsigned long clientTimeoutMs;
       unsigned long clientEndTimeMs;
       bool persist;
+      uint32_t port;
   };
 
 #endif

@@ -33,7 +33,8 @@
     if (!persist) {
       lastActivityTimeMs = millis();
       VF("MSG: Setup, start IPSerialClient monitor task (rate 1s priority 7)... ");
-      if (tasks.add(1000, 0, true, 7, pollIPClient, "PollIP")) { VLF("success"); } else { VLF("FAILED!"); }
+      monitorHandle = tasks.add(1000, 0, true, 7, pollIPClient, "PollIP");
+      if (monitorHandle) { VLF("success"); } else { VLF("FAILED!"); return false; }
     }
 
     active = true;
@@ -46,12 +47,14 @@
     cmdSvrClient.stop();
     VLF("MSG: IPSerialClient, connection to target closed");
 
-    tasks.remove(tasks.getHandleByName("PollIP"));
+    if (monitorHandle) tasks.remove(monitorHandle);
+    monitorHandle = 0;
 
     active = false;
   }
 
   bool IPSerialClient::isConnected() {
+    if (!active || !ethernetManager.isReady()) return false;
     lastActivityTimeMs = millis();
     if (Ethernet.linkStatus() != LinkOFF) {
       if (!cmdSvrClient.connected()) {
@@ -90,8 +93,7 @@
 
   int IPSerialClient::read(void) {
     if (!active || !isConnected()) return -1;
-    char c = cmdSvrClient.read();
-    return c;
+    return cmdSvrClient.read();
   }
 
   size_t IPSerialClient::write(uint8_t data) {
@@ -105,6 +107,7 @@
   }
 
   void IPSerialClient::poll() {
+    if (!active || persist) return;
     if (millis() - lastActivityTimeMs > clientTimeoutMs && cmdSvrClient.connected()) cmdSvrClient.stop();
   }
 
