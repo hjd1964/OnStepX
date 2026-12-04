@@ -63,18 +63,25 @@ ServoMotor::ServoMotor(uint8_t axisNumber, int8_t reverse,
 }
 
 bool ServoMotor::init() {
+  if (ready) return true;
   if (!Motor::init()) return false;
-
-  #ifdef CALIBRATE_SERVO_DC
-    calibrateVelocity = new ServoCalibrateTrackingVelocity(axisNumber);
-    driver->setTrackingMode(true);
-    driver->setBypassAccelOnTracking(true);
-    slewing = false;
-  #endif
 
   if (encoder->supportsTimeAlignedMotorSteps()) { encoder->setMotorStepsPtr(&motorSteps); }
 
   if (!encoder->init()) { DF("ERR:"); D(axisPrefix); DLF("no encoder!"); return false; }
+
+  #ifdef CALIBRATE_SERVO_DC
+    if (axisNumber == CALIBRATE_SERVO_AXIS && !encoder->isVirtual) {
+      // Keep a successful allocation if a later initialization stage needs a retry.
+      if (calibrateVelocity == nullptr) calibrateVelocity = new ServoCalibrateTrackingVelocity(axisNumber);
+      if (calibrateVelocity == nullptr) {
+        DF("ERR:"); D(axisPrefix); DLF("couldn't allocate servo calibration!");
+        return false;
+      }
+      driver->setBypassAccelOnTracking(true);
+      slewing = false;
+    }
+  #endif
 
   encoder->setOrigin(encoderOrigin);
 
@@ -84,6 +91,7 @@ bool ServoMotor::init() {
 
   // get the feedback control loop ready
   feedback->init(axisNumber, control);
+  if (!feedback->ready) { DF("ERR:"); D(axisPrefix); DLF("no feedback controller!"); return false; }
   feedback->reset();
   trackingFrequency = (AXIS1_COUNTS_PER_DEGREE/240.0F)*SIDEREAL_RATIO_F;
 
@@ -121,25 +129,30 @@ void ServoMotor::setReverse(int8_t state) {
 void ServoMotor::enable(bool state) {
   if (!ready || state == enabled) return;
 
+  // Safety history belongs to one continuous enabled run.
+  wasAbove33 = false;
+  wasBelow33 = false;
+  movingAwaySeconds = 0;
+
   if (state) {
     driver->enable(true);         // power up first
     feedback->reset();            // clean start (PID state)
     safetyShutdown = false;
 
     stopSyntheticMotion();        // stop ISR/task
-    resetToTrackingBaseline();    // clear backlash/step state
+    resetToTrackingBaseline();    // clear motion state, preserving backlash position
     enabled = true;
   } else {
     enabled = false;              // close window
     stopSyntheticMotion();        // stop ISR/task
-    resetToTrackingBaseline();    // clear backlash/step state
+    resetToTrackingBaseline();    // clear motion state, preserving backlash position
 
     feedback->reset();            // clear PID state
     driver->enable(false);        // then power down
   }
 
   #ifdef CALIBRATE_SERVO_DC
-    if (enabled && !encoder->isVirtual) {
+    if (enabled && calibrateVelocity != nullptr) {
       calibrateVelocity->start(trackingFrequency, getInstrumentCoordinateSteps());
     }
   #endif
@@ -161,7 +174,9 @@ void ServoMotor::resetPositionSteps(long value) {
 
   Motor::resetPositionSteps(value);
   if (!encoder->isAbsolute()) {
-    encoder->write(value);
+    encoder->write(encoderReverse ? -value : value);
+    // A coordinate rewrite must not appear as motion in the fallback estimator.
+    velocitySampleValid = false;
   } else {
     VF("MSG:"); V(axisPrefix); VL("absolute encoder ignored reset position");
   }
@@ -234,7 +249,6 @@ void ServoMotor::setFrequencySteps(float frequency) {
     }
 
     currentFrequency = frequency;
-    currentDirection = dir;
 
     // change the motor rate/direction
     noInterrupts();
@@ -244,8 +258,9 @@ void ServoMotor::setFrequencySteps(float frequency) {
   }
 
   noInterrupts();
+  currentDirection = dir;
   step = dir * stepSize;
-  absStep = abs(step);
+  absStep = inBacklash ? stepSize : abs(step);
   interrupts();
 }
 
@@ -285,6 +300,15 @@ int32_t ServoMotor::encoderRead() {
 // updates PID and sets servo motor power/direction
 void ServoMotor::poll() {
   int32_t encoderCounts = encoder->read();
+  // BiSS-C returns INT32_MAX when its read recovery period expires.
+  if (encoderCounts == INT32_MAX) {
+    if (!safetyShutdown) { DF("WRN:"); D(axisPrefix); DLF("invalid encoder position!"); }
+    enable(false);
+    safetyShutdown = true;
+    // Keep requesting zero output if a driver-interface stop command was lost.
+    driver->setMotorVelocity(0.0F, 0.0F);
+    return;
+  }
   if (encoderReverse) encoderCounts = -encoderCounts;
 
   // for absolute encoders initialize the motor position at startup
@@ -314,24 +338,29 @@ void ServoMotor::poll() {
   // find encoder velocity
   float encoderVelocity = encoder->readVelocityCps();
   if (encoderReverse) encoderVelocity = -encoderVelocity;
+  const uint32_t nowUs = micros();
+  const uint32_t dtUs = nowUs - lastUs;
   if (isnan(encoderVelocity)) {
-    const uint32_t nowUs = micros();
-
-    if (lastUs == 0) {
-      lastUs = nowUs;
-      lastEnc = unfilteredEncoderCounts;
-      encoderVelocity = 0.0F;
-    } else {
-      uint32_t dtUs = nowUs - lastUs;
-      if (dtUs == 0) dtUs = 1;
-      encoderVelocity = (unfilteredEncoderCounts - lastEnc)*(1000000.0F/(float)dtUs);
-      lastEnc = unfilteredEncoderCounts;
-      lastUs = nowUs;
+    encoderVelocity = 0.0F;
+    if (velocitySampleValid && dtUs != 0) {
+      const int64_t dc = (int64_t)unfilteredEncoderCounts - (int64_t)lastEnc;
+      encoderVelocity = dc*(1000000.0F/(float)dtUs);
     }
+  }
+  // Keep a recent fallback baseline even while native velocity is available.
+  // Same-timestamp reads retain their counts for the next timed interval.
+  if (!velocitySampleValid || dtUs != 0) {
+    lastEnc = unfilteredEncoderCounts;
+    lastUs = nowUs;
+    velocitySampleValid = true;
   }
 
   // Eq mount tracking?
-  bool isTracking = (axisNumber == 1) && (fabsf(currentFrequency - trackingFrequency) < trackingFrequency*0.1F);
+  bool isTracking = enabled && !slewing && (axisNumber == 1) &&
+    (fabsf(currentFrequency - trackingFrequency) < trackingFrequency*0.1F);
+  #ifdef CALIBRATE_SERVO_DC
+    if (calibrateVelocity != nullptr) isTracking = false;
+  #endif
 
   encoderCounts = filter->update(encoderCounts, motorCounts, isTracking);
 
@@ -339,23 +368,20 @@ void ServoMotor::poll() {
   control->in = encoderCounts;
   float velocity;
   if (enabled) {
-    // directly use fixed PWM value during calibration
+    // A selected calibration axis stays outside position control, including after exit.
     #ifdef CALIBRATE_SERVO_DC
-      if (calibrateVelocity->experimentMode) {
-        // Get unfiltered counts
-        calibrateVelocity->updateState(unfilteredEncoderCounts);
+      if (calibrateVelocity != nullptr) {
+        if (calibrateVelocity->experimentMode) calibrateVelocity->updateState(unfilteredEncoderCounts);
         // experimentVel is in PERCENT of max velocity, convert to cps
-        velocity = (calibrateVelocity->experimentVelocity/100.0F)*velocityMax;
-        // disable the PID                        // or feedback->zeroOutputs()
-        control->out = 0.0f;                      // ensure PID output doesn't leak in
-      } else {
-        // your normal control path; keep whatever you used before
-        velocity = control->out + currentDirection*currentFrequency;
-      }
-    #else
+        velocity = calibrateVelocity->experimentMode ?
+          (calibrateVelocity->experimentVelocity/100.0F)*velocityMax : 0.0F;
+        control->out = 0.0F;
+      } else
+    #endif
+    {
       feedback->poll();
       velocity = control->out + currentDirection*currentFrequency;
-    #endif
+    }
 
   } else velocity = 0.0F;
 
@@ -401,23 +427,22 @@ void ServoMotor::poll() {
         safetyShutdown = true;
       }
 
-      // if above 90% power for > three seconds and the distance to the target is increasing
-      // something is seriously wrong so shut it down
-      if (labs(delta - lastDelta) > lastTargetDistance && abs(velocityPercent) >= 90) {
+      // Shut down after three consecutive checks with increasing position error
+      // at >= 90% commanded velocity.
+      if (labs(delta) > labs(lastDelta) && abs(velocityPercent) >= 90) {
         movingAwaySeconds++;
         if (movingAwaySeconds >= 3) {
           DF("WRN:"); D(axisPrefix); DF("runaway detected!");
-          DLF(" > 90% power while moving away from the target!");
+          DLF(" >= 90% commanded velocity while moving away from the target!");
           enable(false);
           safetyShutdown = true;
         }
       } else movingAwaySeconds = 0;
-      lastTargetDistance = labs(delta - lastDelta);
 
       // if we were below -33% and above 33% power in a one second period something is seriously wrong, so shut it down
       if (wasBelow33 && wasAbove33) {
         DF("WRN:"); D(axisPrefix); DF("oscillation detected!");
-        DLF(" below -33% and above 33% power in a 2 second period!");
+        DLF(" below -33% and above 33% power in a 1 second period!");
         enable(false);
         safetyShutdown = true;
       }
@@ -470,8 +495,6 @@ void ServoMotor::resetToTrackingBaseline() {
   noInterrupts();
   step = 0;
   absStep = 0;
-  inBacklash = false;
-  backlashSteps = 0;
   interrupts();
 
   currentFrequency = 0.0F;
@@ -480,6 +503,7 @@ void ServoMotor::resetToTrackingBaseline() {
 
   lastEnc = 0;
   lastUs = 0;
+  velocitySampleValid = false;
 }
 
 // sets dir as required and moves coord toward target at setFrequencySteps() rate
@@ -501,7 +525,7 @@ IRAM_ATTR void ServoMotor::move() {
 
     if (motorSteps > targetSteps) {
       if (backlashSteps > 0) {
-        backlashSteps -= absStep;
+        if (backlashSteps <= absStep) backlashSteps = 0; else backlashSteps -= absStep;
         inBacklash = backlashSteps > 0;
       } else {
         motorSteps -= absStep;
@@ -511,7 +535,7 @@ IRAM_ATTR void ServoMotor::move() {
 
     if (motorSteps < targetSteps || inBacklash) {
       if (backlashSteps < backlashAmountSteps) {
-        backlashSteps += absStep;
+        if (backlashAmountSteps - backlashSteps <= absStep) backlashSteps = backlashAmountSteps; else backlashSteps += absStep;
         inBacklash = backlashSteps < backlashAmountSteps;
       } else {
         motorSteps += absStep;

@@ -34,15 +34,18 @@ class ServoTmc5160 : public TmcServoDriver {
     const char* name() { return "TMC5160 (SPI)"; }
 
   private:
+    // Preserve a working driver; failed startup reuses any allocated backend.
+    bool initSucceeded = false;
+
     // read status from driver
     void readStatus();
 
     bool stealthChop() { if (lround(decay.value) == STEALTHCHOP) return true; else return false; }
 
-    TMC5160Stepper *driver;
+    TMC5160Stepper *driver = nullptr;
 
     // for switching to/from spreadCycle
-    int16_t velocityThrs;
+    int16_t velocityThrs = 0;
 };
 
 #endif

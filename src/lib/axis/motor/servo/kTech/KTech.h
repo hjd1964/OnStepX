@@ -44,8 +44,11 @@ class ServoKTech : public ServoDriver {
     // request driver status from CAN
     void requestStatus();
 
+    // Preserve faults reported asynchronously over CAN.
+    void updateStatus() override;
+
     // read the associated driver status from CAN
-    void requestStatusCallback(uint8_t data[8]);
+    void requestStatusCallback(uint8_t data[8], uint8_t len);
 
     // get the driver name
     const char* name() { return "KTECH"; }
@@ -58,6 +61,8 @@ class ServoKTech : public ServoDriver {
     unsigned long lastStatusUpdateTime = 0;
 
     void (*callback)() = NULL;
+    bool statusCallbackRegistered = false;
+    uint8_t statusTaskHandle = 0;
 
     // regulate velocity changes
     int32_t velocityLast = 0;

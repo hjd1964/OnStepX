@@ -29,22 +29,29 @@ ServoTmc2209::ServoTmc2209(uint8_t axisNumber, const ServoPins *Pins, const Serv
   strcpy(axisPrefix, " Axis_ServoTmc2209, ");
   axisPrefix[5] = '0' + axisNumber;
 
-  this->velocityThrs = velocityThrs;
   this->countsToStepsRatio.valueDefault = countsToStepsRatio;
 }
 
 bool ServoTmc2209::init(bool reverse) {
+  if (initSucceeded) return true;
+
+  #if defined(SERIAL_TMC_HARDWARE_UART)
+    #if (defined(SERIAL_TMC_RX) && SERIAL_TMC_RX == OFF) || (defined(SERIAL_TMC_TX) && SERIAL_TMC_TX == OFF)
+      DF("ERR:"); D(axisPrefix); DLF("TMC servo requires bidirectional UART (RX and TX)!");
+      return false;
+    #endif
+  #else
+    if (Pins->rx == OFF || Pins->tx == OFF) {
+      DF("ERR:"); D(axisPrefix); DLF("TMC servo requires bidirectional UART (RX and TX)!");
+      return false;
+    }
+  #endif
   if (!TmcServoDriver::init(reverse)) return false;
 
   // get TMC UART driver ready
-  pinModeEx(Pins->m0, OUTPUT);
-  pinModeEx(Pins->m1, OUTPUT);
-  pinModeEx(Pins->ph1, OUTPUT); // step
-  pinModeEx(Pins->ph2, OUTPUT); // dir
-
-  // set S/D motion pins to known, fixed state
-  digitalWriteEx(Pins->ph1, LOW); // step
-  digitalWriteEx(Pins->ph2, LOW); // dir
+  // Set S/D motion pins to known, fixed states before enabling outputs.
+  pinModeEx2(Pins->ph1, OUTPUT, LOW); // step
+  pinModeEx2(Pins->ph2, OUTPUT, LOW); // dir
 
   // initialize the serial port
   VF("MSG:"); V(axisPrefix); VF("TMC ");
@@ -52,12 +59,12 @@ bool ServoTmc2209::init(bool reverse) {
     #if defined(DEDICATED_MODE_PINS)
       // program the device address 0,1,2,3 since M0 and M1 are all unique
     int deviceAddress = SERIAL_TMC_ADDRESS_MAP(axisNumber - 1);
-      digitalWriteEx(Pins->m0, bitRead(deviceAddress, 0));
-      digitalWriteEx(Pins->m1, bitRead(deviceAddress, 1));
+      pinModeEx2(Pins->m0, OUTPUT, bitRead(deviceAddress, 0));
+      pinModeEx2(Pins->m1, OUTPUT, bitRead(deviceAddress, 1));
     #else
       // help user hard code the device address 0,1,2,3 by cutting pins
-      digitalWriteEx(Pins->m0, HIGH);
-      digitalWriteEx(Pins->m1, HIGH);
+      pinModeEx2(Pins->m0, OUTPUT, HIGH);
+      pinModeEx2(Pins->m1, OUTPUT, HIGH);
     #endif
 
     #define SerialTMC SERIAL_TMC
@@ -74,18 +81,20 @@ bool ServoTmc2209::init(bool reverse) {
     }
   #else
     // pull MS1 and MS2 low for device address 0
-    digitalWriteEx(Pins->m0, LOW);
-    digitalWriteEx(Pins->m1, LOW);
+    pinModeEx2(Pins->m0, OUTPUT, LOW);
+    pinModeEx2(Pins->m1, OUTPUT, LOW);
     VF("SW UART driver pins rx="); V(Pins->rx); VF(", tx="); V(Pins->tx); VF(", baud="); V(SERIAL_TMC_BAUD); VLF(" bps");
-    SerialTMC = new SoftwareSerial(Pins->rx, Pins->tx);
+    if (SerialTMC == nullptr) SerialTMC = new SoftwareSerial(Pins->rx, Pins->tx);
+    if (SerialTMC == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC UART!"); return false; }
     SerialTMC->begin(SERIAL_TMC_BAUD);
   #endif
 
   #if defined(SERIAL_TMC_HARDWARE_UART)
-    driver = new TMC2209Stepper(&SerialTMC, rSense, SERIAL_TMC_ADDRESS_MAP(axisNumber - 1));
+    if (driver == nullptr) driver = new TMC2209Stepper(&SerialTMC, rSense, SERIAL_TMC_ADDRESS_MAP(axisNumber - 1));
   #else
-    driver = new TMC2209Stepper(SerialTMC, rSense, SERIAL_TMC_ADDRESS_MAP(axisNumber - 1));
+    if (driver == nullptr) driver = new TMC2209Stepper(SerialTMC, rSense, SERIAL_TMC_ADDRESS_MAP(axisNumber - 1));
   #endif
+  if (driver == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC driver!"); return false; }
   driver->begin();
   driver->intpol(true);
 
@@ -103,9 +112,6 @@ bool ServoTmc2209::init(bool reverse) {
 
   driver->en_spreadCycle(true);
 
-  // automatically set fault status for known drivers
-  status.active = statusMode == ON;
-
   // check to see if the driver is there and ok
   #ifdef MOTOR_DRIVER_DETECT
     readStatus();
@@ -115,12 +121,15 @@ bool ServoTmc2209::init(bool reverse) {
     } else { VF("MSG:"); V(axisPrefix); VLF("motor driver device detected"); }
   #endif
 
+  initSucceeded = true;
   return true;
 }
 
 // enable or disable the driver using the enable pin or other method
 void ServoTmc2209::enable(bool state) {
-  enabled = state;
+  // Leave no old velocity armed when disabling or restoring motor power.
+  driver->VACTUAL(0);
+  ServoDriver::enable(state);
 
   if (enablePin == SHARED) {
     VF("MSG:"); V(axisPrefix); VF("powered "); if (state) { VF("up"); } else { VF("down"); } VLF(" using UART");
@@ -131,9 +140,8 @@ void ServoTmc2209::enable(bool state) {
       driver->en_spreadCycle(false);
       driver->ihold(0);
     }
-  } else {
+  } else if (enablePin != OFF) {
     VF("MSG:"); V(axisPrefix); VF("powered "); if (state) { VF("up"); } else { VF("down"); } VLF(" using enable pin");
-    if (!enabled) { digitalWriteF(enablePin, !enabledState); } else { digitalWriteF(enablePin, enabledState); }
   }
 
   velocityRamp = 0.0F;
@@ -156,9 +164,10 @@ void ServoTmc2209::readStatus() {
   status_result.sr = driver->DRV_STATUS();
   if (driver->CRCerror) status_result.sr = 0xFFFFFFFF;
 
-  status.outputA.shortToGround  = status_result.s2ga;
+  // Include low-side shorts in the shared short-circuit fault fields.
+  status.outputA.shortToGround  = status_result.s2ga || status_result.s2vsa;
   status.outputA.openLoad       = status_result.ola;
-  status.outputB.shortToGround  = status_result.s2gb;
+  status.outputB.shortToGround  = status_result.s2gb || status_result.s2vsb;
   status.outputB.openLoad       = status_result.olb;
   status.overTemperatureWarning = status_result.otpw;
   status.overTemperature        = status_result.ot;

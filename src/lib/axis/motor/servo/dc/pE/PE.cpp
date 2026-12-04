@@ -34,11 +34,9 @@ bool ServoPE::init(bool reverse) {
     V(", pwm="); if (Pins->ph2 == OFF) VLF("OFF"); else VL(Pins->ph2);
   #endif
 
-  // init default driver control pins
-  pinModeEx(Pins->ph1, OUTPUT);
-  digitalWriteF(Pins->ph1, Pins->ph1State); // either ph1 or direction, state should default to inactive
-  pinModeEx(Pins->ph2, OUTPUT);
-  digitalWriteF(Pins->ph2, Pins->ph2State); // either ph2 or step (PWM,) state should default to inactive
+  // Preload inactive levels before enabling outputs to avoid startup pulses.
+  pinModeEx2(Pins->ph1, OUTPUT, Pins->ph1State);
+  pinModeEx2(Pins->ph2, OUTPUT, Pins->ph2State);
 
   // set PWM range & frequency
   AnalogPwmConfig scfg{};
@@ -55,7 +53,7 @@ bool ServoPE::init(bool reverse) {
 
 // enable or disable the driver using the enable pin or other method
 void ServoPE::enable(bool state) {
-  ServoDriver::enable(state);
+  ServoDcDriver::enable(state);
 
   VF("MSG:"); V(axisPrefix);
   if (!enabled) {

@@ -71,21 +71,24 @@ class ServoTmc2209 : public TmcServoDriver {
     const char* name() { return "TMC2209 (UART)"; }
 
   private:
+    // Preserve a working driver; failed startup reuses any allocated backend.
+    bool initSucceeded = false;
+
     // read status from driver
     void readStatus();
 
     bool stealthChop() { if (lround(decay.value) == STEALTHCHOP) return true; else return false; }
 
     #if SERIAL_TMC == SoftSerial
-      SoftwareSerial *SerialTMC;
+      SoftwareSerial *SerialTMC = nullptr;
     #endif
 
-    TMC2209Stepper *driver;
+    TMC2209Stepper *driver = nullptr;
 
     bool sdMode = false;
 
     // for switching to/from spreadCycle
-    int16_t velocityThrs;
+    int16_t velocityThrs = 0;
 };
 
 #endif

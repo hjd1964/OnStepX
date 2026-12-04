@@ -23,19 +23,20 @@ ServoTmc2130DC::ServoTmc2130DC(uint8_t axisNumber, const ServoPins *Pins, const 
 }
 
 bool ServoTmc2130DC::init(bool reverse) {
+  if (initSucceeded) return true;
+
+  if (Pins->miso == OFF) { DF("ERR:"); D(axisPrefix); DLF("TMC servo requires bidirectional SPI (MISO)!"); return false; }
   if (!ServoDcDriver::init(reverse)) return false;
 
   // get TMC SPI driver ready
-  pinModeEx(Pins->ph1, OUTPUT); // step
-  pinModeEx(Pins->ph2, OUTPUT); // dir
-
-  // set S/D motion pins to known, fixed state
-  digitalWriteEx(Pins->ph1, LOW); // step
-  digitalWriteEx(Pins->ph2, LOW); // dir
+  // Set S/D motion pins to known, fixed states before enabling outputs.
+  pinModeEx2(Pins->ph1, OUTPUT, LOW); // step
+  pinModeEx2(Pins->ph2, OUTPUT, LOW); // dir
 
   VF("MSG:"); V(axisPrefix); VLF("TMC current control at max (IHOLD, IRUN, and IGOTO ignored)");
 
-  driver = new TMC2130Stepper(Pins->cs, Pins->mosi, Pins->miso, Pins->sck);
+  if (driver == nullptr) driver = new TMC2130Stepper(Pins->cs, Pins->mosi, Pins->miso, Pins->sck);
+  if (driver == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate TMC driver!"); return false; }
   driver->begin();
   driver->direct_mode(true);
   driver->en_pwm_mode(true);
@@ -50,21 +51,19 @@ bool ServoTmc2130DC::init(bool reverse) {
 
   // check to see if the driver is there and ok
   #ifdef MOTOR_DRIVER_DETECT
-    #ifndef DRIVER_TMC_STEPPER_HW_SPI
-      if (Pins->miso != OFF)
-    #endif
-    {
-      readStatus();
-      if (!status.standstill || status.overTemperature) { DF("ERR:"); D(axisPrefix); DLF("no driver detected!"); return false; }
-    }
+    readStatus();
+    if (!status.standstill || status.overTemperature) { DF("ERR:"); D(axisPrefix); DLF("no driver detected!"); return false; }
   #endif
 
+  initSucceeded = true;
   return true;
 }
 
 // enable or disable the driver using the enable pin or other method
 void ServoTmc2130DC::enable(bool state) {
-  ServoDriver::enable(state);
+  // Clear the retained command before changing power or the enable pin.
+  driver->XDIRECT(0);
+  ServoDcDriver::enable(state);
 
   VF("MSG:"); V(axisPrefix); VF("powered "); if (state) { VF("up"); } else { VF("down"); } VLF(" using SPI");
 

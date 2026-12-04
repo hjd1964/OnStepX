@@ -141,7 +141,7 @@ class ServoMotor : public Motor {
     Feedback *feedback;
     ServoControl *control;
     #ifdef CALIBRATE_SERVO_DC
-      ServoCalibrateTrackingVelocity *calibrateVelocity;
+      ServoCalibrateTrackingVelocity *calibrateVelocity = nullptr;
     #endif
 
     uint8_t servoMonitorHandle = 0;
@@ -156,6 +156,7 @@ class ServoMotor : public Motor {
     volatile int8_t encoderDirection = 0;
     int32_t lastEnc = 0;
     uint32_t lastUs = 0;
+    bool velocitySampleValid = false;
 
     bool motorStepsInitDone = false;    // help determining when absolute position is initialized
     bool homeSet = false;               // help determining when startup home/origin was established
@@ -180,8 +181,7 @@ class ServoMotor : public Motor {
     unsigned long lastSlewingTime = 0;  // time when last slewing
     long lastEncoderCounts = 0;         // the last encoder position for stall check
     long movingAwaySeconds = 0;         // amount of time for runaway check
-    long lastTargetDistance = 0;        // check if moving away from target for runaway check
-    long lastDelta = 0;                 // the last distance from target for runaway check
+    long lastDelta = 0;                 // previous position error for runaway check
     bool wasAbove33 = false;            // check for oscillation
     bool wasBelow33 = false;            // check for oscillation
     bool safetyShutdown = false;

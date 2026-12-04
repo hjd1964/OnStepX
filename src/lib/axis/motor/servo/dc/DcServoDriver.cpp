@@ -25,35 +25,54 @@ ServoDcDriver::ServoDcDriver(uint8_t axisNumber, const ServoPins *Pins, const Se
   #endif
 }
 
+void ServoDcDriver::enable(bool state) {
+  if (!state) {
+    vI = 0.0F;
+    velLastUs = 0;
+  }
+  ServoDriver::enable(state);
+}
+
+void ServoDcDriver::writePower(float power01) {
+  if (power01 == 0.0F) {
+    // Remember when the outputs first went inactive, even if the command ramp
+    // passes through zero or remains there for several control cycles.
+    if (!outputStopped) dirHoldStartMs = millis();
+    outputStopped = true;
+  } else {
+    lastEffectiveDirection = power01 > 0.0F ? 1 : -1;
+    outputStopped = false;
+  }
+  pwmUpdate(power01);
+}
+
+bool ServoDcDriver::holdDirectionChange(int8_t direction) {
+  if (lastEffectiveDirection == 0 || direction == lastEffectiveDirection) return false;
+
+  if (!outputStopped) writePower(0.0F);
+  vI = 0.0F;
+  velLastUs = 0;
+
+  const uint32_t holdMs = (uint32_t)lroundf(dirDeadTimeMs.value);
+  return (uint32_t)(millis() - dirHoldStartMs) < holdMs;
+}
+
 #if SERVO_DC_VPID == ON
 
   float ServoDcDriver::setMotorVelocity(float velocity, float encoderVelocity) {
     velocity = ServoDriver::setMotorVelocity(velocity);
 
     if (velocity == 0.0F) {
-      pwmUpdate(0.0F);
+      writePower(0.0F);
       vI = 0.0F;
       velLastUs = 0;
-      lastEffectiveDirection = 0;
       return 0.0F;
     }
 
     const float vmag = fabsf(velocity);
     const int8_t dir = (velocity > 0.0F) ? 1 : -1;
 
-    const unsigned long nowMs = millis();
-    if (lastEffectiveDirection != 0 && dir != lastEffectiveDirection) {
-      const unsigned long dtMs = (unsigned long)lroundf(dirDeadTimeMs.value);
-      if (dtMs) dirHoldUntilMs = nowMs + dtMs;
-      vI = 0.0F;
-      velLastUs = 0;
-    }
-    lastEffectiveDirection = dir;
-
-    if ((long)(dirHoldUntilMs - nowMs) > 0) {
-      pwmUpdate(0.0F);
-      return 0.0F;
-    }
+    if (holdDirectionChange(dir)) return 0.0F;
 
     const float dMin  = pwmMinimum.value * 0.01F;
     const float dMax0 = pwmMaximum.value * 0.01F;
@@ -67,6 +86,14 @@ ServoDcDriver::ServoDcDriver(uint8_t axisNumber, const ServoPins *Pins, const Se
     uint32_t dUs = nowUs - velLastUs;
     if (velLastUs == 0) dUs = 0;
     velLastUs = nowUs;
+
+    // Discard stale integral state before calculating the first output after a pause.
+    if (dUs > 200000U) vI = 0.0F;
+
+    // Honor live limit reductions even when integration is paused or saturated.
+    const float imax = velIMax.value;
+    if (vI > imax) vI = imax;
+    else if (vI < -imax) vI = -imax;
 
     // measured velocity projected onto commanded direction and normalized
     encoderVelocity *= (float)dir;
@@ -90,7 +117,6 @@ ServoDcDriver::ServoDcDriver(uint8_t axisNumber, const ServoPins *Pins, const Se
       if (allowI) {
         vI += velKi.value * error01 * (dUs * 0.000001F);
 
-        const float imax = velIMax.value;
         if (vI >  imax) vI =  imax;
         else if (vI < -imax) vI = -imax;
 
@@ -99,8 +125,6 @@ ServoDcDriver::ServoDcDriver(uint8_t axisNumber, const ServoPins *Pins, const Se
         if (uSat < 0.0F) uSat = 0.0F;
         else if (uSat > 1.0F) uSat = 1.0F;
       }
-    } else if (dUs > 200000U) {
-      vI = 0.0F;
     }
 
     float dutyMag01 = 0.0F;
@@ -109,7 +133,7 @@ ServoDcDriver::ServoDcDriver(uint8_t axisNumber, const ServoPins *Pins, const Se
       if (dutyMag01 > dMax) dutyMag01 = dMax;
     }
 
-    pwmUpdate(dutyMag01 * (float)dir);
+    writePower(dutyMag01 * (float)dir);
     return velocity;
   }
 
@@ -119,27 +143,15 @@ ServoDcDriver::ServoDcDriver(uint8_t axisNumber, const ServoPins *Pins, const Se
     velocity = ServoDriver::setMotorVelocity(velocity);
 
     if (velocity == 0.0F) {
-      pwmUpdate(0.0F);
+      writePower(0.0F);
       velLastUs = 0;
-      lastEffectiveDirection = 0;
       return 0.0F;
     }
 
     const float vmag = fabsf(velocity);
     const int8_t dir = (velocity > 0.0F) ? 1 : -1;
 
-    const unsigned long nowMs = millis();
-    if (lastEffectiveDirection != 0 && dir != lastEffectiveDirection) {
-      const unsigned long dtMs = (unsigned long)lroundf(dirDeadTimeMs.value);
-      if (dtMs) dirHoldUntilMs = nowMs + dtMs;
-      velLastUs = 0;
-    }
-    lastEffectiveDirection = dir;
-
-    if ((long)(dirHoldUntilMs - nowMs) > 0) {
-      pwmUpdate(0.0F);
-      return 0.0F;
-    }
+    if (holdDirectionChange(dir)) return 0.0F;
 
     const float dMin  = pwmMinimum.value * 0.01F;
     const float dMax0 = pwmMaximum.value * 0.01F;
@@ -158,7 +170,7 @@ ServoDcDriver::ServoDcDriver(uint8_t axisNumber, const ServoPins *Pins, const Se
       if (dutyMag01 > dMax) dutyMag01 = dMax;
     }
 
-    pwmUpdate(dutyMag01 * (float)dir);
+    writePower(dutyMag01 * (float)dir);
     return velocity;
   }
 

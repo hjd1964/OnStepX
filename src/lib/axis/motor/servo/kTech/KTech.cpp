@@ -23,15 +23,15 @@ void requestKTechServoAxis7() { ktechServoInstance[6]->requestStatus(); }
 void requestKTechServoAxis8() { ktechServoInstance[7]->requestStatus(); }
 void requestKTechServoAxis9() { ktechServoInstance[8]->requestStatus(); }
 
-void statusKTechServoAxis1(uint8_t data[8]) { ktechServoInstance[0]->requestStatusCallback(data); }
-void statusKTechServoAxis2(uint8_t data[8]) { ktechServoInstance[1]->requestStatusCallback(data); }
-void statusKTechServoAxis3(uint8_t data[8]) { ktechServoInstance[2]->requestStatusCallback(data); }
-void statusKTechServoAxis4(uint8_t data[8]) { ktechServoInstance[3]->requestStatusCallback(data); }
-void statusKTechServoAxis5(uint8_t data[8]) { ktechServoInstance[4]->requestStatusCallback(data); }
-void statusKTechServoAxis6(uint8_t data[8]) { ktechServoInstance[5]->requestStatusCallback(data); }
-void statusKTechServoAxis7(uint8_t data[8]) { ktechServoInstance[6]->requestStatusCallback(data); }
-void statusKTechServoAxis8(uint8_t data[8]) { ktechServoInstance[7]->requestStatusCallback(data); }
-void statusKTechServoAxis9(uint8_t data[8]) { ktechServoInstance[8]->requestStatusCallback(data); }
+void statusKTechServoAxis1(uint8_t data[8], uint8_t len) { ktechServoInstance[0]->requestStatusCallback(data, len); }
+void statusKTechServoAxis2(uint8_t data[8], uint8_t len) { ktechServoInstance[1]->requestStatusCallback(data, len); }
+void statusKTechServoAxis3(uint8_t data[8], uint8_t len) { ktechServoInstance[2]->requestStatusCallback(data, len); }
+void statusKTechServoAxis4(uint8_t data[8], uint8_t len) { ktechServoInstance[3]->requestStatusCallback(data, len); }
+void statusKTechServoAxis5(uint8_t data[8], uint8_t len) { ktechServoInstance[4]->requestStatusCallback(data, len); }
+void statusKTechServoAxis6(uint8_t data[8], uint8_t len) { ktechServoInstance[5]->requestStatusCallback(data, len); }
+void statusKTechServoAxis7(uint8_t data[8], uint8_t len) { ktechServoInstance[6]->requestStatusCallback(data, len); }
+void statusKTechServoAxis8(uint8_t data[8], uint8_t len) { ktechServoInstance[7]->requestStatusCallback(data, len); }
+void statusKTechServoAxis9(uint8_t data[8], uint8_t len) { ktechServoInstance[8]->requestStatusCallback(data, len); }
 
 ServoKTech::ServoKTech(uint8_t axisNumber, const ServoSettings *Settings, float countsToStepsRatio)
                        :ServoDriver(axisNumber, NULL, Settings) {
@@ -60,6 +60,8 @@ ServoKTech::ServoKTech(uint8_t axisNumber, const ServoSettings *Settings, float 
 }
 
 bool ServoKTech::init(bool reverse) {
+  // Velocity commands require CAN even when driver-status polling is disabled.
+  if (!canPlus.ready) { DF("ERR:"); D(axisPrefix); DLF("no CAN interface!"); return false; }
   if (!ServoDriver::init(reverse)) return false;
 
   // automatically set fault status for known drivers
@@ -68,22 +70,36 @@ bool ServoKTech::init(bool reverse) {
   // get ready for status messages
   if (statusMode == ON) {
 
-    switch (this->axisNumber) {
-      case 1: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechServoAxis1); break;
-      case 2: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechServoAxis2); break;
-      case 3: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechServoAxis3); break;
-      case 4: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechServoAxis4); break;
-      case 5: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechServoAxis5); break;
-      case 6: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechServoAxis6); break;
-      case 7: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechServoAxis7); break;
-      case 8: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechServoAxis8); break;
-      case 9: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechServoAxis9); break;
+    if (!statusCallbackRegistered) {
+      void (*statusCallback)(uint8_t data[8], uint8_t len) = nullptr;
+      switch (this->axisNumber) {
+        case 1: statusCallback = statusKTechServoAxis1; break;
+        case 2: statusCallback = statusKTechServoAxis2; break;
+        case 3: statusCallback = statusKTechServoAxis3; break;
+        case 4: statusCallback = statusKTechServoAxis4; break;
+        case 5: statusCallback = statusKTechServoAxis5; break;
+        case 6: statusCallback = statusKTechServoAxis6; break;
+        case 7: statusCallback = statusKTechServoAxis7; break;
+        case 8: statusCallback = statusKTechServoAxis8; break;
+        case 9: statusCallback = statusKTechServoAxis9; break;
+      }
+      if (!statusCallback || !canPlus.callbackRegisterMessage(canID, 0x9a, statusCallback)) {
+        DF("ERR:"); D(axisPrefix); DLF("status callback registration failed!");
+        return false;
+      }
+      statusCallbackRegistered = true;
     }
 
-    VF("MSG:"); V(axisPrefix); VF("start callback status request task (rate "); V(KTECH_STATUS_MS); VF("ms priority 7)... ");
-    char name[] = "Ax_StaK";
-    name[2] = axisNumber + '0';
-    if (tasks.add(KTECH_STATUS_MS, 0, true, 7, callback, name)) { VLF("success"); } else { VLF("FAILED!"); }
+    if (!statusTaskHandle) {
+      VF("MSG:"); V(axisPrefix); VF("start callback status request task (rate "); V(KTECH_STATUS_MS); VF("ms priority 7)... ");
+      char name[] = "Ax_StaK";
+      name[2] = axisNumber + '0';
+      statusTaskHandle = tasks.add(KTECH_STATUS_MS, 0, true, 7, callback, name);
+      if (statusTaskHandle) { VLF("success"); } else {
+        DLF("FAILED!");
+        return false;
+      }
+    }
   } else {
     VF("MSG:"); V(axisPrefix); VLF("no driver status");
   }
@@ -143,6 +159,12 @@ void ServoKTech::requestStatus() {
   if (canPlus.txTryLock()) canPlus.writePacket(canID, cmd, 8);
 }
 
+void ServoKTech::updateStatus() {
+  // CAN callbacks decode the complete fault state, including errors that have
+  // no counterpart in the generic short-circuit/temperature status fields.
+  if (statusMode == ON) readStatus();
+}
+
 void ServoKTech::readStatus() {
   if (statusMode == OFF) return;
 
@@ -159,8 +181,8 @@ void ServoKTech::readStatus() {
 }
 
 // update the associated driver status from CAN
-void ServoKTech::requestStatusCallback(uint8_t data[8]) {
-  if (statusMode == OFF) return;
+void ServoKTech::requestStatusCallback(uint8_t data[8], uint8_t len) {
+  if (statusMode == OFF || len < 8) return;
 
   uint8_t errorState = data[7];
   status.outputA.shortToGround  = false;

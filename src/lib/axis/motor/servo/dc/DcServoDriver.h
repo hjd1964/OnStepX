@@ -22,6 +22,9 @@ class ServoDcDriver : public ServoDriver {
     // constructor
     ServoDcDriver(uint8_t axisNumber, const ServoPins *Pins, const ServoSettings *Settings, float pwmMinimum, float pwmMaximum);
 
+    // Disabling also resets the inner velocity loop before a later restart.
+    void enable(bool state) override;
+
     // returns the number of axis parameters
     uint8_t getParameterCount() { return numParameters; }
 
@@ -56,10 +59,14 @@ class ServoDcDriver : public ServoDriver {
     #endif
 
   private:
+    void writePower(float power01);
+    bool holdDirectionChange(int8_t direction);
+
     float vI = 0.0F;
     uint32_t velLastUs = 0;
-    uint32_t dirHoldUntilMs = 0;
-    int8_t lastEffectiveDirection = 0; // -1,0,+1
+    uint32_t dirHoldStartMs = 0;
+    bool outputStopped = true;
+    int8_t lastEffectiveDirection = 0; // polarity of the last nonzero output
 };
 
 #endif

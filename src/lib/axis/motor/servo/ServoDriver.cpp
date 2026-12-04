@@ -54,14 +54,14 @@ bool ServoDriver::init(bool reverse) {
   #endif
 
   // init default driver control pins
-  if (enablePin != SHARED) {
-    pinModeEx(enablePin, OUTPUT);
-    digitalWriteEx(enablePin, !enabledState);
+  if (enablePin != OFF && enablePin != SHARED) {
+    pinModeEx2(enablePin, OUTPUT, !enabledState);
   }
 
-  // automatically set fault status for known drivers
+  // PE/EE use an active-low fault pin; other drivers read status over their interface.
+  if (statusMode == ON && (driverModel == SERVO_PE || driverModel == SERVO_EE)) statusMode = LOW;
+  if ((statusMode == LOW || statusMode == HIGH) && faultPin == OFF) statusMode = OFF;
   status.active = statusMode != OFF;
-  if (statusMode == ON) statusMode = LOW;
   if (statusMode == LOW) pinModeEx(faultPin, INPUT_PULLUP);
   #ifdef PULLDOWN
     if (statusMode == HIGH) pinModeEx(faultPin, INPUT_PULLDOWN);
@@ -130,7 +130,7 @@ void ServoDriver::updateStatus() {
   if (statusMode == ON) {
     const unsigned long now = millis();
 
-    if ((long)(now - timeLastStatusUpdate) > 200L) {
+    if (now - timeLastStatusUpdate > 200U) {
       readStatus();
 
       // open load indication is not reliable in standstill
@@ -141,6 +141,9 @@ void ServoDriver::updateStatus() {
 
       timeLastStatusUpdate = now;
     }
+  } else
+  if (statusMode == LOW || statusMode == HIGH) {
+    status.fault = digitalReadEx(faultPin) == statusMode;
   }
 
   #if DEBUG == VERBOSE
