@@ -81,8 +81,19 @@ class Motor {
     // set backlash amount in steps
     void setBacklashSteps(long value);
 
+    // temporarily disable backlash compensation; pair with enableBacklash()
+    void disableBacklash();
+
+    // restore backlash compensation after a matching disableBacklash() call
+    void enableBacklash();
+
     // mark origin coordinate at current location
     void markOriginCoordinateSteps();
+
+    // Distance helpers assume each target/current/origin difference fits within
+    // +/- 2,147,483,647 steps (signed 32-bit, also safe for labs()). Individual
+    // positions being in range is not sufficient; configured motion ranges are
+    // expected to keep these differences within the limit in normal operation.
 
     // distance to target in steps (+/-)
     virtual long getTargetDistanceSteps();
@@ -99,6 +110,11 @@ class Motor {
 
     // get movement frequency in steps per second
     virtual float getFrequencySteps() { return 0; }
+
+    #if STEP_DIR_PIO == ON
+      // Backend rate ceiling in tracking steps/s; zero leaves the platform fallback in use.
+      virtual float getFrequencyStepsMax() { return 0; }
+    #endif
 
     // set frequency (+/-) in steps per second negative frequencies move reverse in direction (0 stops motion)
     virtual void setFrequencySteps(float frequency) { UNUSED(frequency); }
@@ -172,13 +188,14 @@ class Motor {
 
     bool calibrating = false;                  // shadow disable when calibrating
 
-    // disable backlash compensation, to work properly there must be an enable call to match
-    void disableBacklash();
-
-    // enable backlash compensation, to work properly this must be proceeded by a disable call
-    void enableBacklash();
-
   protected:
+    // Asynchronous pulse engines publish completed hardware motion before reads
+    // and drain pending commands around coordinate/backlash changes.
+    #if STEP_DIR_PIO == ON
+      virtual void synchronizePosition() {}
+      virtual void beginCoordinateChange() {}
+      virtual void endCoordinateChange() {}
+    #endif
 
     volatile uint8_t axisNumber = 0;           // axis number for this motor (1 to 9 in OnStepX)
     char axisPrefix[32];                       // prefix for debug messages

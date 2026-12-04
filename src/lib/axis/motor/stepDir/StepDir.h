@@ -14,6 +14,7 @@
 
 #include "generic/Generic.h"
 #include "tmc/legacy/tmc2130/Tmc2130.h"
+#include "tmc/legacy/tmc2240/Tmc2240.h"
 #include "tmc/legacy/tmc2209/Tmc2209.h"
 #include "tmc/legacy/tmc5160/Tmc5160.h"
 #include "tmc/tmcStepper/tmc2130/Tmc2130.h"
@@ -72,6 +73,9 @@ class StepDirMotor : public Motor {
     // sets motor enable on/off (if possible)
     void enable(bool value);
 
+    // Call before init() to inhibit hardware enable while retaining software motion.
+    void inhibitDriverEnable() { driverEnableInhibited = true; }
+
     // get the associated stepper driver status
     DriverStatus getDriverStatus() { if (ready) { driver->updateStatus(); return driver->getStatus(); } else return errorStatus; }
 
@@ -104,7 +108,7 @@ class StepDirMotor : public Motor {
 
     // calibrate stealthChop then return to tracking mode
     void calibrateDriver() {
-      if (!ready) return;
+      if (!ready || driverEnableInhibited) return;
       digitalWriteEx(Pins->enable, Pins->enabledState);
       driver->calibrateDriver();
       digitalWriteEx(Pins->enable, !Pins->enabledState);
@@ -137,6 +141,8 @@ class StepDirMotor : public Motor {
     const StepDirPins *Pins;
 
   private:
+    bool driverEnableInhibited = false;
+
     // switch microstep modes as needed
     void modeSwitch();
 

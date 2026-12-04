@@ -79,10 +79,11 @@ Axis::Axis(uint8_t axisNumber, const AxisPins *pins, const AxisSettings *Setting
 }
 
 bool Axis::init(Motor *motor) {
+  if (initialized) return this->motor == motor;
   this->motor = motor;
 
   // get default parameter values
-  AxisStoredSettings nvAxisSettings;
+  AxisStoredSettings nvAxisSettings = {};
   nvAxisSettings.revert = true;
   nvAxisSettings.stepsPerMeasure = stepsPerMeasureDefault;
   for (int i = 1; i <= getParameterCount(); i++) {
@@ -128,9 +129,17 @@ bool Axis::init(Motor *motor) {
   if (!revert.all) {
     if (getAxisRevert()) {
        VF("MSG:"); V(axisPrefix); VLF("reverting settings on NV");
-       nv().kv().put(nvKey, nvAxisSettings);
-       setAxisRevert(false);
-       nv().kv().put(nvRevertKey, revert);
+       // Keep the reset pending until the defaults and the cleared flag are accepted.
+       if (nv().kv().put(nvKey, nvAxisSettings) == KvPartition::Status::Ok) {
+         const AxesRevert priorRevert = revert;
+         setAxisRevert(false);
+         if (nv().kv().put(nvRevertKey, revert) != KvPartition::Status::Ok) {
+           revert = priorRevert;
+           DF("WRN:"); D(axisPrefix); DLF("couldn't clear reset flag on NV; reset remains pending");
+         }
+       } else {
+         DF("WRN:"); D(axisPrefix); DLF("couldn't save defaults on NV; reset remains pending");
+       }
      } else {
        VF("MSG:"); V(axisPrefix); VLF("reading settings from NV");
        if (!nv().kv().getOrInit(nvKey, nvAxisSettings)) { DF("WRN: init failed for "); DL(keyStr); }
@@ -145,6 +154,13 @@ bool Axis::init(Motor *motor) {
   stepsPerMeasureValueNv = nvAxisSettings.stepsPerMeasure;
   getParameter(1)->value = nvAxisSettings.value[0];
   getParameter(1)->valueNv = nvAxisSettings.value[0];
+
+  // Load the complete saved set before checking parameters that depend on each other.
+  for (int i = 2; i <= getParameterCount(); i++) {
+    getParameter(i)->value = nvAxisSettings.value[i - 1];
+    getParameter(i)->valueNv = nvAxisSettings.value[i - 1];
+  }
+
   if (!parameterIsValid(getParameter(1))) {
     DF("WRN:"); D(axisPrefix); DLF("parameter validation failed, reverting to default");
     stepsPerMeasureValue = stepsPerMeasureDefault;
@@ -153,10 +169,8 @@ bool Axis::init(Motor *motor) {
     getParameter(1)->valueNv = getParameter(1)->valueDefault;
   }
 
-  // move other NV values into parameters
+  // Validate the loaded values, reverting invalid parameters to their defaults.
   for (int i = 2; i <= getParameterCount(); i++) {
-    getParameter(i)->value = nvAxisSettings.value[i - 1];
-    getParameter(i)->valueNv = nvAxisSettings.value[i - 1];
     if (!parameterIsValid(getParameter(i))) {
       DF("WRN:"); D(axisPrefix); DLF("reverting parameter to default");
       getParameter(i)->value = getParameter(i)->valueDefault;
@@ -173,9 +187,15 @@ bool Axis::init(Motor *motor) {
 
   // activate home and limit sense
   VF("MSG:"); V(axisPrefix); VLF("adding any home and/or limit senses");
-  homeSenseHandle = sense.add(pins->home, pins->axisSense.homeInit, pins->axisSense.homeTrigger);
-  minSenseHandle = sense.add(pins->min, pins->axisSense.minMaxInit, pins->axisSense.minTrigger);
-  maxSenseHandle = sense.add(pins->max, pins->axisSense.minMaxInit, pins->axisSense.maxTrigger);
+  if (homeSenseHandle == 0) homeSenseHandle = sense.add(pins->home, pins->axisSense.homeInit, pins->axisSense.homeTrigger);
+  if (minSenseHandle == 0) minSenseHandle = sense.add(pins->min, pins->axisSense.minMaxInit, pins->axisSense.minTrigger);
+  if (maxSenseHandle == 0) maxSenseHandle = sense.add(pins->max, pins->axisSense.minMaxInit, pins->axisSense.maxTrigger);
+  if ((pins->axisSense.homeTrigger != OFF && homeSenseHandle == 0) ||
+      (pins->axisSense.minTrigger != OFF && minSenseHandle == 0) ||
+      (pins->axisSense.maxTrigger != OFF && maxSenseHandle == 0)) {
+    DF("ERR:"); D(axisPrefix); DLF("home/limit sense initialization failed!");
+    return false;
+  }
   #if LIMIT_SENSE_STRICT != ON
     commonMinMaxSense = pins->min != OFF && pins->min == pins->max;
   #endif
@@ -198,6 +218,7 @@ bool Axis::init(Motor *motor) {
   }
   motor->monitorHandle = taskHandle;
 
+  initialized = true;
   return true;
 }
 
@@ -214,15 +235,15 @@ void Axis::enable(bool state) {
   motor->enable(enabled & !poweredDown);
 }
 
-void Axis::setPowerDownTime(int time) {
+void Axis::setPowerDownTime(uint32_t time) {
   if (time == 0) powerDownStandstill = false; else { powerDownStandstill = true; powerDownDelay = time; }
 }
 
-void Axis::setPowerDownOverrideTime(int time) {
+void Axis::setPowerDownOverrideTime(uint32_t time) {
   if (time == 0) powerDownOverride = false; else {
     if (poweredDown) {
       poweredDown = false;
-      motor->enable(true);
+      motor->enable(enabled);
     }
     powerDownOverride = true;
     powerDownOverrideEnds = millis() + time;
@@ -373,6 +394,7 @@ CommandError Axis::autoGoto(float frequency) {
   VF("MSG:"); V(axisPrefix);
   VF("autoGoto start ");
 
+  motionComplete = false;
   motor->markOriginCoordinateSteps();
   motor->setSynchronized(false);
   motor->setSlewing(true);
@@ -398,6 +420,7 @@ CommandError Axis::autoSlew(Direction direction, float frequency) {
   if (!isnan(frequency)) setFrequencySlew(frequency);
 
   VF("MSG:"); V(axisPrefix);
+  motionComplete = false;
   if (autoRate == AR_NONE) {
     motor->setSynchronized(true);
     motor->setSlewing(true);
@@ -435,6 +458,7 @@ CommandError Axis::autoSlewHome(unsigned long timeout) {
   if (motionError(DIR_BOTH)) return CE_SLEW_ERR_OUTSIDE_LIMITS;
   if (motorFault()) return CE_SLEW_ERR_HARDWARE_FAULT;
 
+  motionComplete = false;
   if (pins->axisSense.homeTrigger != OFF) {
     motor->setSynchronized(true);
     if (homingStage == HOME_NONE) homingStage = HOME_FAST;
@@ -484,6 +508,7 @@ void Axis::autoSlewStop() {
 void Axis::autoSlewAbort() {
   if (autoRate <= AR_RATE_BY_TIME_ABORT) return;
 
+  motionComplete = false;
   motor->setSynchronized(true);
 
   VF("MSG:"); V(axisPrefix); VLF("slew aborting");
@@ -559,6 +584,7 @@ void Axis::poll() {
         return;
       }
       if (atTarget()) {
+        motionComplete = true;
         motor->setSlewing(false);
         autoRate = AR_NONE;
         freq = 0.0F;
@@ -598,7 +624,10 @@ void Axis::poll() {
             VF("MSG:"); V(axisPrefix); VLF("autoSlewHome approach correction");
           }
         } else
-        if (homingStage == HOME_FINE) homingStage = HOME_NONE;
+        if (homingStage == HOME_FINE) {
+          homingStage = HOME_NONE;
+          motionComplete = true;
+        }
         if (homingStage != HOME_NONE) {
           float f = fabs(slewFreq)/6.0F;
           if (f < 0.0003F) f = 0.0003F;
@@ -631,6 +660,8 @@ void Axis::poll() {
 
   // respond to the motor disabling itself
   if (autoRate != AR_NONE && !motor->enabled) {
+    motionComplete = false;
+    homingStage = HOME_NONE;
     autoRate = AR_NONE;
     freq = 0.0F;
     VF("MSG:"); V(axisPrefix); VLF("motion stopped, motor disabled!");
@@ -673,7 +704,7 @@ void Axis::setFrequency(float frequency) {
   } else {
     if (poweredDown) {
       poweredDown = false;
-      motor->enable(true);
+      motor->enable(enabled);
     }
     powerDownTime = now + powerDownDelay;
   }
@@ -726,9 +757,9 @@ bool Axis::motionError(Direction direction) {
              (limitsCheck && homingStage == HOME_NONE && getInstrumentCoordinate() > maxMeasure->value + 1.0F/stepsPerMeasureValue) ||
              (!commonMinMaxSense && errors.maxLimitSensed);
     if (result == true && result != lastErrorResult) { VF("MSG:"); V(axisPrefix); VLF("motion error forward limit"); }
-  } else
+  }
 
-  if (direction == DIR_REVERSE || direction == DIR_BOTH) {
+  if (!result && (direction == DIR_REVERSE || direction == DIR_BOTH)) {
     result = getInstrumentCoordinateSteps() < lroundf(0.9F*INT32_MIN) ||
              (limitsCheck && homingStage == HOME_NONE && getInstrumentCoordinate() < minMeasure->value - 1.0F/stepsPerMeasureValue) ||
              (!commonMinMaxSense && errors.minLimitSensed);

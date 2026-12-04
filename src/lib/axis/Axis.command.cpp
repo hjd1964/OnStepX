@@ -28,8 +28,8 @@ bool Axis::command(char *reply, char *command, char *parameter, bool *suppressFr
         return true;
       }
 
-      int parameterNumber = atoi(&parameter[3]);
-      if (parameterNumber < 0 || parameterNumber > getParameterCount()) { *commandError = CE_PARAM_RANGE; return true; }
+      uint8_t parameterNumber;
+      if (!convert.atoi2(&parameter[3], &parameterNumber) || parameterNumber > getParameterCount()) { *commandError = CE_PARAM_RANGE; return true; }
 
       // check if all axes are set to revert
       if (revert.all) { *commandError = CE_0; return true; }
@@ -71,6 +71,7 @@ bool Axis::command(char *reply, char *command, char *parameter, bool *suppressFr
       sprintf(reply, "%s,%ld,%ld,%d,%s", valueStr, lround(min), lround(max), (int)type, getParameter(parameterNumber)->name);
 
       *numericReply = false;
+      return true;
     }
 
     #ifdef SERVO_MOTOR_PRESENT
@@ -133,15 +134,19 @@ bool Axis::command(char *reply, char *command, char *parameter, bool *suppressFr
       //            Return: 0 failure, 1 success
       if (parameter[1] == 'C') {
         if ((parameter[3] == '0' || parameter[3] == '1') && parameter[4] == 0) {
+          AxesRevert nextRevert = revert;
+          nextRevert.all = parameter[3] == '1';
+          if (nv().kv().put(nvRevertKey, nextRevert) != KvPartition::Status::Ok) {
+            *commandError = CE_0;
+            return true;
+          }
+          revert = nextRevert;
 
           if (parameter[3] == '0') {
             VLF("MSG: Using Axes settings from NV (EEPROM)");
-            revert.all = false;
           } else {
             VLF("MSG: Using Axes settings from Config.h");
-            revert.all = true;
           }
-          nv().kv().put(nvRevertKey, revert);
 
           return true;
         } else { *commandError = CE_PARAM_RANGE; return false; }
@@ -159,36 +164,48 @@ bool Axis::command(char *reply, char *command, char *parameter, bool *suppressFr
 
       // :SXA[n],R# reverts this axis to defaults on next boot
       if (parameter[3] == 'R' && parameter[4] == 0) {
+        const AxesRevert priorRevert = revert;
         setAxisRevert(true);
-        nv().kv().put(nvRevertKey, revert);
+        if (nv().kv().put(nvRevertKey, revert) != KvPartition::Status::Ok) {
+          revert = priorRevert;
+          *commandError = CE_0;
+        }
         return true;
       }
 
       // :SXA[n],[p],nnn.n#  Set axis/motor/driver parameter value
       // :SXA[n],[p],nnn.n#  :SXA1,14,12.5#
-      int parameterNumber = atoi(&parameter[3]);
       char* valueStr = strchr(&parameter[3], ',');
       if (valueStr == NULL) { *commandError = CE_PARAM_FORM; return true; }
-      char* conv_end;
-      double value = strtod(++valueStr, &conv_end);
-      if (&valueStr[0] == conv_end) { *commandError = CE_PARAM_FORM; return true; }
+      // Parse only the parameter number, then restore the command before returning.
+      *valueStr = 0;
+      uint8_t parameterNumber;
+      const bool validNumber = convert.atoi2(&parameter[3], &parameterNumber);
+      *valueStr = ',';
+      if (!validNumber || parameterNumber < 1 || parameterNumber > getParameterCount()) { *commandError = CE_PARAM_RANGE; return true; }
+      double value;
+      if (!convert.atof2(++valueStr, &value)) { *commandError = CE_PARAM_FORM; return true; }
 
       // convert to radians if necessary
       if (getParameter(parameterNumber)->type == AXP_FLOAT_RAD) value = degToRad(value);
       if (getParameter(parameterNumber)->type == AXP_FLOAT_RAD_INV) value = radToDeg(value);
 
       if (parameterIsValid(getParameter(parameterNumber), value, true)) {
-        // save parameter values
-        getParameter(parameterNumber)->valueNv = value;
-        if (parameterNumber == 1) stepsPerMeasureValueNv = value;
-
-        // get ready to write to NV
-        AxisStoredSettings nvAxisSettings;
-        nvAxisSettings.stepsPerMeasure = stepsPerMeasureValueNv;
-        for (int i = 1; i <= getParameterCount(); i++) nvAxisSettings.value[i - 1] = getParameter(i)->valueNv;
+        // Build the candidate record without changing the reported or active settings.
+        AxisStoredSettings nvAxisSettings = {};
+        nvAxisSettings.stepsPerMeasure = parameterNumber == 1 ? value : stepsPerMeasureValueNv;
+        for (int i = 1; i <= getParameterCount(); i++) {
+          nvAxisSettings.value[i - 1] = i == parameterNumber ? value : getParameter(i)->valueNv;
+        }
 
         // write the settings to NV
-        nv().kv().put(nvKey, nvAxisSettings);
+        if (nv().kv().put(nvKey, nvAxisSettings) != KvPartition::Status::Ok) {
+          *commandError = CE_0;
+          return true;
+        }
+
+        getParameter(parameterNumber)->valueNv = value;
+        if (parameterNumber == 1) stepsPerMeasureValueNv = value;
 
         // update immediate parameters now
         AxisParameterType type = getParameter(parameterNumber)->type;

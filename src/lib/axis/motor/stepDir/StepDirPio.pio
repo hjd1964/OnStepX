@@ -1,0 +1,40 @@
+; OnStepX finite STEP blocks and independent emitted-edge counter.
+; PIO version 0: RP2040 and RP2350.
+.program onstep_step_dir
+.wrap_target
+    pull block          ; pulse count minus one
+    out x, 32
+    pull block          ; additional delay before the first pulse (zero in subsequent blocks)
+    out y, 32
+lead:
+    jmp y-- lead
+    pull block          ; STEP active delay (ticks minus three)
+    mov isr, osr
+    pull block          ; STEP inactive delay (ticks minus four)
+    irq 0 rel           ; header consumed: software can queue the next finite block
+pulse:
+    set pins, 1
+    mov y, isr
+high:
+    jmp y-- high
+    set pins, 0
+    mov y, osr
+low:
+    jmp y-- low
+    jmp x-- pulse
+.wrap
+
+.program onstep_step_count
+.wrap_target
+inactive:
+    mov isr, x
+    push noblock
+    jmp pin inactive
+active:
+    mov isr, x
+    push noblock
+    jmp pin edge
+    jmp active
+edge:
+    jmp x-- inactive
+.wrap

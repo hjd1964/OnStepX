@@ -20,8 +20,10 @@ bool StepDirGeneric::init() {
   m0Pin = Pins->m0;
   m1Pin = Pins->m1;
   if (isDecayOnM2()) { decayPin = Pins->m2; m2Pin = OFF; } else { decayPin = Pins->decay; m2Pin = Pins->m2; }
-  pinModeEx(decayPin, OUTPUT);
-  digitalWriteEx(decayPin, getDecayPinState(normalizedDecay));
+  int8_t state = getDecayPinState(normalizedDecay);
+  if (state != OFF) {
+    pinModeEx2(decayPin, OUTPUT, state);
+  }
 
   #if DEBUG == VERBOSE
     VF("MSG: StepDirDriver"); V(axisNumber);
@@ -51,12 +53,9 @@ bool StepDirGeneric::init() {
   microstepBitCodeGotoM1 = bitRead(microstepBitCodeGoto, 1);
   microstepBitCodeGotoM2 = bitRead(microstepBitCodeGoto, 2);
 
-  pinModeEx(m0Pin, OUTPUT);
-  digitalWriteEx(m0Pin, microstepBitCodeM0);
-  pinModeEx(m1Pin, OUTPUT);
-  digitalWriteEx(m1Pin, microstepBitCodeM1);
-  pinModeEx(m2Pin, OUTPUT);
-  digitalWriteEx(m2Pin, microstepBitCodeM2);
+  pinModeEx2(m0Pin, OUTPUT, microstepBitCodeM0);
+  pinModeEx2(m1Pin, OUTPUT, microstepBitCodeM1);
+  pinModeEx2(m2Pin, OUTPUT, microstepBitCodeM2);
 
   // set mode switching support flags
   // use high speed mode
@@ -107,7 +106,7 @@ int8_t StepDirGeneric::getDecayPinState(int8_t decay) {
 }
 
 bool StepDirGeneric::isDecayOnM2() {
-  if (driverModel == TMC2209S || driverModel == TMC2225S) return true; else return false;
+  if (driverModel == TMC2209S || driverModel == TMC2226S || driverModel == TMC2225S) return true; else return false;
 }
 
 #endif

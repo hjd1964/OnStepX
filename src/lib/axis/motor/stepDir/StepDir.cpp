@@ -120,9 +120,8 @@ bool StepDirMotor::init() {
   }
 
   // init default driver direction pin for output
-  pinModeEx(Pins->dir, OUTPUT);
   if (normalizedReverse) { dirFwd = HIGH; dirRev = LOW; } else { dirFwd = LOW; dirRev = HIGH; }
-  digitalWriteEx(Pins->dir, dirFwd);
+  pinModeEx2(Pins->dir, OUTPUT, dirFwd);
   direction = dirFwd;
 
   // init default driver step state (clear)
@@ -130,13 +129,11 @@ bool StepDirMotor::init() {
     stepSet = Pins->stepState;
     stepClr = !stepSet;
   #endif
-  pinModeEx(Pins->step, OUTPUT);
-  digitalWriteF(Pins->step, stepClr);
+  pinModeEx2(Pins->step, OUTPUT, stepClr);
 
   // init default driver enable pin
   if (Pins->enable != SHARED) {
-    pinModeEx(Pins->enable, OUTPUT);
-    digitalWriteEx(Pins->enable, !Pins->enabledState);
+    pinModeEx2(Pins->enable, OUTPUT, !Pins->enabledState);
   }
 
   // start the driver
@@ -184,9 +181,9 @@ void StepDirMotor::enable(bool state) {
 
   if (Pins->enable != OFF && Pins->enable != SHARED) {
     VF(" using pin "); VL(Pins->enable);
-    digitalWriteEx(Pins->enable, state ? Pins->enabledState : !Pins->enabledState);
+    digitalWriteEx(Pins->enable, (state && !driverEnableInhibited) ? Pins->enabledState : !Pins->enabledState);
   } else {
-    ok = driver->enable(state);
+    ok = driver->enable(state && !driverEnableInhibited);
     if (ok) { VLF(" using secondary method (if available)"); } else { VLF(" using secondary method failed"); }
   }
 
@@ -321,10 +318,13 @@ float StepDirMotor::getFrequencySteps() {
   if (!ready) return 0.0F;
 
   if (lastPeriod == 0) return 0;
+  // Report tracking microsteps/s, including the larger increments used by fast ISRs.
+  // stepSize can remain set after returning to the one-microstep tracking ISR.
+  const int stepsPerPulse = (microstepModeControl == MMC_SLEWING || microstepModeControl == MMC_SLEWING_READY) ? stepSize : 1;
   #if STEP_WAVE_FORM == SQUARE
-    return 8000000.0F/lastPeriod;
+    return (8000000.0F/lastPeriod)*stepsPerPulse;
   #else
-    return 16000000.0F/lastPeriod;
+    return (16000000.0F/lastPeriod)*stepsPerPulse;
   #endif
 }
 
@@ -336,7 +336,7 @@ void StepDirMotor::setSlewing(bool state) {
 }
 
 bool StepDirMotor::isStalled(double axisPosition) {
-  if (!ready || !enabled || !driver) return false;
+  if (!ready || !enabled || !driver || driverEnableInhibited) return false;
   if (!driver->hasStallDetect()) return false;
 //  if (microstepModeControl != MMC_SLEWING) return false;
   return driver->isStalled(step >= 0 ? lastFrequency : -lastFrequency, axisPosition);

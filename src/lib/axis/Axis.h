@@ -31,6 +31,14 @@
 #include "../../libApp/commands/ProcessCmds.h"
 #include "motor/Motor.h"
 #include "motor/stepDir/StepDir.h"
+#ifdef STEP_DIR_MOTOR_PRESENT
+  #if STEP_DIR_PIO == ON
+    #include "motor/stepDir/StepDirPio.h"
+    using AxisStepDirMotor = StepDirPioMotor;
+  #else
+    using AxisStepDirMotor = StepDirMotor;
+  #endif
+#endif
 #include "motor/servo/Servo.h"
 #include "motor/oDrive/ODriveNew.h"
 #include "motor/oDrive/ODrive.h"
@@ -142,6 +150,7 @@ public:
 
   // init prepares this motion controller and the provided motor for operation
   // \param motor: associated motor to be controlled
+  // Successful initialization is retained; later calls must use the same motor.
   bool init(Motor *motor);
 
   // returns the maximum number of parameters possible
@@ -175,11 +184,11 @@ public:
 
   // sets the automatic power down time
   // \param time: allowed standstill time in milliseconds before power down, or 0 to disable
-  void setPowerDownTime(int time);
+  void setPowerDownTime(uint32_t time);
 
   // sets the automatic power down override time
   // \param time: time in milliseconds to disable automatic power down, or 0 to disable
-  void setPowerDownOverrideTime(int time);
+  void setPowerDownOverrideTime(uint32_t time);
 
   // get steps per "measure" (radian, micron, etc.)
   inline double getStepsPerMeasure() { return stepsPerMeasureValue; }
@@ -351,7 +360,7 @@ public:
   CommandError autoSlew(Direction direction, float frequency = NAN);
 
   // automatic slew to home
-  // \param timeout: time in seconds before aborting the operation
+  // \param timeout: time in milliseconds before aborting the operation
   // \note requires a home sensor (switch)
   CommandError autoSlewHome(unsigned long timeout = 0);
 
@@ -369,6 +378,9 @@ public:
 
   // returns true if a slew is active on this axis
   bool isSlewing();
+
+  // true only after the last goto or home search finished normally
+  bool motionCompleted() const { return autoRate == AR_NONE && motionComplete; }
 
   // returns 1 if departing origin or -1 if approaching target
   inline int getRampDirection() { return motor->getRampDirection(); }
@@ -432,6 +444,8 @@ public:
   bool commonMinMaxSense = false;
 
 private:
+  bool initialized = false;
+
   // set frequency in "measures" (degrees, microns, etc.) per second (0 stops motion)
   void setFrequency(float frequency);
 
@@ -518,6 +532,7 @@ private:
   float targetTolerance = 0.0F;
 
   AutoRate autoRate = AR_NONE; // auto slew mode
+  bool motionComplete = false;
   float slewAccelRateFs;       // auto slew rate in measures per second per frac-sec
   float abortAccelRateFs;      // abort slew rate in measures per second per frac-sec
   float slewAccelTime = NAN;   // auto slew acceleration time in seconds
