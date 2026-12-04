@@ -61,20 +61,23 @@ class DualPid : public Feedback {
     void variableParameters(float percent);
 
     inline void poll() {
-      pid->Compute();
+      if (!ready) return;
 
       if (manuallySwitchParameters) {
-        if ((long)(millis() - nextSelectIncrementTime) > 0) {
-          if (trackingSelected) parameterSelectPercent--;
-          if (parameterSelectPercent < 0) parameterSelectPercent = 0;
-          variableParameters(parameterSelectPercent);
-          nextSelectIncrementTime = millis() + round(PID_SLEWING_TO_TRACKING_TIME_MS/100.0F);
+        if (trackingSelected && parameterSelectPercent > 0) {
+          const unsigned long elapsed = millis() - trackingTransitionStartTime;
+          const unsigned long duration = PID_SLEWING_TO_TRACKING_TIME_MS;
+          if (elapsed >= duration) parameterSelectPercent = 0;
+          else parameterSelectPercent = 100 - (uint64_t)elapsed*100U/duration;
         }
+        variableParameters(parameterSelectPercent);
       }
+
+      pid->Compute();
     }
 
   private:
-    QuickPID *pid;
+    QuickPID *pid = nullptr;
 
     char axisPrefix[26] = " Axis_ServoFeedbackDPID, "; // prefix for debug messages
 
@@ -83,11 +86,9 @@ class DualPid : public Feedback {
     float lastI = 0;
     float lastD = 0;
 
-    unsigned long timeSinceLastUpdate = 0; // for varaible pid update
-
     int parameterSelectPercent = 0;
     bool trackingSelected = true;
-    unsigned long nextSelectIncrementTime = 0;
+    unsigned long trackingTransitionStartTime = 0;
 
     // runtime adjustable settings
     AxisParameter trackingP = {NAN, NAN, NAN, 0.0, 10000.0, AXP_FLOAT_IMMEDIATE, AXPN_PID_P};

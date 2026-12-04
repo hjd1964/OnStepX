@@ -27,6 +27,7 @@ void DualPid::init(uint8_t axisNumber, ServoControl *control) {
   if (ready) return;
 
   Feedback::init(axisNumber, control);
+  ready = false;
 
   axisPrefix[5] = '0' + axisNumber;
 
@@ -36,9 +37,11 @@ void DualPid::init(uint8_t axisNumber, ServoControl *control) {
                      0, 0, 0,
                      QuickPID::pMode::PID_PMODE, QuickPID::dMode::PID_DMODE, QuickPID::iAwMode::PID_IMODE,
                      QuickPID::Action::direct);
+  if (pid == nullptr) { DF("ERR:"); D(axisPrefix); DLF("couldn't allocate PID controller!"); return; }
   pid->SetSampleTimeUs(PID_SAMPLE_TIME_US);
   pid->Initialize();
   pid->SetMode(QuickPID::Control::automatic);
+  ready = true;
 }
 
 // reset feedback control and parameters
@@ -46,9 +49,8 @@ void DualPid::reset() {
   if (!ready) return;
 
   VF("MSG:"); V(axisPrefix); VLF("reset");
-  control->in = 0;
-  control->set = 0;
   control->out = 0;
+  parameterSelectPercent = 0; // An explicit reset selects tracking immediately.
   trackingSelected = false;
   selectTrackingParameters();
 }
@@ -68,25 +70,29 @@ void DualPid::setControlRange(float controlRange) {
 
 // select PID param set for tracking
 void DualPid::selectTrackingParameters() {
+  if (!ready) return;
   if (!trackingSelected) {
     VF("MSG:"); V(axisPrefix); VL("tracking selected");
     trackingSelected = true;
-    parameterSelectPercent = 0;
+    if (!manuallySwitchParameters) parameterSelectPercent = 0;
+    trackingTransitionStartTime = millis();
     pid->Reset();
-    pid->SetTunings(trackingP.value, trackingI.value, trackingD.value);
-    lastP = trackingP.value;
-    lastI = trackingI.value;
-    lastD = trackingD.value;
+    pid->Initialize(); // seed derivative history from the current measurement
+    pid->SetOutputSum(0);
+    variableParameters(parameterSelectPercent);
   }
 }
 
 // select PID param set for slewing
 void DualPid::selectSlewingParameters() {
+  if (!ready) return;
   if (trackingSelected) {
     VF("MSG:"); V(axisPrefix); VL("slewing selected");
     trackingSelected = false;
     parameterSelectPercent = 100;
     pid->Reset();
+    pid->Initialize(); // seed derivative history from the current measurement
+    pid->SetOutputSum(0);
     pid->SetTunings(slewingP.value, slewingI.value, slewingD.value);
     lastP = slewingP.value;
     lastI = slewingI.value;
@@ -96,6 +102,7 @@ void DualPid::selectSlewingParameters() {
 
 // manage feedback, variable PID params
 void DualPid::variableParameters(float percent) {
+  if (!ready) return;
   float s = percent/sensitivity;
   if (s < 0.0F) s = 0.0F;
   if (s > 1.0F) s = 1.0F;

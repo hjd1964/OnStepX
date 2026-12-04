@@ -57,10 +57,18 @@ class Pid : public Feedback {
     // variable feedback, variable PID params
     void variableParameters(float percent);
 
-    inline void poll() { }
+    inline void poll() {
+      if (!ready) return;
+      if (lastP != P.value || lastI != I.value || lastD != D.value) applyTunings();
+      pid->Compute();
+    }
 
   private:
-    QuickPID *pid;
+    QuickPID *pid = nullptr;
+
+    // Apply live parameter edits without resetting the controller history.
+    void applyTunings();
+    float lastP = NAN, lastI = NAN, lastD = NAN;
 
     char axisPrefix[26] = " Axis_ServoFeedbackPID, "; // prefix for debug messages
 

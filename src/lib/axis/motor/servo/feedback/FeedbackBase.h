@@ -48,7 +48,7 @@ class Feedback {
     virtual void init(uint8_t axisNumber, ServoControl *control);
 
     // reset feedback control and parameters
-    virtual void reset();
+    virtual void reset() = 0;
 
     // returns the number of axis parameters
     virtual uint8_t getParameterCount() { return 0; }
@@ -57,21 +57,21 @@ class Feedback {
     virtual AxisParameter* getParameter(uint8_t number) { return &invalid; }
 
     // select feedback PID param set for tracking
-    virtual void selectTrackingParameters();
+    virtual void selectTrackingParameters() = 0;
 
     // select feedback PID param set for slewing
-    virtual void selectSlewingParameters();
+    virtual void selectSlewingParameters() = 0;
 
     // variable feedback PID params
-    virtual void variableParameters(float percent);
+    virtual void variableParameters(float percent) = 0;
 
     // set feedback control direction
-    virtual void setControlDirection(int8_t state);
+    virtual void setControlDirection(int8_t state) = 0;
 
     // set feedback control range controlRange, +/- the maximum encoder counts/s
-    virtual void setControlRange(float controlRange);
+    virtual void setControlRange(float controlRange) = 0;
 
-    virtual void poll();
+    virtual void poll() = 0;
 
     bool manuallySwitchParameters = true;
 
