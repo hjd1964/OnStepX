@@ -8,7 +8,7 @@
     AXIS7_ENCODER == PULSE_ONLY || AXIS8_ENCODER == PULSE_ONLY || AXIS9_ENCODER == PULSE_ONLY
 
 // for example:
-// PulseOnly encoder1(1, int16_t axis, AXIS1_ENCODER_A_PIN, &direction);
+// PulseOnly encoder1(1, AXIS1_ENCODER_A_PIN, &direction);
 
 class PulseOnly : public Encoder {
   public:

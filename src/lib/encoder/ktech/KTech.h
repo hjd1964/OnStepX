@@ -23,8 +23,8 @@ class KTechIME : public Encoder {
     void write(int32_t position);
 
     bool supportsTimeAlignedMotorSteps() const { return true; }
-    void updatePositionCallback(uint8_t data[8]);
-    void updateVelocityCallback(uint8_t data[8]);
+    void updatePositionCallback(uint8_t data[8], uint8_t len);
+    void updateVelocityCallback(uint8_t data[8], uint8_t len);
 
     void requestPosition();
 
@@ -35,11 +35,14 @@ class KTechIME : public Encoder {
 
     int canID = 0;
     void (*callback)() = NULL;
+    bool positionCallbackRegistered = false;
+    bool velocityCallbackRegistered = false;
 
     volatile uint16_t lastCountSingleTurn = 0;
     volatile long countTurns = 0;
 
     volatile long motorStepsAtLastUpdate = 0;
+    volatile bool hasMotorStepsAtLastUpdate = false;
 
     uint32_t lastUpdateByPositionCommand = 0;
     uint32_t lastUpdateByVelocityCommand = 0;

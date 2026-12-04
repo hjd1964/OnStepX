@@ -60,12 +60,12 @@ bool PulseOnly::init() {
   if (ready) return true;
   if (!Encoder::init()) return false;
 
-  pinMode(pulsePin, INPUT_PULLUP);
+  pinMode(PulsePin, INPUT_PULLUP);
 
   int pulsePin = digitalPinToInterrupt(PulsePin);
 
   if (pulsePin < 0) {
-    DF("ERR: Encoder PulseOnly"); D(axis); DLF(" init(), couldn't attach interrupt!"); 
+    DF("ERR: Encoder PulseOnly"); D(axis); DLF(" init(), couldn't attach interrupt!");
     return false;
   }
 
@@ -118,16 +118,13 @@ bool PulseOnly::init() {
   }
 
   ready = true;
+  return true;
 }
 
 int32_t PulseOnly::read() {
   if (!ready) return 0;
 
-  noInterrupts();
-  count = count;
-  interrupts();
-
-  return count + index;
+  return ATOMIC_LOAD(count) + index;
 }
 
 void PulseOnly::write(int32_t position) {

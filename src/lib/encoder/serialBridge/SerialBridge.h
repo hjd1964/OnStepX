@@ -18,13 +18,14 @@
 class SerialBridge : public Encoder {
   public:
     SerialBridge(int16_t axis);
+    bool init() override;
     bool isAbsolute() const override { return SERIAL_ENCODER_ABSOLUTE == ON; }
     int32_t read();
     void write(int32_t count);
-    bool errorThresholdExceeded() { return errorDetected; }
+    bool errorThresholdExceeded() override { return errorDetected; }
 
   private:
-    int32_t getCount();
+    bool getCount(int32_t &position);
 
     char channel[2] = "0";
     unsigned long lastReadMillis = 0;

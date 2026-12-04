@@ -52,7 +52,7 @@
   #define ENCODER_ERROR_COUNT_THRESHOLD 20 // 20 errors (20)
 #endif
 
-// OFF is disabled, ON disregards unexpected quadrature encoder signals, or 
+// OFF is disabled, ON disregards unexpected quadrature encoder signals, or
 // a value > 0 (nanoseconds) disregards repeat signal events for that timer period
 #ifndef ENCODER_FILTER
   #define ENCODER_FILTER OFF
@@ -191,16 +191,23 @@ class Encoder {
     inline void setMotorStepsPtr(volatile long* p) { motorStepsPtr = p; }
 
   protected:
+    // Retain the status monitor across derived initialization retries.
+    uint8_t statusTaskHandle = 0;
+
     #if ENCODER_VELOCITY == ON
       inline void IRAM_ATTR velNoteEdge(int8_t dir) {
         const uint32_t now = HAL_FAST_TICKS();
         const uint32_t prev = velLastEdgeTicks;
+        // Opposite-direction edges can re-cross the same boundary; their
+        // separation is not the time needed to travel a full count pitch.
+        const uint32_t period = (velEdgeValid && dir == velLastDir) ? now - prev : 0;
         velLastEdgeTicks = now;
         velLastDir = dir;
-        if (prev != 0) velLastPeriodTicks = now - prev;
+        velLastPeriodTicks = period;
+        velEdgeValid = true;
       }
 
-      inline void velNoteDelta(int32_t dc, uint32_t dtUs) {
+      inline void velNoteDelta(int32_t dc, uint32_t dtUs, bool periodKnown = true) {
         if (dc == 0 || dtUs == 0) return;
 
         const uint32_t nowTicks = HAL_FAST_TICKS();
@@ -210,13 +217,17 @@ class Encoder {
         uint64_t dtTicks = (uint64_t)dtUs * (uint64_t)tps;
         dtTicks = (dtTicks + 500000ULL) / 1000000ULL;
 
-        uint32_t perTicks = (uint32_t)((dtTicks + (absdc/2)) / absdc);
+        uint64_t perTicks = (dtTicks + (absdc/2)) / absdc;
         if (perTicks == 0) perTicks = 1;
+        // A long sampled interval can exceed one full fast-clock cycle. Do
+        // not wrap it into a short, high-speed period; use the count window.
+        if (!periodKnown || perTicks > 0xFFFFFFFFULL) perTicks = 0;
 
         noInterrupts();
         velLastEdgeTicks   = nowTicks;
-        velLastPeriodTicks = perTicks;
+        velLastPeriodTicks = (uint32_t)perTicks;
         velLastDir         = (dc > 0) ? 1 : -1;
+        velEdgeValid       = true;
         interrupts();
       }
 
@@ -229,20 +240,30 @@ class Encoder {
           velSampleInit = true;
           velSampleLastCount = rawCount;
           velSampleLastUs  = nowUs;
+          velSamplePeriodValid = true;
           return;
         }
 
         const uint32_t dtUs = nowUs - velSampleLastUs;
         const int32_t  dc   = rawCount - velSampleLastCount;
 
-        velSampleLastCount = rawCount;
-        velSampleLastUs  = nowUs;
+        // An observed stop breaks the period baseline. Retain that fact even
+        // if micros() later wraps while unchanged counts keep being polled.
+        if (dc == 0 && dtUs > (uint32_t)ENCODER_VEL_STOP_US) velSamplePeriodValid = false;
 
-        if (dc != 0 && dtUs != 0) velNoteDelta(dc, dtUs);
+        // Zero-count reads do not delimit a count period. Keep accumulating
+        // elapsed time until position changes, including same-timestamp reads.
+        if (dc != 0 && dtUs != 0) {
+          velSampleLastCount = rawCount;
+          velSampleLastUs = nowUs;
+          velNoteDelta(dc, dtUs, velSamplePeriodValid);
+          velSamplePeriodValid = true;
+        }
       }
 
       bool     velHasEstimate     = false;
       bool     velSampleInit      = false;
+      bool     velSamplePeriodValid = true;
       int32_t  velSampleLastCount = 0;
       uint32_t velSampleLastUs    = 0;
       uint32_t velStopTicks       = 0;
@@ -250,10 +271,12 @@ class Encoder {
       volatile uint32_t velLastEdgeTicks   = 0;
       volatile uint32_t velLastPeriodTicks = 0;
       volatile int8_t   velLastDir         = 0;
+      volatile bool    velEdgeValid       = false; // tick zero is a valid timestamp
       uint32_t          velTicksPerSec     = 1000000UL;
 
       int32_t  velWinLastCount = 0;
       uint32_t velWinLastUs    = 0;
+      bool     velWinInitialized = false; // micros() zero is not an unset marker
       float    velBlendCps     = 0.0F;
     #endif
 
@@ -272,8 +295,8 @@ class Encoder {
     // keep track of the error state
     bool errorState = false;
     bool lastErrorState = false;
-    uint16_t tick = UINT16_MAX;
-    uint16_t errorCountIndex = UINT16_MAX;
+    uint8_t tick = 4;
+    uint8_t errorCountIndex = 0;
 
     #if ENCODER_FILTER > 0
       // approximate time keeping for filtering

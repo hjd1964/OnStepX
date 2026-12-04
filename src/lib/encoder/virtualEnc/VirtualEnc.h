@@ -1,4 +1,4 @@
-// Pulse only encoders
+// Virtual encoders
 #pragma once
 
 #include "../EncoderBase.h"

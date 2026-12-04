@@ -23,7 +23,7 @@ class PulseDir : public Encoder {
   private:
     int16_t axis_index;
 
-    int16_t PulsePin
+    int16_t PulsePin;
     volatile int16_t DirPin;
 };
 

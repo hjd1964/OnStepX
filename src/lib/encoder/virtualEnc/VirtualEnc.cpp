@@ -1,4 +1,4 @@
-// Pulse only encoders
+// Virtual encoders
 
 #include "VirtualEnc.h"
 
@@ -64,7 +64,7 @@ VirtualEnc::VirtualEnc(int16_t axis) {
 
 bool VirtualEnc::init() {
   if (ready) return true;
-  Encoder::init();
+  if (!Encoder::init()) return false;
 
   virtualEncoderHandle = 0;
 
@@ -139,7 +139,7 @@ void VirtualEnc::write(int32_t position) {
   if (!ready) return;
   
   noInterrupts();
-  index = position - _virtual_count[axis_index];
+  index = position - (int32_t)_virtual_count[axis_index];
   interrupts();
 }
 

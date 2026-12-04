@@ -25,6 +25,8 @@ void encoderCallback9() { encoder[8]->poll(); }
 bool Encoder::init() {
   if (ready) return true;
   if (axis < 1 || axis > 9) return false;
+  // A derived encoder may retry after failing later in its initialization.
+  if (statusTaskHandle) return true;
 
   encoder[axis - 1] = this;
 
@@ -80,13 +82,16 @@ bool Encoder::init() {
     velLastEdgeTicks   = 0;
     velLastPeriodTicks = 0;
     velLastDir         = 0;
+    velEdgeValid       = false;
 
     velWinLastCount = (int32_t)count;
     velWinLastUs    = 0;
+    velWinInitialized = false;
     velBlendCps     = NAN;
     velHasEstimate = false;
   #endif
 
+  statusTaskHandle = taskHandle;
   return true;
 }
 
@@ -99,12 +104,14 @@ float Encoder::readVelocityCps() {
   uint32_t lastEdgeTicks, lastPeriodTicks;
   int8_t   dirSnap;
   int32_t  countSnap;
+  bool     edgeValid;
 
   noInterrupts();
   lastEdgeTicks   = velLastEdgeTicks;
   lastPeriodTicks = velLastPeriodTicks;
   dirSnap         = velLastDir;
   countSnap       = count;
+  edgeValid       = velEdgeValid;
   interrupts();
 
   // cached stop timeout (ticks) computed once in init()
@@ -112,7 +119,20 @@ float Encoder::readVelocityCps() {
   const uint32_t stopTicks = velStopTicks;
 
   const uint32_t ageTicks = nowTicks - lastEdgeTicks;
-  const bool stale = (lastEdgeTicks == 0) || (ageTicks > stopTicks);
+  const bool stale = !edgeValid || (ageTicks > stopTicks);
+
+  // Retire expired timing so a later fast-clock wrap cannot revive old motion.
+  // Keep any edge that arrived after the snapshot above.
+  if (stale && edgeValid) {
+    noInterrupts();
+    if (velLastEdgeTicks == lastEdgeTicks && count == countSnap) {
+      velLastEdgeTicks = 0;
+      velLastPeriodTicks = 0;
+      velEdgeValid = false;
+      velSamplePeriodValid = false;
+    }
+    interrupts();
+  }
 
   // (A) period/reciprocal estimate (best at low speed)
   float v_per = NAN;
@@ -122,7 +142,8 @@ float Encoder::readVelocityCps() {
 
   // (B) windowed count estimate (best at higher speed)
   const uint32_t nowUs = micros();
-  if (velWinLastUs == 0) {
+  if (!velWinInitialized) {
+    velWinInitialized = true;
     velWinLastUs    = nowUs;
     velWinLastCount = countSnap;
 
@@ -165,10 +186,12 @@ float Encoder::readVelocityCps() {
       velHasEstimate = true;
     }
 
-    // stop timeout means stop timeout (once we have any estimate)
-    if (velHasEstimate && stale) {
-      velBlendCps = 0.0F;
-    }
+  }
+
+  // A completed count window can include old motion from before a long pause.
+  // Apply the stop timeout to both paths when an edge/delta timestamp is available.
+  if (velHasEstimate && edgeValid && stale) {
+    velBlendCps = 0.0F;
   }
 
   return velBlendCps;
@@ -185,7 +208,8 @@ void Encoder::poll() {
   #endif
 
   // run once every 5 seconds
-  if (++tick % 5 == 0) {
+  if (++tick == 5) {
+    tick = 0;
 
     noInterrupts();
     uint32_t w = warn;
@@ -206,7 +230,8 @@ void Encoder::poll() {
     // VF("MSG: Encoder"); V(axis); VF(" status, errors="); V(totalErrorCount); VF(" warnings="); VL(totalWarningCount);
 
     if (errors > UINT16_MAX) errors = UINT16_MAX;
-    errorCount[errorCountIndex++ % 12] = errors;
+    errorCount[errorCountIndex] = errors;
+    errorCountIndex = (errorCountIndex + 1) % 12;
 
     // sum the errors and set the error flag as required
     errors = 0;

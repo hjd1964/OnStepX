@@ -24,25 +24,25 @@ void requestKTechEncoderAxis7() { ktechEncoderInstance[6]->requestPosition(); }
 void requestKTechEncoderAxis8() { ktechEncoderInstance[7]->requestPosition(); }
 void requestKTechEncoderAxis9() { ktechEncoderInstance[8]->requestPosition(); }
 
-void positionKTechEncoderAxis1(uint8_t data[8]) { ktechEncoderInstance[0]->updatePositionCallback(data); }
-void positionKTechEncoderAxis2(uint8_t data[8]) { ktechEncoderInstance[1]->updatePositionCallback(data); }
-void positionKTechEncoderAxis3(uint8_t data[8]) { ktechEncoderInstance[2]->updatePositionCallback(data); }
-void positionKTechEncoderAxis4(uint8_t data[8]) { ktechEncoderInstance[3]->updatePositionCallback(data); }
-void positionKTechEncoderAxis5(uint8_t data[8]) { ktechEncoderInstance[4]->updatePositionCallback(data); }
-void positionKTechEncoderAxis6(uint8_t data[8]) { ktechEncoderInstance[5]->updatePositionCallback(data); }
-void positionKTechEncoderAxis7(uint8_t data[8]) { ktechEncoderInstance[6]->updatePositionCallback(data); }
-void positionKTechEncoderAxis8(uint8_t data[8]) { ktechEncoderInstance[7]->updatePositionCallback(data); }
-void positionKTechEncoderAxis9(uint8_t data[8]) { ktechEncoderInstance[8]->updatePositionCallback(data); }
+void positionKTechEncoderAxis1(uint8_t data[8], uint8_t len) { ktechEncoderInstance[0]->updatePositionCallback(data, len); }
+void positionKTechEncoderAxis2(uint8_t data[8], uint8_t len) { ktechEncoderInstance[1]->updatePositionCallback(data, len); }
+void positionKTechEncoderAxis3(uint8_t data[8], uint8_t len) { ktechEncoderInstance[2]->updatePositionCallback(data, len); }
+void positionKTechEncoderAxis4(uint8_t data[8], uint8_t len) { ktechEncoderInstance[3]->updatePositionCallback(data, len); }
+void positionKTechEncoderAxis5(uint8_t data[8], uint8_t len) { ktechEncoderInstance[4]->updatePositionCallback(data, len); }
+void positionKTechEncoderAxis6(uint8_t data[8], uint8_t len) { ktechEncoderInstance[5]->updatePositionCallback(data, len); }
+void positionKTechEncoderAxis7(uint8_t data[8], uint8_t len) { ktechEncoderInstance[6]->updatePositionCallback(data, len); }
+void positionKTechEncoderAxis8(uint8_t data[8], uint8_t len) { ktechEncoderInstance[7]->updatePositionCallback(data, len); }
+void positionKTechEncoderAxis9(uint8_t data[8], uint8_t len) { ktechEncoderInstance[8]->updatePositionCallback(data, len); }
 
-void velocityKTechEncoderAxis1(uint8_t data[8]) { ktechEncoderInstance[0]->updateVelocityCallback(data); }
-void velocityKTechEncoderAxis2(uint8_t data[8]) { ktechEncoderInstance[1]->updateVelocityCallback(data); }
-void velocityKTechEncoderAxis3(uint8_t data[8]) { ktechEncoderInstance[2]->updateVelocityCallback(data); }
-void velocityKTechEncoderAxis4(uint8_t data[8]) { ktechEncoderInstance[3]->updateVelocityCallback(data); }
-void velocityKTechEncoderAxis5(uint8_t data[8]) { ktechEncoderInstance[4]->updateVelocityCallback(data); }
-void velocityKTechEncoderAxis6(uint8_t data[8]) { ktechEncoderInstance[5]->updateVelocityCallback(data); }
-void velocityKTechEncoderAxis7(uint8_t data[8]) { ktechEncoderInstance[6]->updateVelocityCallback(data); }
-void velocityKTechEncoderAxis8(uint8_t data[8]) { ktechEncoderInstance[7]->updateVelocityCallback(data); }
-void velocityKTechEncoderAxis9(uint8_t data[8]) { ktechEncoderInstance[8]->updateVelocityCallback(data); }
+void velocityKTechEncoderAxis1(uint8_t data[8], uint8_t len) { ktechEncoderInstance[0]->updateVelocityCallback(data, len); }
+void velocityKTechEncoderAxis2(uint8_t data[8], uint8_t len) { ktechEncoderInstance[1]->updateVelocityCallback(data, len); }
+void velocityKTechEncoderAxis3(uint8_t data[8], uint8_t len) { ktechEncoderInstance[2]->updateVelocityCallback(data, len); }
+void velocityKTechEncoderAxis4(uint8_t data[8], uint8_t len) { ktechEncoderInstance[3]->updateVelocityCallback(data, len); }
+void velocityKTechEncoderAxis5(uint8_t data[8], uint8_t len) { ktechEncoderInstance[4]->updateVelocityCallback(data, len); }
+void velocityKTechEncoderAxis6(uint8_t data[8], uint8_t len) { ktechEncoderInstance[5]->updateVelocityCallback(data, len); }
+void velocityKTechEncoderAxis7(uint8_t data[8], uint8_t len) { ktechEncoderInstance[6]->updateVelocityCallback(data, len); }
+void velocityKTechEncoderAxis8(uint8_t data[8], uint8_t len) { ktechEncoderInstance[7]->updateVelocityCallback(data, len); }
+void velocityKTechEncoderAxis9(uint8_t data[8], uint8_t len) { ktechEncoderInstance[8]->updateVelocityCallback(data, len); }
 
 KTechIME::KTechIME(int16_t axis) {
   if (axis < 1 || axis > 9) return;
@@ -78,49 +78,34 @@ bool KTechIME::init() {
     return false;
   }
 
-  switch (this->axis) {
-    case 1:
-      canPlus.callbackRegisterMessage(canID, 0x90, positionKTechEncoderAxis1);
-      canPlus.callbackRegisterMessage(canID, 0xA2, velocityKTechEncoderAxis1);
-    break;
-    case 2:
-      canPlus.callbackRegisterMessage(canID, 0x90, positionKTechEncoderAxis2);
-      canPlus.callbackRegisterMessage(canID, 0xA2, velocityKTechEncoderAxis2);
-    break;
-    case 3:
-      canPlus.callbackRegisterMessage(canID, 0x90, positionKTechEncoderAxis3);
-      canPlus.callbackRegisterMessage(canID, 0xA2, velocityKTechEncoderAxis3);
-    break;
-    case 4:
-      canPlus.callbackRegisterMessage(canID, 0x90, positionKTechEncoderAxis4);
-      canPlus.callbackRegisterMessage(canID, 0xA2, velocityKTechEncoderAxis4);
-    break;
-    case 5:
-      canPlus.callbackRegisterMessage(canID, 0x90, positionKTechEncoderAxis5);
-      canPlus.callbackRegisterMessage(canID, 0xA2, velocityKTechEncoderAxis5);
-    break;
-    case 6:
-      canPlus.callbackRegisterMessage(canID, 0x90, positionKTechEncoderAxis6);
-      canPlus.callbackRegisterMessage(canID, 0xA2, velocityKTechEncoderAxis6);
-    break;
-    case 7:
-      canPlus.callbackRegisterMessage(canID, 0x90, positionKTechEncoderAxis7);
-      canPlus.callbackRegisterMessage(canID, 0xA2, velocityKTechEncoderAxis7);
-    break;
-    case 8:
-      canPlus.callbackRegisterMessage(canID, 0x90, positionKTechEncoderAxis8);
-      canPlus.callbackRegisterMessage(canID, 0xA2, velocityKTechEncoderAxis8);
-    break;
-    case 9:
-      canPlus.callbackRegisterMessage(canID, 0x90, positionKTechEncoderAxis9);
-      canPlus.callbackRegisterMessage(canID, 0xA2, velocityKTechEncoderAxis9);
-    break;
+  void (*positionCallback)(uint8_t[8], uint8_t) = nullptr;
+  void (*velocityCallback)(uint8_t[8], uint8_t) = nullptr;
+  switch (axis) {
+    case 1: positionCallback = positionKTechEncoderAxis1; velocityCallback = velocityKTechEncoderAxis1; break;
+    case 2: positionCallback = positionKTechEncoderAxis2; velocityCallback = velocityKTechEncoderAxis2; break;
+    case 3: positionCallback = positionKTechEncoderAxis3; velocityCallback = velocityKTechEncoderAxis3; break;
+    case 4: positionCallback = positionKTechEncoderAxis4; velocityCallback = velocityKTechEncoderAxis4; break;
+    case 5: positionCallback = positionKTechEncoderAxis5; velocityCallback = velocityKTechEncoderAxis5; break;
+    case 6: positionCallback = positionKTechEncoderAxis6; velocityCallback = velocityKTechEncoderAxis6; break;
+    case 7: positionCallback = positionKTechEncoderAxis7; velocityCallback = velocityKTechEncoderAxis7; break;
+    case 8: positionCallback = positionKTechEncoderAxis8; velocityCallback = velocityKTechEncoderAxis8; break;
+    case 9: positionCallback = positionKTechEncoderAxis9; velocityCallback = velocityKTechEncoderAxis9; break;
+  }
+
+  // Keep successful registrations if a later startup step fails, so retries do not duplicate them.
+  if (!positionCallbackRegistered) {
+    positionCallbackRegistered = canPlus.callbackRegisterMessage(canID, 0x90, positionCallback);
+    if (!positionCallbackRegistered) { DLF("ERR: Encoder KTech_IME, couldn't register position callback!"); return false; }
+  }
+  if (!velocityCallbackRegistered) {
+    velocityCallbackRegistered = canPlus.callbackRegisterMessage(canID, 0xA2, velocityCallback);
+    if (!velocityCallbackRegistered) { DLF("ERR: Encoder KTech_IME, couldn't register velocity callback!"); return false; }
   }
 
   VF("MSG: Encoder KTech_IME"); V(axis); VF(", start request position task (rate 500ms priority 6)... ");
   char name[] = "SysEnK_";
   name[6] = axis + '0';
-  if (tasks.add(500, 0, true, 6, callback, name)) { VLF("success"); } else { VLF("FAILED!"); }
+  if (tasks.add(500, 0, true, 6, callback, name)) { VLF("success"); } else { VLF("FAILED!"); return false; }
 
   ready = true;
   return true;
@@ -129,11 +114,17 @@ bool KTechIME::init() {
 int32_t KTechIME::read() {
   if (!ready) return 0;
 
-  int32_t result = ATOMIC_LOAD(count) + index;
+  // Latch one reply's count and motor position together before an ISR can
+  // deliver another reply. Keep velocity tied to this same raw sample.
+  noInterrupts();
+  int32_t rawCount = count;
+  int32_t result = rawCount + index;
   motorStepsAtLastReadValue = motorStepsAtLastUpdate;
+  hasMotorStepsAtLastReadValue = hasMotorStepsAtLastUpdate;
+  interrupts();
 
   #if ENCODER_VELOCITY == ON
-    velNoteSampledCount(ATOMIC_LOAD(count));
+    velNoteSampledCount(rawCount);
   #endif
 
   return result;
@@ -157,12 +148,14 @@ void KTechIME::requestPosition() {
   if (canPlus.txTryLock()) canPlus.writePacket(canID, cmd, 8);
 }
 
-IRAM_ATTR void KTechIME::updatePositionCallback(uint8_t data[8]) {
+IRAM_ATTR void KTechIME::updatePositionCallback(uint8_t data[8], uint8_t len) {
+  if (len < 4) { error++; return; }
+
   lastUpdateByPositionCommand = millis();
 
   if (motorStepsPtr) {
     motorStepsAtLastUpdate = *motorStepsPtr;
-    hasMotorStepsAtLastReadValue = true;
+    hasMotorStepsAtLastUpdate = true;
   }
 
   uint16_t countSingleTurn = (uint16_t)data[2] | ((uint16_t)data[3] << 8);
@@ -181,12 +174,14 @@ IRAM_ATTR void KTechIME::updatePositionCallback(uint8_t data[8]) {
   count = countSingleTurn + countTurns*KTECH_SINGLE_TURN;
 }
 
-IRAM_ATTR void KTechIME::updateVelocityCallback(uint8_t data[8]) {
+IRAM_ATTR void KTechIME::updateVelocityCallback(uint8_t data[8], uint8_t len) {
+  if (len < 8) { error++; return; }
+
   lastUpdateByVelocityCommand = millis();
 
   if (motorStepsPtr) {
     motorStepsAtLastUpdate = *motorStepsPtr;
-    hasMotorStepsAtLastReadValue = true;
+    hasMotorStepsAtLastUpdate = true;
   }
 
   uint16_t countSingleTurn = (uint16_t)data[6] | ((uint16_t)data[7] << 8);

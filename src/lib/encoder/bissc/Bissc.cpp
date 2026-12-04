@@ -1,6 +1,7 @@
 // BISS-C encoders
 
 #include "Bissc.h"
+#include "../../gpioEx/GpioEx.h"
 
 #ifdef HAS_BISS_C
 
@@ -26,8 +27,7 @@ bool Bissc::init() {
   if (!Encoder::init()) return false;
   if (encoderBits < 8 || encoderBits > 31) return false;
 
-  pinMode(maPin, OUTPUT);
-  digitalWriteF(maPin, LOW);
+  pinModeEx2(maPin, OUTPUT, LOW);
   pinMode(sloPin, INPUT_PULLUP);
 
   // get the counts/mask ready
@@ -156,6 +156,8 @@ int32_t Bissc::getCountWithErrorRecovery(bool immediate) {
 
       lastValidTime = now;
       lastValidCount = newCount;
+      // The velocity count window uses the same raw position as the period estimator.
+      count = (int32_t)newCount;
 
       #if ENCODER_VELOCITY == ON
         velNoteSampledCount((int32_t)newCount);
