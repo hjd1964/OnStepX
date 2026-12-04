@@ -749,6 +749,19 @@ float Goto::usPerStepLowerLimit() {
   float r_us_axis1 = r_us/axis1.getStepsPerStepSlewing();
   float r_us_axis2 = r_us/axis2.getStepsPerStepSlewing();
 
+  #if STEP_DIR_PIO == ON
+    const float maxSteps1 = axis1.motor->getFrequencyStepsMax();
+    const float maxSteps2 = axis2.motor->getFrequencyStepsMax();
+    if (maxSteps1 > 0) r_us_axis1 = 1000000.0F/maxSteps1;
+    if (maxSteps2 > 0) r_us_axis2 = 1000000.0F/maxSteps2;
+    if (maxSteps1 > 0 || maxSteps2 > 0) {
+      // The axes have independent generators. Constrain the common angular slew
+      // rate to the slower axis, including gearing and the axis2 rate multiplier.
+      const float axis2Scale = (axis2.getStepsPerMeasure()/axis1.getStepsPerMeasure())*((float)AXIS2_SLEW_RATE_PERCENT/100.0F);
+      return fmax(r_us_axis1, r_us_axis2*axis2Scale);
+    }
+  #endif
+
   // average in axis2 step rate scaling for drives where the reduction ratio isn't equal
   r_us = (1.0F/(1.0F/r_us_axis1 + 1.0F/r_us_axis2))*2.0F;
 

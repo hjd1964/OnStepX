@@ -96,6 +96,8 @@ namespace {
     StepDirTmc2130 driver1(1, &DriverPinsAxis1, &DriverSettingsAxis1, AXIS1_DRIVER_IHOLD, AXIS1_DRIVER_IRUN, AXIS1_DRIVER_IGOTO, AXIS1_DRIVER_INTPOL);
   #elif AXIS1_DRIVER_MODEL == TMC2160
     StepDirTmc2160 driver1(1, &DriverPinsAxis1, &DriverSettingsAxis1, AXIS1_DRIVER_IHOLD, AXIS1_DRIVER_IRUN, AXIS1_DRIVER_IGOTO, AXIS1_DRIVER_INTPOL);
+  #elif AXIS1_DRIVER_MODEL == TMC2240
+    StepDirTmc2240 driver1(1, &DriverPinsAxis1, &DriverSettingsAxis1, AXIS1_DRIVER_IHOLD, AXIS1_DRIVER_IRUN, AXIS1_DRIVER_IGOTO, AXIS1_DRIVER_INTPOL);
   #elif AXIS1_DRIVER_MODEL == TMC2208
     StepDirTmc2208 driver1(1, &DriverPinsAxis1, &DriverSettingsAxis1, AXIS1_DRIVER_IHOLD, AXIS1_DRIVER_IRUN, AXIS1_DRIVER_IGOTO, AXIS1_DRIVER_INTPOL);
   #elif AXIS1_DRIVER_MODEL == TMC2209 || AXIS1_DRIVER_MODEL == TMC2226
@@ -109,7 +111,7 @@ namespace {
   #endif
 
   const StepDirPins StepDirPinsAxis1 = {AXIS1_STEP_PIN, AXIS1_STEP_STATE, AXIS1_DIR_PIN, AXIS1_ENABLE_PIN, AXIS1_ENABLE_STATE};
-  StepDirMotor motor_1(1, AXIS1_REVERSE, &StepDirPinsAxis1, ((StepDirDriver*)&driver1));
+  AxisStepDirMotor motor_1(1, AXIS1_REVERSE, &StepDirPinsAxis1, ((StepDirDriver*)&driver1));
 
 #else
   #error "Configuration (Config.h): MOUNT_PRESENT without AXIS1_DRIVER_MODEL should never happen!"
@@ -212,6 +214,8 @@ namespace {
     StepDirTmc2130 driver2(2, &DriverPinsAxis2, &DriverSettingsAxis2, AXIS2_DRIVER_IHOLD, AXIS2_DRIVER_IRUN, AXIS2_DRIVER_IGOTO, AXIS2_DRIVER_INTPOL);
   #elif AXIS2_DRIVER_MODEL == TMC2160
     StepDirTmc2160 driver2(2, &DriverPinsAxis2, &DriverSettingsAxis2, AXIS2_DRIVER_IHOLD, AXIS2_DRIVER_IRUN, AXIS2_DRIVER_IGOTO, AXIS2_DRIVER_INTPOL);
+  #elif AXIS2_DRIVER_MODEL == TMC2240
+    StepDirTmc2240 driver2(2, &DriverPinsAxis2, &DriverSettingsAxis2, AXIS2_DRIVER_IHOLD, AXIS2_DRIVER_IRUN, AXIS2_DRIVER_IGOTO, AXIS2_DRIVER_INTPOL);
   #elif AXIS2_DRIVER_MODEL == TMC2208
     StepDirTmc2208 driver2(2, &DriverPinsAxis2, &DriverSettingsAxis2, AXIS2_DRIVER_IHOLD, AXIS2_DRIVER_IRUN, AXIS2_DRIVER_IGOTO, AXIS2_DRIVER_INTPOL);
   #elif AXIS2_DRIVER_MODEL == TMC2209 || AXIS2_DRIVER_MODEL == TMC2226
@@ -225,7 +229,7 @@ namespace {
   #endif
 
   const StepDirPins StepDirPinsAxis2 = {AXIS2_STEP_PIN, AXIS2_STEP_STATE, AXIS2_DIR_PIN, AXIS2_ENABLE_PIN, AXIS2_ENABLE_STATE};
-  StepDirMotor motor_2(2, AXIS2_REVERSE, &StepDirPinsAxis2, ((StepDirDriver*)&driver2));
+  AxisStepDirMotor motor_2(2, AXIS2_REVERSE, &StepDirPinsAxis2, ((StepDirDriver*)&driver2));
 
 #else
   #error "Configuration (Config.h): MOUNT_PRESENT without AXIS2_DRIVER_MODEL should never happen!"

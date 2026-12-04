@@ -78,6 +78,8 @@ namespace {
     StepDirTmc2130 driver3(3, &DriverPinsAxis3, &DriverSettingsAxis3, AXIS3_DRIVER_IHOLD, AXIS3_DRIVER_IRUN, AXIS3_DRIVER_IGOTO, AXIS3_DRIVER_INTPOL);
   #elif AXIS3_DRIVER_MODEL == TMC2160
     StepDirTmc2160 driver3(3, &DriverPinsAxis3, &DriverSettingsAxis3, AXIS3_DRIVER_IHOLD, AXIS3_DRIVER_IRUN, AXIS3_DRIVER_IGOTO, AXIS3_DRIVER_INTPOL);
+  #elif AXIS3_DRIVER_MODEL == TMC2240
+    StepDirTmc2240 driver3(3, &DriverPinsAxis3, &DriverSettingsAxis3, AXIS3_DRIVER_IHOLD, AXIS3_DRIVER_IRUN, AXIS3_DRIVER_IGOTO, AXIS3_DRIVER_INTPOL);
   #elif AXIS3_DRIVER_MODEL == TMC2208
     StepDirTmc2208 driver3(3, &DriverPinsAxis3, &DriverSettingsAxis3, AXIS3_DRIVER_IHOLD, AXIS3_DRIVER_IRUN, AXIS3_DRIVER_IGOTO, AXIS3_DRIVER_INTPOL);
   #elif AXIS3_DRIVER_MODEL == TMC2209 || AXIS3_DRIVER_MODEL == TMC2226
@@ -91,7 +93,7 @@ namespace {
   #endif
 
   const StepDirPins StepDirPinsAxis3 = {AXIS3_STEP_PIN, AXIS3_STEP_STATE, AXIS3_DIR_PIN, AXIS3_ENABLE_PIN, AXIS3_ENABLE_STATE};
-  StepDirMotor motor_3(3, AXIS3_REVERSE, &StepDirPinsAxis3, ((StepDirDriver*)&driver3));
+  AxisStepDirMotor motor_3(3, AXIS3_REVERSE, &StepDirPinsAxis3, ((StepDirDriver*)&driver3));
 
 #else
   #error "Configuration (Config.h): ROTATOR_PRESENT without AXIS3_DRIVER_MODEL should never happen!"

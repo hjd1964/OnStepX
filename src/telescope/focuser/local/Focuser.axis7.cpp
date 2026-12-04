@@ -81,6 +81,8 @@
       StepDirTmc2130 driver7(7, &DriverPinsAxis7, &DriverSettingsAxis7, AXIS7_DRIVER_IHOLD, AXIS7_DRIVER_IRUN, AXIS7_DRIVER_IGOTO, AXIS7_DRIVER_INTPOL);
     #elif AXIS7_DRIVER_MODEL == TMC2160
       StepDirTmc2160 driver7(7, &DriverPinsAxis7, &DriverSettingsAxis7, AXIS7_DRIVER_IHOLD, AXIS7_DRIVER_IRUN, AXIS7_DRIVER_IGOTO, AXIS7_DRIVER_INTPOL);
+    #elif AXIS7_DRIVER_MODEL == TMC2240
+      StepDirTmc2240 driver7(7, &DriverPinsAxis7, &DriverSettingsAxis7, AXIS7_DRIVER_IHOLD, AXIS7_DRIVER_IRUN, AXIS7_DRIVER_IGOTO, AXIS7_DRIVER_INTPOL);
     #elif AXIS7_DRIVER_MODEL == TMC2208
       StepDirTmc2208 driver7(7, &DriverPinsAxis7, &DriverSettingsAxis7, AXIS7_DRIVER_IHOLD, AXIS7_DRIVER_IRUN, AXIS7_DRIVER_IGOTO, AXIS7_DRIVER_INTPOL);
     #elif AXIS7_DRIVER_MODEL == TMC2209 || AXIS7_DRIVER_MODEL == TMC2226
@@ -94,7 +96,7 @@
     #endif
 
     const StepDirPins StepDirPinsAxis7 = {AXIS7_STEP_PIN, AXIS7_STEP_STATE, AXIS7_DIR_PIN, AXIS7_ENABLE_PIN, AXIS7_ENABLE_STATE};
-    StepDirMotor motor_7(7, AXIS7_REVERSE, &StepDirPinsAxis7, ((StepDirDriver*)&driver7));
+    AxisStepDirMotor motor_7(7, AXIS7_REVERSE, &StepDirPinsAxis7, ((StepDirDriver*)&driver7));
   #else
     #error "Configuration (Config.h): Focuser has an unrecognized AXIS7_DRIVER_MODEL this should never happen!"
   #endif

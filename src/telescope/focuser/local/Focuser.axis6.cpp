@@ -81,6 +81,8 @@
       StepDirTmc2130 driver6(6, &DriverPinsAxis6, &DriverSettingsAxis6, AXIS6_DRIVER_IHOLD, AXIS6_DRIVER_IRUN, AXIS6_DRIVER_IGOTO, AXIS6_DRIVER_INTPOL);
     #elif AXIS6_DRIVER_MODEL == TMC2160
       StepDirTmc2160 driver6(6, &DriverPinsAxis6, &DriverSettingsAxis6, AXIS6_DRIVER_IHOLD, AXIS6_DRIVER_IRUN, AXIS6_DRIVER_IGOTO, AXIS6_DRIVER_INTPOL);
+    #elif AXIS6_DRIVER_MODEL == TMC2240
+      StepDirTmc2240 driver6(6, &DriverPinsAxis6, &DriverSettingsAxis6, AXIS6_DRIVER_IHOLD, AXIS6_DRIVER_IRUN, AXIS6_DRIVER_IGOTO, AXIS6_DRIVER_INTPOL);
     #elif AXIS6_DRIVER_MODEL == TMC2208
       StepDirTmc2208 driver6(6, &DriverPinsAxis6, &DriverSettingsAxis6, AXIS6_DRIVER_IHOLD, AXIS6_DRIVER_IRUN, AXIS6_DRIVER_IGOTO, AXIS6_DRIVER_INTPOL);
     #elif AXIS6_DRIVER_MODEL == TMC2209 || AXIS6_DRIVER_MODEL == TMC2226
@@ -94,7 +96,7 @@
     #endif
 
     const StepDirPins StepDirPinsAxis6 = {AXIS6_STEP_PIN, AXIS6_STEP_STATE, AXIS6_DIR_PIN, AXIS6_ENABLE_PIN, AXIS6_ENABLE_STATE};
-    StepDirMotor motor_6(6, AXIS6_REVERSE, &StepDirPinsAxis6, ((StepDirDriver*)&driver6));
+    AxisStepDirMotor motor_6(6, AXIS6_REVERSE, &StepDirPinsAxis6, ((StepDirDriver*)&driver6));
   #else
     #error "Configuration (Config.h): Focuser has an unrecognized AXIS6_DRIVER_MODEL this should never happen!"
   #endif
