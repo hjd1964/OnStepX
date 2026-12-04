@@ -7,7 +7,7 @@
 
 #include "../tasks/OnTask.h"
 
-void ppsIsr() {
+void IRAM_ATTR ppsIsr() {
   unsigned long t = micros();
   unsigned long oneSecond = t - pps.lastMicros;
   if (oneSecond > 1000000UL - PPS_WINDOW_MICROS && oneSecond < 1000000UL + PPS_WINDOW_MICROS) {
@@ -16,9 +16,11 @@ void ppsIsr() {
     tasks.setPeriodRatioSubMicros((long)pps.averageSubMicros + pps.averageSubMicrosSkew);
   } else {
     pps.synced = false;
+    pps.syncGeneration++;
     tasks.setPeriodRatioSubMicros(16000000UL);
   }
   pps.lastMicros = t;
+  pps.pulseSequence++;
 }
 
 void Pps::init() {
@@ -31,6 +33,49 @@ void Pps::init() {
   #elif (TIME_LOCATION_PPS_SENSE) == BOTH
     attachInterrupt(digitalPinToInterrupt(PPS_SENSE_PIN), ppsIsr, CHANGE);
   #endif
+}
+
+bool Pps::waitForWindow(unsigned long &elapsedMicros) {
+  elapsedMicros = 0;
+  if (!synced) return false;
+
+  const unsigned long start = micros();
+  while (synced && (unsigned long)(micros() - start) < 1000000UL) {
+    unsigned long elapsed = micros() - lastMicros;
+    if (elapsed >= 400000UL && elapsed <= 600000UL) {
+      elapsedMicros = elapsed;
+      return true;
+    }
+  }
+  return false;
+}
+
+bool Pps::getPulse(uint32_t &sequence, uint32_t &generation, unsigned long &edgeMicros) {
+  noInterrupts();
+  sequence = pulseSequence;
+  generation = syncGeneration;
+  edgeMicros = lastMicros;
+  bool locked = synced;
+  unsigned long now = micros();
+  interrupts();
+  return locked && (unsigned long)(now - edgeMicros) < 1000000UL + PPS_WINDOW_MICROS;
+}
+
+bool Pps::waitForNextPulse(uint32_t &sequence, uint32_t &generation, unsigned long &elapsedMicros) {
+  elapsedMicros = 0;
+  uint32_t firstSequence, firstGeneration;
+  unsigned long edge;
+  if (!getPulse(firstSequence, firstGeneration, edge)) return false;
+
+  const unsigned long start = micros();
+  while ((unsigned long)(micros() - start) < 1000000UL + PPS_WINDOW_MICROS) {
+    if (!getPulse(sequence, generation, edge) || generation != firstGeneration) return false;
+    if (sequence != firstSequence) {
+      elapsedMicros = micros() - edge;
+      return true;
+    }
+  }
+  return false;
 }
 
 Pps pps;

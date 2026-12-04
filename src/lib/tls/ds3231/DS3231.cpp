@@ -17,6 +17,7 @@ RtcDS3231<TwoWire> rtcDS3231(HAL_WIRE);
 #include "../PPS.h"
 
 bool TlsDs3231::init() {
+  ready = false;
   HAL_WIRE.begin();
   HAL_WIRE_SET_CLOCK();
 
@@ -28,18 +29,19 @@ bool TlsDs3231::init() {
 
     if (!rtcDS3231.GetIsRunning()) rtcDS3231.SetIsRunning(true);
 
-    // see if the RTC is present
+    // Check the oscillator before accepting the stored time.
     if (rtcDS3231.GetIsRunning()) {
       #if TIME_LOCATION_SOURCE == DS3231
         ppsEnable();
       #endif
 
-      #ifdef TLS_TIMELIB
-        RtcDateTime now = rtcDS3231.GetDateTime();
-        setTime(now.Hour(), now.Minute(), now.Second(), now.Day(), now.Month(), now.Year());
-      #endif
-
-      ready = true;
+      RtcDateTime now = rtcDS3231.GetDateTime();
+      if (rtcDS3231.LastError() == 0 && now.IsValid() && rtcDS3231.IsDateTimeValid()) {
+        #ifdef TLS_TIMELIB
+          setTime(now.Hour(), now.Minute(), now.Second(), now.Day(), now.Month(), now.Year());
+        #endif
+        ready = true;
+      } else { DLF("WRN: tls.init(), DS3231 date/time invalid; set UTC time"); }
     } else { DLF("WRN: tls.init(), DS3231 GetIsRunning() false"); }
   } else { DLF("WRN: tls.init(), DS3231 (I2C 0x68) not found"); }
   #ifdef HAL_WIRE_RESET_AFTER_CONNECT
@@ -51,13 +53,11 @@ bool TlsDs3231::init() {
 }
 
 void TlsDs3231::set(JulianDate ut1) {
-  if (!ready) return;
+  ut1.hour += TLS_CLOCK_SKEW;
+  GregorianDate greg = calendars.julianToGregorian(ut1);
 
-  GregorianDate greg = calendars.julianDayToGregorian(ut1);
-
-  double f1 = fabs(ut1.hour) + TLS_CLOCK_SKEW;
-  int h = floor(f1);
-  double m = (f1 - h)*60.0;
+  int h = floor(greg.hour);
+  double m = (greg.hour - h)*60.0;
   double s = (m - floor(m))*60.0;
 
   set(greg.year, greg.month, greg.day, h, floor(m), floor(s));
@@ -69,37 +69,32 @@ void TlsDs3231::set(int year, int month, int day, int hour, int minute, int seco
   #endif
   RtcDateTime updateTime = RtcDateTime(year, month, day, hour, minute, second);
   rtcDS3231.SetDateTime(updateTime);
+  ready = rtcDS3231.LastError() == 0 && updateTime.IsValid() && rtcDS3231.IsDateTimeValid();
 }
 
 bool TlsDs3231::get(JulianDate &ut1) {
   if (!ready) return false;
 
-  unsigned long t = 0.5;
+  unsigned long t = 0;
   #if defined(TIME_LOCATION_PPS_SENSE) && (TIME_LOCATION_PPS_SENSE) != OFF
-    // wait until we're roughly in the middle of a second
-    if (pps.synced) {
-      do { t = micros() - pps.lastMicros; } while (t < 400000 || t > 600000);
-    }
+    // Use the RTC's whole seconds if PPS is unavailable.
+    pps.waitForWindow(t);
   #endif
 
   GregorianDate greg;
   RtcDateTime now = rtcDS3231.GetDateTime();
-  if (now.Year() >= 2018 && now.Year() <= 3000 && now.Month() >= 1 && now.Month() <= 12 && now.Day() >= 1 && now.Day() <= 31 &&
-      now.Hour() <= 23 && now.Minute() <= 59 && now.Second() <= 59) {
+  // A later oscillator stop invalidates time even when the date remains plausible.
+  bool valid = rtcDS3231.LastError() == 0 && now.IsValid() && now.Year() >= 2018 && now.Year() <= 3000 &&
+               rtcDS3231.IsDateTimeValid();
+  if (valid) {
     greg.year = now.Year();
     greg.month = now.Month();
     greg.day = now.Day();
     ut1 = calendars.gregorianToJulianDay(greg);
     ut1.hour = now.Hour() + now.Minute()/60.0 + (now.Second() + t/1000000.0)/3600.0;
-  } else {
-    greg.year = 2000;
-    greg.month = 1;
-    greg.day = 1;
-    ut1 = calendars.gregorianToJulianDay(greg);
-    ut1.hour = 0.0;
   }
 
-  return true;
+  return valid;
 }
 
 void TlsDs3231::ppsEnable() {

@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------------
-// Time/Location source TEENSY 3.2 RTC support
+// Time/Location source Teensy internal RTC support
 #pragma once
 
 #include "../TlsBase.h"
@@ -8,12 +8,12 @@
     (defined(TIME_LOCATION_SOURCE_FALLBACK) && TIME_LOCATION_SOURCE_FALLBACK == TEENSY)
 
 #ifndef TLS_CLOCK_SKEW
-  #define TLS_CLOCK_SKEW 0.000139 // in hours, +5 seconds ahead when setting time
+  #define TLS_CLOCK_SKEW 0.000139 // in hours, about 0.5 seconds ahead when setting time
 #endif
 
 class TlsTeensy : public TimeLocationSource {
   public:
-    // initialize (also enables the RTC PPS if available)
+    // initialize from the internal RTC's saved time
     bool init();
 
     // set the RTC's time

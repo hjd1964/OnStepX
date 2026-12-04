@@ -67,7 +67,19 @@ void gpsPoll() {
 
 // initialize
 bool TlsGPS::init() {
+  // The parser and serial receiver are shared; replace any previous acquisition monitor.
+  uint8_t oldHandle;
+  while ((oldHandle = tasks.getHandleByName("gpsPoll"))) tasks.remove(oldHandle);
   tlsGps = this;
+  stopLink();
+  active = false;
+  ready = false;
+  startTime = 0;
+  #if defined(TIME_LOCATION_PPS_SENSE) && TIME_LOCATION_PPS_SENSE != OFF
+    ppsSampleValid = false;
+    sentencePulseValid = false;
+  #endif
+  gps = TinyGPSPlus();
 
   #if defined(SERIAL_GPS_RX) && defined(SERIAL_GPS_TX) && !defined(SERIAL_GPS_RXTX_SET)
     SERIAL_GPS.begin(SERIAL_GPS_BAUD, SERIAL_8N1, SERIAL_GPS_RX, SERIAL_GPS_TX);
@@ -80,13 +92,15 @@ bool TlsGPS::init() {
   tasks.yield(1000);
   if (!SERIAL_GPS.available()) {
     DLF("WRN: TLS, GPS serial RX interface is quiet!");
+    stopLink();
     return false;
   } else {
     unsigned long timeout = millis() + 1000U;
     while (SERIAL_GPS.available() > 0) {
-      if (gps.encode(SERIAL_GPS.read())) break;
+      if (encode(SERIAL_GPS.read())) break;
       if ((long)(millis() - timeout) > 0) {
         DLF("WRN: TLS, GPS serial RX interface no NMEA sentences detected!");
+        stopLink();
         return false;
       }
       Y;
@@ -95,6 +109,7 @@ bool TlsGPS::init() {
 
   VF("MSG: TLS, GPS start monitor task (rate 10ms priority 7)... ");
   if (tasks.add(10, 0, true, 7, gpsPoll, "gpsPoll")) { VLF("success"); active = true; } else { VLF("FAILED!"); }
+  if (!active) stopLink();
 
   return active;
 }
@@ -113,48 +128,66 @@ void TlsGPS::set(int year, int month, int day, int hour, int minute, int second)
 
 bool TlsGPS::get(JulianDate &ut1) {
   if (!ready) return false;
-  if (!timeIsValid()) return false;
 
   // get the date/time right now if the serial link is active
   bool sentence = true;
   if (activeLink) {
+    sentence = SERIAL_GPS.available() == 0;
     while (SERIAL_GPS.available() > 0) {
-      sentence = gps.encode(SERIAL_GPS.read());
+      // Keep a complete sentence even if CR/LF or a partial sentence follows.
+      if (encode(SERIAL_GPS.read())) sentence = true;
     }
   }
+
+  // Validate the latest decoded values, including any sentences just received.
+  if (!timeIsValid()) return false;
 
   GregorianDate greg;
   greg.year = gps.date.year();
   greg.month = gps.date.month();
   greg.day = gps.date.day();
-  ut1 = calendars.gregorianToJulianDay(greg);
   // DUT1 = UT1 − UTC
   // UT1 = DUT1 + UTC
 
-  double second = gps.time.second() + gps.time.age()/1000.0;
   #if defined(TIME_LOCATION_PPS_SENSE) && (TIME_LOCATION_PPS_SENSE) != OFF
-    if (pps.synced) {
-      unsigned long t;
-      // wait until we're roughly in the middle of a second
-      do { t = micros() - pps.lastMicros; } while (t < 400000 || t > 600000);
-      second = floor(gps.time.second() + gps.time.age()/1000.0) + t/1000000.0;
+    uint32_t sequence, generation;
+    unsigned long elapsed;
+    bool ppsReady = ppsSampleValid && pps.waitForNextPulse(sequence, generation, elapsed) && generation == ppsGeneration;
+    if (ppsReady) {
+      JulianDate utc = ppsUtc;
+      uint64_t wholeSeconds = (uint64_t)ppsSecondsOfDay + (uint32_t)(sequence - ppsSequence);
+      utc.day += wholeSeconds/86400UL;
+      uint32_t secondsOfDay = wholeSeconds%86400UL;
+      utc.hour = (secondsOfDay + elapsed/1000000.0)/3600.0;
+      greg = calendars.julianToGregorian(utc);
+      #ifdef TLS_TIMELIB
+        // This call is immediately after an edge, so the whole-second system clock is aligned too.
+        setTime(secondsOfDay/3600, (secondsOfDay/60)%60, secondsOfDay%60, greg.day, greg.month, greg.year);
+      #endif
+      greg.hour += DUT1/3600.0;
+    } else {
+  #endif
+  // Without a usable pulse association, retain the receiver's fraction and sample age.
+  double second = gps.time.second() + gps.time.centisecond()/100.0 + gps.time.age()/1000.0;
+  greg.hour = gps.time.hour() + gps.time.minute()/60.0 + (second + DUT1)/3600.0;
+  #if defined(TIME_LOCATION_PPS_SENSE) && (TIME_LOCATION_PPS_SENSE) != OFF
     }
   #endif
-
-  ut1.hour = gps.time.hour() + gps.time.minute()/60.0 + (second + DUT1)/3600.0;
-
-  // adjust date/time for DUT1 as needed
-  if (ut1.hour >= 24.0L) { ut1.hour -= 24.0L; ut1.day += 1.0L; } else
-  if (ut1.hour < 0.0L) { ut1.hour += 24.0L; ut1.day -= 1.0L; }
+  ut1 = calendars.gregorianToJulian(greg);
 
   // shutdown the link if the date/time is current
   if (sentence && activeLink) {
     VLF("MSG: TLS, closing GPS serial port");
-    SERIAL_GPS.end();
-    activeLink = false;
+    stopLink();
   }
 
   return sentence;
+}
+
+void TlsGPS::stopLink() {
+  if (!activeLink) return;
+  SERIAL_GPS.end();
+  activeLink = false;
 }
 
 void TlsGPS::getSite(double &latitude, double &longitude, float &elevation) {
@@ -168,8 +201,11 @@ void TlsGPS::getSite(double &latitude, double &longitude, float &elevation) {
 
 void TlsGPS::poll() {
   while (SERIAL_GPS.available() > 0) {
-    gps.encode(SERIAL_GPS.read());
+    encode(SERIAL_GPS.read());
   }
+
+  // TinyGPSPlus keeps old fixes valid after reception stops or the fix is lost.
+  if (gps.location.age() >= 5000UL || gps.date.age() >= 5000UL || gps.time.age() >= 5000UL) return;
 
   if (gps.location.isValid() && siteIsValid()) {
     if (gps.date.isValid() && gps.time.isValid() && timeIsValid()) {
@@ -187,6 +223,38 @@ void TlsGPS::poll() {
       }
     }
   }
+}
+
+bool TlsGPS::encode(char c) {
+  #if defined(TIME_LOCATION_PPS_SENSE) && TIME_LOCATION_PPS_SENSE != OFF
+    if (c == '$') {
+      unsigned long edge;
+      sentencePulseValid = pps.getPulse(sentenceSequence, sentenceGeneration, edge);
+    }
+  #endif
+  bool complete = gps.encode(c);
+  #if defined(TIME_LOCATION_PPS_SENSE) && TIME_LOCATION_PPS_SENSE != OFF
+    if (complete && gps.time.isUpdated()) {
+      // RMC supplies a matching date and time. GGA may update time alone, including at midnight.
+      if (gps.date.isUpdated()) {
+        uint32_t sequence, generation;
+        unsigned long edge;
+        ppsSampleValid = sentencePulseValid && pps.getPulse(sequence, generation, edge) &&
+                         sequence == sentenceSequence && generation == sentenceGeneration && timeIsValid();
+        if (ppsSampleValid) {
+          GregorianDate date;
+          date.year = gps.date.year(); date.month = gps.date.month(); date.day = gps.date.day();
+          ppsUtc = calendars.gregorianToJulianDay(date);
+          ppsSecondsOfDay = gps.time.hour()*3600UL + gps.time.minute()*60UL + gps.time.second();
+          ppsSequence = sequence;
+          ppsGeneration = generation;
+        }
+        gps.date.value();
+      }
+      gps.time.value();
+    }
+  #endif
+  return complete;
 }
 
 // starts keeping track of the wait once (PPS is synced, if applicable) and GPS has a lock 

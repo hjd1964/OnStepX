@@ -37,6 +37,18 @@ class TlsGPS : public TimeLocationSource {
     double DUT1 = 0.0L;
 
   private:
+    bool encode(char c);
+    void stopLink();
+
+    #if defined(TIME_LOCATION_PPS_SENSE) && TIME_LOCATION_PPS_SENSE != OFF
+      // NMEA UTC labels the current pulse; the following pulse advances it by one second.
+      JulianDate ppsUtc;
+      uint32_t ppsSecondsOfDay = 0;
+      uint32_t ppsSequence = 0, ppsGeneration = 0;
+      uint32_t sentenceSequence = 0, sentenceGeneration = 0;
+      bool ppsSampleValid = false, sentencePulseValid = false;
+    #endif
+
     // validate wait time
     bool waitIsValid();
 

@@ -13,7 +13,7 @@
 #endif
 
 #ifndef TLS_CLOCK_SKEW
-#define TLS_CLOCK_SKEW 0.000139 // in hours, +5 seconds ahead when setting time
+#define TLS_CLOCK_SKEW 0.000139 // in hours, about 0.5 seconds ahead when setting time
 #endif
 
 class TlsDs3234 : public TimeLocationSource {

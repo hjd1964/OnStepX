@@ -49,6 +49,7 @@ class TlsNTP : public TimeLocationSource {
 
     // buffer to hold incoming & outgoing packets
     uint8_t packetBuffer[NTP_PACKET_SIZE];
+    uint32_t requestSequence = 0;
 
     unsigned long startTime = 0;
 
