@@ -40,6 +40,13 @@ Detailed documentation, including the full set of features, detailed designs for
 PCBs, instructions on how to build a controller, how to configure the firmware
 for your particular mount, can all be found the [OnStep Group Wiki](https://groups.io/g/onstep/wiki/home).
 
+Start with the local [Setup guides](docs/README.md) for controller installation,
+mount axes, servo drives, home/park, accessories, and troubleshooting.
+[Controller setup](docs/GETTING_STARTED.md) gives the first-installation order.
+
+For protocol tables, implementation details, timing calculations, and advanced
+diagnostics, use the [Technical reference](docs/reference/README.md).
+
 # Change Log
 All the changes are tracking in git, and a detailed list can be accessed using the
 following git command:
@@ -53,7 +60,7 @@ web) at the [OnStep Group](https://groups.io/g/onstep/).
 # License
 OnStep is open source free software, licensed under the GPL.
 
-See [LICENSE.txt](./LICENSE.txt) file.
+See [LICENSE](./LICENSE).
 
 # Author
 [Howard Dutton](http://www.stellarjourney.com)

@@ -1,4 +1,4 @@
-# Startup Authority Notes
+# Startup and Position Reference
 
 ## 1. Set date, time, and location
 
@@ -80,8 +80,8 @@ Once a valid position has been accepted and readiness checks are complete,
 normal operation can begin.
 
 If the source has not been initialized, follow
-[First-time origin setup](#first-time-origin-setup). Technical differences between
-absolute encoders and coordinate memory are collected at the end of this guide.
+[First-time origin setup](#first-time-origin-setup). Position-source details are in the
+[startup reference](reference/MOUNT_CONTROL.md#position-sources-and-trust).
 
 For a previously parked mount, use the parked startup workflow below.
 
@@ -187,25 +187,18 @@ repeat motor/encoder initialization and any required motor calibration.
 
 A stop caused by limits or StallGuard alone does not revoke trust.
 
-## Technical notes: position sources
+## Position-source requirements
 
-- **Absolute encoders** supply live absolute position readings. Their origins and
-  relationship to the physical axes must remain valid. Mount-axis absolute
-  position sources are required on both axes; a single absolute axis is rejected
-  by configuration validation. Supported pairs use servo absolute encoders or
-  ODrive configured for absolute positioning.
-- **Coordinate memory** restores saved positions. The axes must not move
-  independently of the drive system, including while powered down. Clutch
-  movement or other independent movement invalidates that position reference.
-  Restore requires a valid record marked trusted; alternating A/B records and
-  CRC checks protect the saved data.
-- **Origin initialization:** Absolute-encoder origins saved with `:SEO#` are used
-  after restart; supported platforms restart automatically. Coordinate-memory
-  origin initialization can establish trust immediately without a restart.
-  Runtime/NV encoder origins use `UINT32_MAX` for unset; nonzero compile-time
-  `AXIS*_ENCODER_ORIGIN` values establish the corresponding origins.
-- **Sync limits:** `AXIS1_LIMIT_SYNC` and `AXIS2_LIMIT_SYNC` can restrict coordinate
-  changes during sync. Both default to OFF.
+Mount absolute-position sources must cover both axes with valid origins.
+Absolute encoder origins saved with Set Origin are used after restart;
+supported platforms restart automatically. Coordinate-memory origin setup
+can establish trust immediately without restarting.
+
+Coordinate memory requires the supported FRAM storage and axes that do not
+move independently of the drive, including while powered down. It restores
+saved positions; it does not observe physical position like an absolute encoder.
+Detailed record validity, origin representation, and sync restrictions are in
+the [startup reference](reference/MOUNT_CONTROL.md#position-sources-and-trust).
 
 ## Status and diagnostics
 
@@ -216,3 +209,5 @@ from startup through the rejected command. It reports the startup policy, trust,
 date/time readiness, and position-source details to help distinguish missing
 date/time or origins from NV and motor/encoder faults. Fault reasons remain
 latched until trust is established again or OnStepX restarts.
+
+[All setup guides](README.md) | [Technical startup reference](reference/MOUNT_CONTROL.md#position-sources-and-trust)
