@@ -61,11 +61,12 @@ ODriveMotor::ODriveMotor(uint8_t axisNumber, int8_t reverse, const ODriveDriverS
 }
 
 bool ODriveMotor::init() {
+  if (ready) return true;
+  if (_oDriveDriver == nullptr) { DF("ERR:"); D(axisPrefix); DLF("no ODrive driver instance!"); return false; }
   if (!Motor::init()) return false;
 
   if (axisNumber == 1) {
-    pinModeEx(ODRIVE_RST_PIN, OUTPUT);
-    digitalWriteEx(ODRIVE_RST_PIN, HIGH); // bring ODrive out of Reset
+    pinModeEx2(ODRIVE_RST_PIN, OUTPUT, HIGH); // bring ODrive out of Reset
     delay(1000);  // allow time for ODrive to boot
     
     #if ODRIVE_COMM_MODE == OD_UART
@@ -107,7 +108,8 @@ void ODriveMotor::setReverse(int8_t state) {
 
 // sets motor enable on/off (if possible)
 void ODriveMotor::enable(bool state) {
-  if (!ready) return;
+  // init() must put the drive in idle before creating the motion task.
+  if (_oDriveDriver == nullptr || (!ready && state)) return;
 
   VF("MSG:"); V(axisPrefix); VF("driver powered "); if (state) { VLF("up"); } else { VLF("down"); }
 
@@ -264,7 +266,7 @@ IRAM_ATTR void ODriveMotor::move() {
 
   if (motorSteps > targetSteps) {
     if (backlashSteps > 0) {
-      backlashSteps -= absStep;
+      if (backlashSteps <= absStep) backlashSteps = 0; else backlashSteps -= absStep;
       inBacklash = backlashSteps > 0;
     } else {
       motorSteps -= absStep;
@@ -274,7 +276,7 @@ IRAM_ATTR void ODriveMotor::move() {
 
   if (motorSteps < targetSteps || inBacklash) {
     if (backlashSteps < backlashAmountSteps) {
-      backlashSteps += absStep;
+      if (backlashAmountSteps - backlashSteps <= absStep) backlashSteps = backlashAmountSteps; else backlashSteps += absStep;
       inBacklash = backlashSteps < backlashAmountSteps;
     } else {
       motorSteps += absStep;

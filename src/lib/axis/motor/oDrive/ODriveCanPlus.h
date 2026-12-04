@@ -30,15 +30,15 @@ public:
   float getPosTurns(uint8_t node) const; // cached feedback
   bool hasFreshTurns(uint8_t node, uint32_t max_age_ms = 250U) const;
 
-  void onGetVersion(uint8_t node, const uint8_t* d, uint8_t len = 8);
+  void onGetVersion(uint8_t node, const uint8_t* d, uint8_t len);
   bool hasFreshVersion(uint8_t node, uint32_t max_age_ms = 1000U) const;
 
   bool hasHeartbeat(uint8_t node, uint32_t max_age_ms = 250U) const;
   uint32_t lastHeartbeatMs(uint8_t node) const;
   uint32_t lastError(uint8_t node) const;
 
-  void onHeartbeat(uint8_t node, const uint8_t* d, uint8_t len = 8);
-  void onFeedbackPosVel(uint8_t node, const uint8_t* d, uint8_t len = 8);
+  void onHeartbeat(uint8_t node, const uint8_t* d, uint8_t len);
+  void onFeedbackPosVel(uint8_t node, const uint8_t* d, uint8_t len);
 
   bool requestVersion(uint8_t node);
   bool requestTurns(uint8_t node);
@@ -108,6 +108,7 @@ private:
   };
 
   static constexpr uint8_t MaxNodes = 2;
+  uint8_t registeredCallbacks_[MaxNodes] = {0};
   AxisCache cache_[MaxNodes];
   struct InputPos {
     uint8_t data[8] = {0};

@@ -8,29 +8,31 @@
 
 #include "../../../canPlus/CanPlus.h"
 
-static void odHb0(uint8_t d[8])  { odriveCan.onHeartbeat(0, d); }
-static void odEnc0(uint8_t d[8]) { odriveCan.onFeedbackPosVel(0, d); }
-static void odHb1(uint8_t d[8])  { odriveCan.onHeartbeat(1, d); }
-static void odEnc1(uint8_t d[8]) { odriveCan.onFeedbackPosVel(1, d); }
-static void odVer0(uint8_t d[8]) { odriveCan.onGetVersion(0, d); }
-static void odVer1(uint8_t d[8]) { odriveCan.onGetVersion(1, d); }
+static void odHb0(uint8_t d[8], uint8_t len)  { odriveCan.onHeartbeat(0, d, len); }
+static void odEnc0(uint8_t d[8], uint8_t len) { odriveCan.onFeedbackPosVel(0, d, len); }
+static void odHb1(uint8_t d[8], uint8_t len)  { odriveCan.onHeartbeat(1, d, len); }
+static void odEnc1(uint8_t d[8], uint8_t len) { odriveCan.onFeedbackPosVel(1, d, len); }
+static void odVer0(uint8_t d[8], uint8_t len) { odriveCan.onGetVersion(0, d, len); }
+static void odVer1(uint8_t d[8], uint8_t len) { odriveCan.onGetVersion(1, d, len); }
 
 bool ODriveCanPlus::init(uint8_t node) {
-  if (!canPlus.ready) return false;
-  switch (node) {
-    case 0:
-      canPlus.callbackRegisterId(makeId(0, CMD_HEARTBEAT), odHb0);
-      canPlus.callbackRegisterId(makeId(0, CMD_GET_ENCODER_EST), odEnc0);
-      canPlus.callbackRegisterId(makeId(0, CMD_GET_VERSION), odVer0);
-      return true;
-    case 1:
-      canPlus.callbackRegisterId(makeId(1, CMD_HEARTBEAT), odHb1);
-      canPlus.callbackRegisterId(makeId(1, CMD_GET_ENCODER_EST), odEnc1);
-      canPlus.callbackRegisterId(makeId(1, CMD_GET_VERSION), odVer1);
-      return true;
-    default:
-      return false;
+  if (!canPlus.ready || node >= MaxNodes) return false;
+
+  const uint8_t commands[] = {CMD_HEARTBEAT, CMD_GET_ENCODER_EST, CMD_GET_VERSION};
+  void (*callbacks[])(uint8_t[8], uint8_t) = {
+    node == 0 ? odHb0 : odHb1,
+    node == 0 ? odEnc0 : odEnc1,
+    node == 0 ? odVer0 : odVer1
+  };
+  for (uint8_t i = 0; i < 3; i++) {
+    const uint8_t bit = (uint8_t)(1U << i);
+    if (registeredCallbacks_[node] & bit) continue;
+    // A later registration or motor startup step may fail. Retry only the
+    // missing callbacks rather than consuming more entries for this node.
+    if (!canPlus.callbackRegisterId(makeId(node, commands[i]), callbacks[i])) return false;
+    registeredCallbacks_[node] |= bit;
   }
+  return true;
 }
 
 bool ODriveCanPlus::getVersionSnapshot(uint8_t node,

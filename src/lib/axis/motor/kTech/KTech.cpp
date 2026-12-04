@@ -19,15 +19,15 @@ IRAM_ATTR void moveKTechMotorAxis7() { ktechMotorInstance[6]->move(); }
 IRAM_ATTR void moveKTechMotorAxis8() { ktechMotorInstance[7]->move(); }
 IRAM_ATTR void moveKTechMotorAxis9() { ktechMotorInstance[8]->move(); }
 
-void statusKTechMotorAxis1(uint8_t data[8]) { ktechMotorInstance[0]->requestStatusCallback(data); }
-void statusKTechMotorAxis2(uint8_t data[8]) { ktechMotorInstance[1]->requestStatusCallback(data); }
-void statusKTechMotorAxis3(uint8_t data[8]) { ktechMotorInstance[2]->requestStatusCallback(data); }
-void statusKTechMotorAxis4(uint8_t data[8]) { ktechMotorInstance[3]->requestStatusCallback(data); }
-void statusKTechMotorAxis5(uint8_t data[8]) { ktechMotorInstance[4]->requestStatusCallback(data); }
-void statusKTechMotorAxis6(uint8_t data[8]) { ktechMotorInstance[5]->requestStatusCallback(data); }
-void statusKTechMotorAxis7(uint8_t data[8]) { ktechMotorInstance[6]->requestStatusCallback(data); }
-void statusKTechMotorAxis8(uint8_t data[8]) { ktechMotorInstance[7]->requestStatusCallback(data); }
-void statusKTechMotorAxis9(uint8_t data[8]) { ktechMotorInstance[8]->requestStatusCallback(data); }
+void statusKTechMotorAxis1(uint8_t data[8], uint8_t len) { ktechMotorInstance[0]->requestStatusCallback(data, len); }
+void statusKTechMotorAxis2(uint8_t data[8], uint8_t len) { ktechMotorInstance[1]->requestStatusCallback(data, len); }
+void statusKTechMotorAxis3(uint8_t data[8], uint8_t len) { ktechMotorInstance[2]->requestStatusCallback(data, len); }
+void statusKTechMotorAxis4(uint8_t data[8], uint8_t len) { ktechMotorInstance[3]->requestStatusCallback(data, len); }
+void statusKTechMotorAxis5(uint8_t data[8], uint8_t len) { ktechMotorInstance[4]->requestStatusCallback(data, len); }
+void statusKTechMotorAxis6(uint8_t data[8], uint8_t len) { ktechMotorInstance[5]->requestStatusCallback(data, len); }
+void statusKTechMotorAxis7(uint8_t data[8], uint8_t len) { ktechMotorInstance[6]->requestStatusCallback(data, len); }
+void statusKTechMotorAxis8(uint8_t data[8], uint8_t len) { ktechMotorInstance[7]->requestStatusCallback(data, len); }
+void statusKTechMotorAxis9(uint8_t data[8], uint8_t len) { ktechMotorInstance[8]->requestStatusCallback(data, len); }
 
 // constructor
 KTechMotor::KTechMotor(uint8_t axisNumber, int8_t reverse, const KTechDriverSettings *Settings, bool useFastHardwareTimers)
@@ -36,7 +36,7 @@ KTechMotor::KTechMotor(uint8_t axisNumber, int8_t reverse, const KTechDriverSett
 
   driverType = ODRIVER;
 
-  strcpy(axisPrefix, " Axis_KTech, ";
+  sstrcpy(axisPrefix, " Axis_KTech, ");
   axisPrefix[5] = '0' + axisNumber;
 
   // the motor CAN ID is the axis number!
@@ -63,6 +63,7 @@ KTechMotor::KTechMotor(uint8_t axisNumber, int8_t reverse, const KTechDriverSett
 }
 
 bool KTechMotor::init() {
+  if (ready) return true;
   if (!Motor::init()) return false;
 
   if (!canPlus.ready) {
@@ -98,16 +99,28 @@ bool KTechMotor::init() {
 
   // get ready for status messages
   if (statusMode == ON) {
+    void (*statusCallback)(uint8_t[8], uint8_t) = nullptr;
     switch (this->axisNumber) {
-      case 1: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechMotorAxis1); break;
-      case 2: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechMotorAxis2); break;
-      case 3: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechMotorAxis3); break;
-      case 4: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechMotorAxis4); break;
-      case 5: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechMotorAxis5); break;
-      case 6: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechMotorAxis6); break;
-      case 7: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechMotorAxis7); break;
-      case 8: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechMotorAxis8); break;
-      case 9: canPlus.callbackRegisterMessage(canID, 0x9a, statusKTechMotorAxis9); break;
+      case 1: statusCallback = statusKTechMotorAxis1; break;
+      case 2: statusCallback = statusKTechMotorAxis2; break;
+      case 3: statusCallback = statusKTechMotorAxis3; break;
+      case 4: statusCallback = statusKTechMotorAxis4; break;
+      case 5: statusCallback = statusKTechMotorAxis5; break;
+      case 6: statusCallback = statusKTechMotorAxis6; break;
+      case 7: statusCallback = statusKTechMotorAxis7; break;
+      case 8: statusCallback = statusKTechMotorAxis8; break;
+      case 9: statusCallback = statusKTechMotorAxis9; break;
+    }
+
+    // Preserve successful registrations if a later startup step needs a retry.
+    if (statusCallback && !statusCallbackRegistered)
+      statusCallbackRegistered = canPlus.callbackRegisterMessage(canID, 0x9a, statusCallback);
+    if (!statusCallbackRegistered) {
+      DF("ERR:"); D(axisPrefix); DLF("status callback registration failed!");
+      tasks.remove(taskHandle);
+      taskHandle = 0;
+      ready = false;
+      return false;
     }
   }
 
@@ -126,7 +139,7 @@ void KTechMotor::setReverse(int8_t state) {
 
 // sets motor enable on/off (if possible)
 void KTechMotor::enable(bool state) {
-  if (!ready || state == enabled) return;
+  if (!ready || (state && (enabled || disablePending))) return;
 
   if (!state) enabled = false;
 
@@ -138,13 +151,18 @@ void KTechMotor::enable(bool state) {
   // best-effort command (no ACK assumed)
   if (state) {
     static const uint8_t cmdOn[]  = "\x88\x00\x00\x00\x00\x00\x00\x00";
-    canPlus.writePacket(canID, cmdOn, 8);
-    enabled = true;   // open window only if we intend to be enabled
+    enabled = canPlus.writePacket(canID, cmdOn, 8) == 1;
+    if (!enabled) status.fault = true;
   } else {
-    static const uint8_t cmdOff[] = "\x80\x00\x00\x00\x00\x00\x00\x00";
-    canPlus.writePacket(canID, cmdOff, 8);
-    // enabled already false
+    requestDisable();
   }
+}
+
+void KTechMotor::requestDisable() {
+  // Stop commands bypass normal position/query pacing and never yield.
+  static const uint8_t cmdOff[] = "\x80\x00\x00\x00\x00\x00\x00\x00";
+  disablePending = canPlus.writePacket(canID, cmdOff, 8) != 1;
+  if (disablePending) status.fault = true;
 }
 
 void KTechMotor::setInstrumentCoordinateSteps(long value) {
@@ -160,13 +178,14 @@ void KTechMotor::resetPositionSteps(long value) {
   canPlus.beginPacket(canID);
   canPlus.write(cmd, 4);
   canPlus.write((uint8_t*)&value, 4);
-  canPlus.endPacket();
+  if (!canPlus.endPacket()) {
+    // Keep local and driver coordinates aligned if the reset was not queued.
+    status.fault = true;
+    enable(false);
+    return;
+  }
 
-  noInterrupts();
-  motorSteps    = value;
-  targetSteps   = value;
-  backlashSteps = 0;
-  interrupts();
+  Motor::resetPositionSteps(value);
 }
 
 // set frequency (+/-) in steps per second negative frequencies move reverse in direction (0 stops motion)
@@ -237,22 +256,29 @@ void KTechMotor::setSlewing(bool state) {
 
 // updates PID and sets ktech position
 void KTechMotor::poll() {
+  if (!ready) return;
+
+  // Retry a failed stop before sending any more queries or motion commands.
+  if (disablePending) {
+    requestDisable();
+    return;
+  }
+
   const unsigned long now = millis();
+
+  // hard faults on loss of comms during motion
+  if (statusMode == ON && enabled) {
+    if (!hasHeartbeat(KTECH_STATUS_MS * 4U) || status.fault) {
+      status.fault = true;
+      enable(false);
+      return;
+    }
+  }
 
   if (statusMode == ON && (now - lastStatusRequestTime) >= KTECH_STATUS_MS) {
     lastStatusRequestTime = now;
     static const uint8_t cmd[] = "\x9a\x00\x00\x00\x00\x00\x00\x00";
     canPlus.writePacket(canID, cmd, 8);
-  }
-
-  // hard faults on loss of comms during motion
-  if (statusMode == ON) {
-    if (!hasHeartbeat(KTECH_STATUS_MS * 4U) || status.fault) {
-      enabled = false;
-      stopSyntheticMotion();
-      resetToTrackingBaseline();
-      return;
-    }
   }
 
   if (!enabled) return;
@@ -274,8 +300,7 @@ void KTechMotor::poll() {
     canPlus.beginPacket(canID);
     canPlus.write(cmd, 4);
     canPlus.write((uint8_t*)&target, 4);
-    canPlus.endPacket();
-    lastTarget = target;
+    if (canPlus.endPacket()) lastTarget = target;
   }
 }
 
@@ -294,8 +319,6 @@ void KTechMotor::resetToTrackingBaseline() {
   noInterrupts();
   step = 0;
   absStep = 0;
-  inBacklash = false;
-  backlashSteps = 0;
   interrupts();
 
   currentFrequency = 0.0F;
@@ -312,7 +335,7 @@ IRAM_ATTR void KTechMotor::move() {
 
   if (motorSteps > targetSteps) {
     if (backlashSteps > 0) {
-      backlashSteps -= absStep;
+      if (backlashSteps <= absStep) backlashSteps = 0; else backlashSteps -= absStep;
       inBacklash = backlashSteps > 0;
     } else {
       motorSteps -= absStep;
@@ -322,7 +345,7 @@ IRAM_ATTR void KTechMotor::move() {
 
   if (motorSteps < targetSteps || inBacklash) {
     if (backlashSteps < backlashAmountSteps) {
-      backlashSteps += absStep;
+      if (backlashAmountSteps - backlashSteps <= absStep) backlashSteps = backlashAmountSteps; else backlashSteps += absStep;
       inBacklash = backlashSteps < backlashAmountSteps;
     } else {
       motorSteps += absStep;
@@ -347,8 +370,8 @@ void KTechMotor::updateStatus() {
 }
 
 // update the associated driver status from CAN
-void KTechMotor::requestStatusCallback(uint8_t data[8]) {
-  if (statusMode == OFF) return;
+void KTechMotor::requestStatusCallback(uint8_t data[8], uint8_t len) {
+  if (statusMode == OFF || len < 8) return;
 
   uint8_t errorState = data[7];
   status.outputA.shortToGround  = false;

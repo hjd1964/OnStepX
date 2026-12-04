@@ -22,15 +22,15 @@ IRAM_ATTR void moveMksAxis8() { mksMotorInstance[7]->move(); }
 IRAM_ATTR void moveMksAxis9() { mksMotorInstance[8]->move(); }
 
 // Status callbacks (0xF1 and 0x3E both funnel into requestStatusCallback)
-static void statusMksAxis1(uint8_t data[8]) { if (mksMotorInstance[0]) mksMotorInstance[0]->requestStatusCallback(data); }
-static void statusMksAxis2(uint8_t data[8]) { if (mksMotorInstance[1]) mksMotorInstance[1]->requestStatusCallback(data); }
-static void statusMksAxis3(uint8_t data[8]) { if (mksMotorInstance[2]) mksMotorInstance[2]->requestStatusCallback(data); }
-static void statusMksAxis4(uint8_t data[8]) { if (mksMotorInstance[3]) mksMotorInstance[3]->requestStatusCallback(data); }
-static void statusMksAxis5(uint8_t data[8]) { if (mksMotorInstance[4]) mksMotorInstance[4]->requestStatusCallback(data); }
-static void statusMksAxis6(uint8_t data[8]) { if (mksMotorInstance[5]) mksMotorInstance[5]->requestStatusCallback(data); }
-static void statusMksAxis7(uint8_t data[8]) { if (mksMotorInstance[6]) mksMotorInstance[6]->requestStatusCallback(data); }
-static void statusMksAxis8(uint8_t data[8]) { if (mksMotorInstance[7]) mksMotorInstance[7]->requestStatusCallback(data); }
-static void statusMksAxis9(uint8_t data[8]) { if (mksMotorInstance[8]) mksMotorInstance[8]->requestStatusCallback(data); }
+static void statusMksAxis1(uint8_t data[8], uint8_t len) { if (mksMotorInstance[0]) mksMotorInstance[0]->requestStatusCallback(data, len); }
+static void statusMksAxis2(uint8_t data[8], uint8_t len) { if (mksMotorInstance[1]) mksMotorInstance[1]->requestStatusCallback(data, len); }
+static void statusMksAxis3(uint8_t data[8], uint8_t len) { if (mksMotorInstance[2]) mksMotorInstance[2]->requestStatusCallback(data, len); }
+static void statusMksAxis4(uint8_t data[8], uint8_t len) { if (mksMotorInstance[3]) mksMotorInstance[3]->requestStatusCallback(data, len); }
+static void statusMksAxis5(uint8_t data[8], uint8_t len) { if (mksMotorInstance[4]) mksMotorInstance[4]->requestStatusCallback(data, len); }
+static void statusMksAxis6(uint8_t data[8], uint8_t len) { if (mksMotorInstance[5]) mksMotorInstance[5]->requestStatusCallback(data, len); }
+static void statusMksAxis7(uint8_t data[8], uint8_t len) { if (mksMotorInstance[6]) mksMotorInstance[6]->requestStatusCallback(data, len); }
+static void statusMksAxis8(uint8_t data[8], uint8_t len) { if (mksMotorInstance[7]) mksMotorInstance[7]->requestStatusCallback(data, len); }
+static void statusMksAxis9(uint8_t data[8], uint8_t len) { if (mksMotorInstance[8]) mksMotorInstance[8]->requestStatusCallback(data, len); }
 
 Mks42DMotor::Mks42DMotor(uint8_t axisNumber,
                          int8_t reverse,
@@ -80,6 +80,7 @@ Mks42DMotor::Mks42DMotor(uint8_t axisNumber,
 }
 
 bool Mks42DMotor::init() {
+  if (ready) return true;
   if (!Motor::init()) return false;
 
   if (!canPlus.ready) {
@@ -116,48 +117,35 @@ bool Mks42DMotor::init() {
 
   // Always-on heartbeat + protect polling (RX callbacks)
   if (statusMode == ON) {
+    void (*statusCallback)(uint8_t[8], uint8_t) = nullptr;
     switch (axisNumber) {
-      case 1:
-        canPlus.callbackRegisterMessage(canID, 0xF1, statusMksAxis1);
-        canPlus.callbackRegisterMessage(canID, 0x3E, statusMksAxis1);
-        break;
-      case 2:
-        canPlus.callbackRegisterMessage(canID, 0xF1, statusMksAxis2);
-        canPlus.callbackRegisterMessage(canID, 0x3E, statusMksAxis2);
-        break;
-      case 3:
-        canPlus.callbackRegisterMessage(canID, 0xF1, statusMksAxis3);
-        canPlus.callbackRegisterMessage(canID, 0x3E, statusMksAxis3);
-        break;
-      case 4:
-        canPlus.callbackRegisterMessage(canID, 0xF1, statusMksAxis4);
-        canPlus.callbackRegisterMessage(canID, 0x3E, statusMksAxis4);
-        break;
-      case 5:
-        canPlus.callbackRegisterMessage(canID, 0xF1, statusMksAxis5);
-        canPlus.callbackRegisterMessage(canID, 0x3E, statusMksAxis5);
-        break;
-      case 6:
-        canPlus.callbackRegisterMessage(canID, 0xF1, statusMksAxis6);
-        canPlus.callbackRegisterMessage(canID, 0x3E, statusMksAxis6);
-        break;
-      case 7:
-        canPlus.callbackRegisterMessage(canID, 0xF1, statusMksAxis7);
-        canPlus.callbackRegisterMessage(canID, 0x3E, statusMksAxis7);
-        break;
-      case 8:
-        canPlus.callbackRegisterMessage(canID, 0xF1, statusMksAxis8);
-        canPlus.callbackRegisterMessage(canID, 0x3E, statusMksAxis8);
-        break;
-      case 9:
-        canPlus.callbackRegisterMessage(canID, 0xF1, statusMksAxis9);
-        canPlus.callbackRegisterMessage(canID, 0x3E, statusMksAxis9);
-        break;
+      case 1: statusCallback = statusMksAxis1; break;
+      case 2: statusCallback = statusMksAxis2; break;
+      case 3: statusCallback = statusMksAxis3; break;
+      case 4: statusCallback = statusMksAxis4; break;
+      case 5: statusCallback = statusMksAxis5; break;
+      case 6: statusCallback = statusMksAxis6; break;
+      case 7: statusCallback = statusMksAxis7; break;
+      case 8: statusCallback = statusMksAxis8; break;
+      case 9: statusCallback = statusMksAxis9; break;
+    }
+
+    // Preserve successful registrations if a later startup step needs a retry.
+    if (statusCallback && !statusCallbackRegistered)
+      statusCallbackRegistered = canPlus.callbackRegisterMessage(canID, 0xF1, statusCallback);
+    if (statusCallbackRegistered && !protectCallbackRegistered)
+      protectCallbackRegistered = canPlus.callbackRegisterMessage(canID, 0x3E, statusCallback);
+    if (!statusCallbackRegistered || !protectCallbackRegistered) {
+      DF("ERR:"); D(axisPrefix); DLF("status callback registration failed!");
+      tasks.remove(taskHandle);
+      taskHandle = 0;
+      ready = false;
+      return false;
     }
 
     statusValid = false;
     protectActive = false;
-    status.fault = false;
+    status.fault = disablePending;
     lastStatusUpdateTime = 0;
     lastStatusRequestTime = 0;
     lastProtectRequestTime = 0;
@@ -181,7 +169,7 @@ void Mks42DMotor::setReverse(bool state) {
 }
 
 void Mks42DMotor::enable(bool state) {
-  if (!ready || state == enabled) return;
+  if (!ready || (state && (enabled || disablePending))) return;
 
   if (!state) enabled = false;
 
@@ -190,18 +178,23 @@ void Mks42DMotor::enable(bool state) {
 
   VF("MSG:"); V(axisPrefix); VF("driver powered "); VLF(state ? "up" : "down");
 
-  canPlus.txWait();
-  sendF3(state);
-
-  if (state) {
-    enabled = true;
-    lastEnableTime = millis();
-
-    // clear latched faults on enable attempt (simple policy for v1)
-    status.fault = false;
-    protectActive = false;
-    // statusValid remains as-is; always-on polling will refresh it soon
+  // A disable must reach the drive even if it is already disabled locally.
+  if (!state) {
+    requestDisable();
+    return;
   }
+  if (!sendF3(true)) {
+    status.fault = true;
+    return;
+  }
+
+  enabled = true;
+  lastEnableTime = millis();
+
+  // clear latched faults on enable attempt (simple policy for v1)
+  status.fault = false;
+  protectActive = false;
+  // statusValid remains as-is; always-on polling will refresh it soon
 
   // force next poll() to send target
   lastTarget = LONG_MIN;
@@ -277,22 +270,28 @@ void Mks42DMotor::setSlewing(bool state) {
 
 // ---- CAN helpers ----
 
-inline void Mks42DMotor::sendWithCrc(const uint8_t *payload, size_t n) {
-  if (!payload || n < 1 || n > 7) return;
+inline bool Mks42DMotor::sendWithCrc(const uint8_t *payload, size_t n) {
+  if (!payload || n < 1 || n > 7) return false;
 
   uint8_t buf[8] = {0};
   memcpy(buf, payload, n);
   buf[n] = crc8((uint16_t)canID, buf, n);
 
-  canPlus.writePacket(canID, buf, n + 1);
+  return canPlus.writePacket(canID, buf, n + 1) == 1;
 }
 
-inline void Mks42DMotor::sendF3(bool en) {
+inline bool Mks42DMotor::sendF3(bool en) {
   const uint8_t p[2] = { 0xF3, (uint8_t)(en ? 1 : 0) };
-  sendWithCrc(p, 2);
+  return sendWithCrc(p, 2);
 }
 
-inline void Mks42DMotor::sendFE(int32_t pos, uint16_t speed) {
+void Mks42DMotor::requestDisable() {
+  // Stop commands bypass normal position/query pacing and never yield.
+  disablePending = !sendF3(false);
+  if (disablePending) status.fault = true;
+}
+
+inline bool Mks42DMotor::sendFE(int32_t pos, uint16_t speed) {
   const int32_t p = clamp24(pos);
   const uint32_t u = (uint32_t)p & 0x00FFFFFFUL; // signed 24-bit in low 24 bits
 
@@ -306,16 +305,16 @@ inline void Mks42DMotor::sendFE(int32_t pos, uint16_t speed) {
     (uint8_t)((u >>  0) & 0xFF),
   };
 
-  sendWithCrc(payload, 7);
+  return sendWithCrc(payload, 7);
 }
 
 // Always-on polling commands
-inline void Mks42DMotor::sendF1() { const uint8_t p[1] = { 0xF1 }; sendWithCrc(p, 1); }
-inline void Mks42DMotor::send3E() { const uint8_t p[1] = { 0x3E }; sendWithCrc(p, 1); }
+inline bool Mks42DMotor::sendF1() { const uint8_t p[1] = { 0xF1 }; return sendWithCrc(p, 1); }
+inline bool Mks42DMotor::send3E() { const uint8_t p[1] = { 0x3E }; return sendWithCrc(p, 1); }
 
 // RX: treat 0xF1 and 0x3E as heartbeat sources; latch fault on protect active.
-void Mks42DMotor::requestStatusCallback(uint8_t data[8]) {
-  if (statusMode == OFF) return;
+void Mks42DMotor::requestStatusCallback(uint8_t data[8], uint8_t len) {
+  if (statusMode == OFF || len < 2) return;
 
   const uint8_t code = data[0];
   if (code != 0xF1 && code != 0x3E) return;
@@ -345,20 +344,16 @@ bool Mks42DMotor::hasHeartbeat(uint32_t maxAgeMs) const {
 void Mks42DMotor::poll() {
   if (!ready) return;
 
+  // Retry a failed stop before sending any more queries or motion commands.
+  if (disablePending) {
+    requestDisable();
+    return;
+  }
+
   const unsigned long now = millis();
 
   // Always-on heartbeat + protect polling
   if (statusMode == ON) {
-    if ((now - lastStatusRequestTime) >= MKS_STATUS_MS) {
-      lastStatusRequestTime = now;
-      if (canPlus.txTryLock()) sendF1(); // best-effort, non-blocking
-    }
-
-    if ((now - lastProtectRequestTime) >= MKS_PROTECT_MS) {
-      lastProtectRequestTime = now;
-      if (canPlus.txTryLock()) send3E(); // best-effort, non-blocking
-    }
-
     // Hard faults only when enabled, with grace window after enabling
     if (enabled) {
       const bool inGrace = (now - lastEnableTime) < (unsigned long)MKS_HEARTBEAT_GRACE_MS;
@@ -366,11 +361,19 @@ void Mks42DMotor::poll() {
       const bool ok = statusValid ? hasHeartbeat(MKS_STATUS_MS * 4U) : inGrace;
 
       if (!ok || status.fault) {
-        enabled = false;
-        stopSyntheticMotion();
-        resetToTrackingBaseline();
+        status.fault = true;
+        enable(false);
         return;
       }
+    }
+
+    // Protection gets the first slot when both queries are due. A denied slot
+    // or failed write leaves the query due for the next poll.
+    if ((now - lastProtectRequestTime) >= MKS_PROTECT_MS && canPlus.txTryLock()) {
+      if (send3E()) lastProtectRequestTime = now;
+    }
+    if ((now - lastStatusRequestTime) >= MKS_STATUS_MS && canPlus.txTryLock()) {
+      if (sendF1()) lastStatusRequestTime = now;
     }
   }
 
@@ -396,9 +399,7 @@ void Mks42DMotor::poll() {
 
   if (!canPlus.txTryLock()) return;
 
-  sendFE(pos, spd);
-
-  lastTarget = (long)pos;
+  if (sendFE(pos, spd)) lastTarget = (long)pos;
 }
 
 void Mks42DMotor::stopSyntheticMotion() {
@@ -416,8 +417,6 @@ void Mks42DMotor::resetToTrackingBaseline() {
   noInterrupts();
   step = 0;
   absStep = 0;
-  inBacklash = false;
-  backlashSteps = 0;
   interrupts();
 
   currentFrequency = 0.0F;
@@ -434,7 +433,7 @@ IRAM_ATTR void Mks42DMotor::move() {
 
   if (motorSteps > targetSteps) {
     if (backlashSteps > 0) {
-      backlashSteps -= absStep;
+      if (backlashSteps <= absStep) backlashSteps = 0; else backlashSteps -= absStep;
       inBacklash = backlashSteps > 0;
     } else {
       motorSteps -= absStep;
@@ -442,7 +441,7 @@ IRAM_ATTR void Mks42DMotor::move() {
     }
   } else if (motorSteps < targetSteps || inBacklash) {
     if (backlashSteps < backlashAmountSteps) {
-      backlashSteps += absStep;
+      if (backlashAmountSteps - backlashSteps <= absStep) backlashSteps = backlashAmountSteps; else backlashSteps += absStep;
       inBacklash = backlashSteps < backlashAmountSteps;
     } else {
       motorSteps += absStep;

@@ -74,12 +74,13 @@ class KTechMotor : public Motor {
     void updateStatus();
 
     // update the associated driver status from CAN
-    void requestStatusCallback(uint8_t data[8]);
+    void requestStatusCallback(uint8_t data[8], uint8_t len);
 
     // get the motor name
     const char* name() { return "KTECH"; }
 
   private:
+    void requestDisable();
     void stopSyntheticMotion();
     void resetToTrackingBaseline();
 
@@ -91,6 +92,7 @@ class KTechMotor : public Motor {
     bool statusValid = false;
 
     uint8_t taskHandle = 0;
+    bool statusCallbackRegistered = false;
 
     int  stepSize = 1;                  // step size
     volatile bool takeStep = false;     // should we take a step
@@ -107,6 +109,7 @@ class KTechMotor : public Motor {
     bool useFastHardwareTimers = true;
 
     bool isSlewing = false;
+    bool disablePending = false;
 
     int16_t statusMode = OFF;
     DriverStatus status = { false, {false, false}, {false, false}, false, false, false, false };

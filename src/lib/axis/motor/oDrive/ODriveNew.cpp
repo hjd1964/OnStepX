@@ -50,12 +50,12 @@ ODriveMotor::ODriveMotor(uint8_t axisNumber, int8_t reverse, const ODriveDriverS
 }
 
 bool ODriveMotor::init() {
+  if (ready) return true;
   if (!Motor::init()) return false;
 
   // reset the ODrive(s) via h/w pin
   if (axisNumber == 1) {
-    pinModeEx(ODRIVE_RST_PIN, OUTPUT);
-    digitalWriteEx(ODRIVE_RST_PIN, LOW);
+    pinModeEx2(ODRIVE_RST_PIN, OUTPUT, LOW);
     tasks.yield(10);
     digitalWriteEx(ODRIVE_RST_PIN, HIGH);
 
@@ -175,6 +175,7 @@ void ODriveMotor::enable(bool state) {
     return;
   }
 
+  enableHeartbeatMs = odriveCan.lastHeartbeatMs(oDriveNode);
   if (!odriveCan.setAxisState(oDriveNode, ODriveCanPlus::STATE_CLOSED_LOOP_CONTROL)) {
     faultStop();
     return;
@@ -347,8 +348,9 @@ void ODriveMotor::poll() {
       return;
     }
 
-    // commit when we observe the desired steady state
-    if (st == ODriveCanPlus::STATE_CLOSED_LOOP_CONTROL) {
+    // A cached closed-loop state from before the request is not confirmation.
+    if (st == ODriveCanPlus::STATE_CLOSED_LOOP_CONTROL &&
+        odriveCan.lastHeartbeatMs(oDriveNode) != enableHeartbeatMs) {
       enabled = true;
       enablePending = false;
       status.fault = false;
@@ -431,8 +433,6 @@ void ODriveMotor::resetToTrackingBaseline() {
   noInterrupts();
   step = 0;
   absStep = 0;
-  inBacklash = false;
-  backlashSteps = 0;
   interrupts();
 
   currentFrequency = 0.0F;
@@ -447,7 +447,7 @@ IRAM_ATTR void ODriveMotor::move() {
 
   if (motorSteps > targetSteps) {
     if (backlashSteps > 0) {
-      backlashSteps -= absStep;
+      if (backlashSteps <= absStep) backlashSteps = 0; else backlashSteps -= absStep;
       inBacklash = backlashSteps > 0;
     } else {
       motorSteps -= absStep;
@@ -457,7 +457,7 @@ IRAM_ATTR void ODriveMotor::move() {
 
   if (motorSteps < targetSteps || inBacklash) {
     if (backlashSteps < backlashAmountSteps) {
-      backlashSteps += absStep;
+      if (backlashAmountSteps - backlashSteps <= absStep) backlashSteps = backlashAmountSteps; else backlashSteps += absStep;
       inBacklash = backlashSteps < backlashAmountSteps;
     } else {
       motorSteps += absStep;

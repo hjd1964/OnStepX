@@ -133,6 +133,7 @@ class ODriveMotor : public Motor {
     bool enablePending = false;
     bool enableTarget = false;
     uint32_t enableDeadlineMs = 0;
+    uint32_t enableHeartbeatMs = 0;
     uint32_t idleHeartbeatMs = 0;
     bool isSlewing = false;
     bool homeSet = false;               // absolute encoder Home index established at startup

@@ -92,7 +92,7 @@ class Mks42DMotor : public Motor {
     DriverStatus getDriverStatus() { return ready ? status : errorStatus; }
 
     // RX callback (wired via CanPlus callbackRegisterMessage)
-    void requestStatusCallback(uint8_t data[8]);
+    void requestStatusCallback(uint8_t data[8], uint8_t len);
 
   private:
     static inline uint8_t crc8(uint16_t id11, const uint8_t *data, size_t n) {
@@ -129,14 +129,15 @@ class Mks42DMotor : public Motor {
       return (uint16_t)lroundf(sF);
     }
 
-    inline void sendWithCrc(const uint8_t *payload, size_t n); // n<=7
-    inline void sendF3(bool en);
-    inline void sendFE(int32_t pos, uint16_t speed);
+    inline bool sendWithCrc(const uint8_t *payload, size_t n); // n<=7
+    inline bool sendF3(bool en);
+    inline bool sendFE(int32_t pos, uint16_t speed);
 
     // Always-on polling helpers
-    inline void sendF1();   // queryStatus (0xF1)
-    inline void send3E();   // readProtectState (0x3E)
+    inline bool sendF1();   // queryStatus (0xF1)
+    inline bool send3E();   // readProtectState (0x3E)
 
+    void requestDisable();
     void stopSyntheticMotion();
     void resetToTrackingBaseline();
 
@@ -147,6 +148,8 @@ class Mks42DMotor : public Motor {
     int8_t  statusMode = OFF;
 
     uint8_t taskHandle = 0;
+    bool statusCallbackRegistered = false;
+    bool protectCallbackRegistered = false;
 
     int  stepSize = 1;
     float currentFrequency = 0.0F;
@@ -159,6 +162,7 @@ class Mks42DMotor : public Motor {
 
     bool useFastHardwareTimers = true;
     bool isSlewing = false;
+    bool disablePending = false;
 
     long lastTarget = LONG_MIN;
 
