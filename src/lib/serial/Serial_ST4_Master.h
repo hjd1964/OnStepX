@@ -54,6 +54,15 @@ class SerialST4Master : public Stream {
   private:
     bool trans(char *data_in);
 
+    // Frame state belongs to this link and is reset by begin()/end().
+    bool reset = false;
+    unsigned long resetFinishTime = 0;
+    int index = 18;
+    uint8_t this_data_in = 0;
+    uint8_t r_parity = 0;
+    uint8_t this_data_out = 0;
+    uint8_t s_parity = 0;
+
     char xmit_buffer[256] = "";
     uint8_t xmit_head = 0;
     uint8_t xmit_tail = 0;

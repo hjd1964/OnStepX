@@ -6,6 +6,7 @@
 #if defined(SERIAL_ST4_SLAVE) && SERIAL_ST4_SLAVE == ON
 
 #include "../tasks/OnTask.h"
+#include "../gpioEx/GpioEx.h"
 
 // interval in milliseconds for generating the tone signal
 #define ST4_TONE_INTERVAL 40
@@ -23,6 +24,16 @@ IRAM_ATTR void dataClock() { SerialST4.poll(); }
 void SerialST4Slave::begin(long baudRate = 9600) {
   if (isActive) return;
 
+  index = 9;
+  frame_error = false;
+  send_error = false;
+  recv_error = false;
+  s_parity = 0;
+  r_parity = 0;
+  data_in = 0;
+  data_out = 0;
+  lastTimeInMilliseconds = 0;
+  lastActivityCheckMs = 0;
   xmit_head = 0;
   xmit_tail = 0;
   xmit_buffer[0] = 0;
@@ -35,8 +46,8 @@ void SerialST4Slave::begin(long baudRate = 9600) {
   if (handle) {
     pinMode(ST4_CLOCK_PIN, INPUT_PULLUP);
     pinMode(ST4_DATA_IN_PIN, INPUT_PULLUP);
-    pinMode(ST4_TONE_PIN, OUTPUT);
-    pinMode(ST4_DATA_OUT_PIN, OUTPUT);
+    pinModeEx2(ST4_TONE_PIN, OUTPUT, LOW);
+    pinModeEx2(ST4_DATA_OUT_PIN, OUTPUT, LOW);
 
     if (!tasks.requestHardwareTimer(handle, 0)) { VLF("(no hardware timer!)"); } else { VLF("success"); }
     tasks.setPeriod(handle, ST4_TONE_INTERVAL);
@@ -79,12 +90,11 @@ void SerialST4Slave::paused(bool state) {
 bool SerialST4Slave::active() {
   if (!isActive) return false;
 
-  static unsigned long comp = 0;
   bool result = false;
   noInterrupts();
-  if (comp != lastTimeInMilliseconds) {
+  if (lastActivityCheckMs != lastTimeInMilliseconds) {
     result = true;
-    comp = lastTimeInMilliseconds;
+    lastActivityCheckMs = lastTimeInMilliseconds;
   }
   interrupts();
   return result;
@@ -92,31 +102,21 @@ bool SerialST4Slave::active() {
 
 size_t SerialST4Slave::write(uint8_t data) {
   if (!isActive) return 0;
+  // Zero means "no data" on the wire and terminates the transmit queue.
+  if (data == 0) return 0;
 
   // wait for room in buffer to become available or give up
   unsigned long t_start = millis();
   
-  uint8_t xh = xmit_head;
-  xh--;
-  while (xmit_tail == xh) {
+  while ((uint8_t)(xmit_tail + 1) == xmit_head) {
     if ((millis() - t_start) > _timeout) return 0;
   }
 
   // is this a control code command?  is the buffer not empty?
   if (data > 0 && data < 32 && xmit_buffer[xmit_head] != 0) {
     noInterrupts();
-    // insert the command into the buffer
-    uint8_t hd = xmit_head;
-    uint8_t hs = xmit_head;
-    hs--;
-    for (int i = 0; i < 254; i++) {
-      xmit_buffer[--hd] = xmit_buffer[--hs];
-      if (xmit_buffer[hs] == 0) break;
-    }
-    xmit_head++;
-    xmit_buffer[xmit_head] = data;
-    xmit_head--;
-    xmit_buffer[++xmit_tail] = 0;
+    // insert the control byte at the front of the queue
+    xmit_buffer[--xmit_head] = data;
     interrupts();
   } else {
     noInterrupts();
@@ -131,10 +131,10 @@ size_t SerialST4Slave::write(const uint8_t *data, size_t quantity) {
   if (!isActive) return 0;
 
   // fail if trying to write more than the buffer can hold
-  if ((int)quantity > 254) return 0;
+  if (quantity > 254) return 0;
 
-  for (int i = 0; i < (int)quantity; i++) { if (!write(data[i])) return 0; }
-  return 1;
+  for (size_t i = 0; i < quantity; i++) { if (!write(data[i])) return i; }
+  return quantity;
 }
 
 int SerialST4Slave::available(void) {
@@ -152,7 +152,7 @@ int SerialST4Slave::read(void) {
   if (!isActive) return -1;
 
   noInterrupts();
-  int c = recv_buffer[recv_head]; if (c != 0) recv_head++;
+  int c = (uint8_t)recv_buffer[recv_head]; if (c != 0) recv_head++;
   interrupts();
   if (c == 0) c = -1;
 
@@ -163,7 +163,7 @@ int SerialST4Slave::peek(void) {
   if (!isActive) return -1;
 
   noInterrupts();
-  int c = recv_buffer[recv_head];
+  int c = (uint8_t)recv_buffer[recv_head];
   interrupts();
   if (c == 0) c = -1;
 
@@ -185,13 +185,6 @@ void SerialST4Slave::flush(void) {
 IRAM_ATTR void SerialST4Slave::poll() {
   uint8_t clockState = digitalRead(ST4_CLOCK_PIN);
 
-  static int index = 9;
-
-  static bool frame_error = false;
-  static bool send_error = false;
-  static bool recv_error = false;
-  static uint8_t s_parity = 0;
-  static uint8_t r_parity = 0;
   uint8_t this_bit;
 
   unsigned long timeInMilliseconds = millis();
@@ -209,7 +202,7 @@ IRAM_ATTR void SerialST4Slave::poll() {
       if (!send_error) {
         data_out = SerialST4.xmit_buffer[SerialST4.xmit_head]; 
         if (data_out != 0) SerialST4.xmit_head++;
-      } else { DLF("WRN: SerialST4.poll(), send parity error"); }
+      } else { DLF("WRN: SerialST4.poll(), send retry requested"); }
 
       r_parity = 0;
       s_parity = 0;
@@ -240,6 +233,9 @@ IRAM_ATTR void SerialST4Slave::poll() {
     break;
     case -2: // recv parity bit (clock HIGH)
       if ((r_parity&1) != digitalRead(ST4_DATA_IN_PIN)) recv_error = true;
+      // Use the existing retry signal to hold data at the sender until room
+      // is available, rather than acknowledging a byte we would discard.
+      if (data_in != 0 && (uint8_t)(recv_tail + 1) == recv_head) recv_error = true;
     break;
     case -3: // send local parity check (clock LOW)
       digitalWrite(ST4_DATA_OUT_PIN, recv_error);
@@ -261,11 +257,11 @@ IRAM_ATTR void SerialST4Slave::poll() {
 //        }
 
         if (!recv_error) {
-          if (data_in != 0) {
+          if (data_in != 0 && (uint8_t)(recv_tail + 1) != recv_head) {
             SerialST4.recv_buffer[SerialST4.recv_tail] = (char)data_in; 
             SerialST4.recv_buffer[++SerialST4.recv_tail] = (char)0;
           }
-        } else { DLF("WRN: SerialST4.poll(), recv parity error"); }
+        } else { DLF("WRN: SerialST4.poll(), receive rejected"); }
 
       } else { DLF("WRN: SerialST4.poll(), frame/stop error"); }
 

@@ -22,9 +22,11 @@ char SerialST4Master::poll() {
   char c = 0;
   if (trans(&c)) {
     if (!recv_error) {
-      if (c >= (char)32) {
-        recv_buffer[recv_tail] = c;
-        recv_buffer[++recv_tail] = (char)0;
+      if ((uint8_t)c >= 32) {
+        if ((uint8_t)(recv_tail + 1) != recv_head) {
+          recv_buffer[recv_tail] = c;
+          recv_buffer[++recv_tail] = (char)0;
+        }
         return (char)0;
       } else return c;
     } else return (char)0;
@@ -32,17 +34,7 @@ char SerialST4Master::poll() {
 }
 
 bool SerialST4Master::trans(char *data_in) {
-  static bool reset = false;
-  static unsigned long resetFinishTime = 0;
-
-  static int index = 18;
-
   uint8_t this_bit;
-
-  static uint8_t this_data_in;
-  static uint8_t r_parity;
-  static uint8_t this_data_out;
-  static uint8_t s_parity;
 
   // force a reset of ST4 comms
   if (reset) {
@@ -96,6 +88,9 @@ bool SerialST4Master::trans(char *data_in) {
     case -2: // recv parity bit
       digitalWriteF(ST4_CLOCK_OUT_PIN, HIGH);
       if ((r_parity&1) != digitalReadF(ST4_DATA_IN_PIN)) recv_error = true;
+      // Ask the sender to retry if the byte cannot be buffered. Control codes
+      // bypass this queue and must still be accepted when it is full.
+      if (this_data_in >= 32 && (uint8_t)(recv_tail + 1) == recv_head) recv_error = true;
     break;
     case -3: // send local parity ck bit
       digitalWriteF(ST4_CLOCK_OUT_PIN, LOW);
@@ -127,8 +122,8 @@ bool SerialST4Master::trans(char *data_in) {
 
       *data_in = this_data_in;
 
-      if (send_error) { DLF("WRN: SerialST4.poll(), send parity error"); }
-      if (recv_error) { DLF("WRN: SerialST4.poll(), recv parity error"); }
+      if (send_error) { DLF("WRN: SerialST4.poll(), send retry requested"); }
+      if (recv_error) { DLF("WRN: SerialST4.poll(), receive rejected"); }
 
       index = 18;
       return true;
@@ -139,6 +134,16 @@ bool SerialST4Master::trans(char *data_in) {
 }
 
 void SerialST4Master::begin() {
+  reset = false;
+  resetFinishTime = 0;
+  index = 18;
+  this_data_in = 0;
+  this_data_out = 0;
+  r_parity = 0;
+  s_parity = 0;
+  frame_error = false;
+  send_error = false;
+  recv_error = false;
   xmit_head = 0;
   xmit_tail = 0;
   xmit_buffer[0] = 0;
@@ -153,19 +158,15 @@ void SerialST4Master::begin(long baud) {
 }
 
 void SerialST4Master::end() {
-  xmit_head = 0;
-  xmit_tail = 0;
-  xmit_buffer[0] = 0;
-  recv_head = 0;
-  recv_tail = 0;
-  recv_buffer[0] = 0;
+  begin();
 }
 
 size_t SerialST4Master::write(uint8_t data) {
+  // Zero means "no data" on the wire and terminates the transmit queue.
+  if (data == 0) return 0;
+
   unsigned long t_start = millis();
-  uint8_t xh = xmit_head;
-  xh--;
-  while (xmit_tail == xh) {
+  while ((uint8_t)(xmit_tail + 1) == xmit_head) {
     Y; // yield from the command channel at priority level 5 (lets poll() run)
     if ((millis() - t_start) > timeout) return 0;
   }
@@ -176,10 +177,10 @@ size_t SerialST4Master::write(uint8_t data) {
 
 size_t SerialST4Master::write(const uint8_t *data, size_t quantity) {
   // fail if trying to write more than the buffer can hold
-  if ((int)quantity > 254) return 0;
+  if (quantity > 254) return 0;
 
-  for (int i = 0; i < (int)quantity; i++) { if (!write(data[i])) return 0; }
-  return 1;
+  for (size_t i = 0; i < quantity; i++) { if (!write(data[i])) return i; }
+  return quantity;
 }
 
 int SerialST4Master::available(void) {
@@ -189,13 +190,13 @@ int SerialST4Master::available(void) {
 }
 
 int SerialST4Master::read(void) {
-  char c = recv_buffer[recv_head]; if (c != 0) recv_head++;
+  int c = (uint8_t)recv_buffer[recv_head]; if (c != 0) recv_head++;
   if (c == 0) c = -1;
   return c;
 }
 
 int SerialST4Master::peek(void) {
-  int c = recv_buffer[recv_head];
+  int c = (uint8_t)recv_buffer[recv_head];
   if (c == 0) c= -1;
 
   return c;
@@ -207,7 +208,7 @@ void SerialST4Master::flush(void) {
   do {
     Y; // yield from the command channel at priority level 5 (lets poll() run)
     c = xmit_buffer[xmit_head];
-  } while (c != 0 || (millis() - startMs < timeout));
+  } while (c != 0 && (millis() - startMs < timeout));
 }
 
 SerialST4Master serialST4;

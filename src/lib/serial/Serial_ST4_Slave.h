@@ -67,7 +67,15 @@ class SerialST4Slave : public Stream {
     volatile unsigned long lastTimeInMilliseconds = 0;
 
   private:
-    uint8_t recv_head = 0;
+    // Reset before attaching the clock interrupt on each startup.
+    int index = 9;
+    bool frame_error = false;
+    bool send_error = false;
+    bool recv_error = false;
+    uint8_t s_parity = 0;
+    uint8_t r_parity = 0;
+    unsigned long lastActivityCheckMs = 0;
+    volatile uint8_t recv_head = 0;
     volatile uint8_t data_in = 0;
     volatile uint8_t data_out = 0;
     long time_out = 500;
