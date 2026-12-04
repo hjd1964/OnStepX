@@ -35,7 +35,7 @@ Button::Button(int pin, int initState, int32_t trigger) {
     if (analogCompareValue - hysteresis < 0) {
       hysteresis = analogCompareValue;
       DF("WRN: Button::Button(), AnalogCompareValue - hysteresis for pin "); D(pin); DF(" is below analog range setting Hysteresis to "); DL(hysteresis);
-    } else
+    }
     if (analogCompareValue + hysteresis > ANALOG_BUTTON_RANGE) {
       hysteresis = ANALOG_BUTTON_RANGE - analogCompareValue;
       DF("WRN: Button::Button(), AnalogCompareValue + Hysteresis for pin "); D(pin); DF(" is above analog range setting Hysteresis to "); DL(hysteresis);
@@ -43,6 +43,9 @@ Button::Button(int pin, int initState, int32_t trigger) {
   }
 
   pinModeEx(pin, initState);
+  state = UP;
+  lastStableState = UP;
+  stableStartMs = millis();
 }
 
 void Button::poll() {
@@ -51,8 +54,14 @@ void Button::poll() {
     int analogValue = analog.read10(pin);
 
     if (isAnalogThreshold) {
-      if (DOWN == HIGH) { if (analogValue >= analogCompareValue + hysteresis) state = HIGH; else state = LOW; }
-      if (DOWN == LOW) { if (analogValue <= analogCompareValue - hysteresis) state = LOW; else state = HIGH; }
+      // Retain the previous physical level inside the hysteresis band.
+      if (DOWN == HIGH) {
+        if (analogValue >= analogCompareValue + hysteresis) state = DOWN;
+        else if (analogValue <= analogCompareValue - hysteresis) state = UP;
+      } else {
+        if (analogValue <= analogCompareValue - hysteresis) state = DOWN;
+        else if (analogValue >= analogCompareValue + hysteresis) state = UP;
+      }
     } else
 
     if (isAnalogValue) {
@@ -70,9 +79,9 @@ void Button::poll() {
   }
   if (stableMs > debounceMs) {
     if (lastStableState == UP && state == DOWN) {
-      static unsigned long lastPressTime = 0;
-      if (pressed && millis() - lastPressTime < 500) doublePressed = true;
+      if (hasLastPress && millis() - lastPressTime < 500) doublePressed = true;
       pressed = true;
+      hasLastPress = true;
       lastPressTime = millis();
     }
     lastStableState = state;

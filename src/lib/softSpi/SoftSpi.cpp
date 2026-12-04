@@ -22,13 +22,11 @@ bool SoftSpi::init(int16_t mosi, int16_t sck, int16_t cs, int16_t miso) {
 }
 
 void SoftSpi::begin() {
-  pinModeEx(cs, OUTPUT);
-  digitalWriteEx(cs, HIGH);
+  pinModeEx2(cs, OUTPUT, HIGH);
   delayMicroseconds(1);
-  pinMode(sck, OUTPUT);
-  digitalWriteF(sck, HIGH);
+  pinModeEx2(sck, OUTPUT, HIGH);
   pinModeEx(miso, INPUT_PULLUP);
-  pinMode(mosi, OUTPUT);
+  pinModeEx2(mosi, OUTPUT, LOW);
   delayMicroseconds(1);
   digitalWriteEx(cs, LOW);
   delayMicroseconds(1);

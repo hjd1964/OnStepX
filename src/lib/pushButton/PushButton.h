@@ -13,7 +13,7 @@ class Button {
     // \param pin        MCU pin
     // \param initState  initialization state: INPUT, INPUT_PULLUP, or INPUT_PULLDOWN
     // \param trigger    triggered state: HIGH or LOW, optional
-    //                   analog threshold/hysteresis |THLD(t) |HIST(h) are 10 bit values
+    //                   analog threshold/hysteresis |THLD(t) |HYST(h) are 10 bit values
     Button(int pin, int initState, int32_t trigger);
 
     // must be repeatedly called to check status of button
@@ -25,10 +25,10 @@ class Button {
     // was the button down since last checked
     bool wasPressed(bool peek = false);
 
-    // was the button down since last checked
+    // was a double press detected since last checked
     bool wasDoublePressed(bool peek = false);
 
-    // was the button down since last checked
+    // was the button pressed and then released since last checked
     bool wasClicked(bool peek = false);
 
     // clear pressed state
@@ -58,6 +58,8 @@ class Button {
     unsigned long debounceMs = 0;
     unsigned long stableStartMs = 0;
     unsigned long stableMs = 0;
+    unsigned long lastPressTime = 0;
+    bool hasLastPress = false; // independent of the consumable press event
     bool isAnalogThreshold = false;
     bool isAnalogValue = false;
     bool pressed = false;

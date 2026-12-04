@@ -34,6 +34,7 @@ class GpioDs2413 : public Gpio {
 
     int8_t mode[DS2413_MAX_DEVICES] = {INPUT, INPUT};
     uint8_t state[DS2413_MAX_DEVICES*2] = {false, false, false, false};
+    // Last confirmed output values.
     int16_t lastState[DS2413_MAX_DEVICES*2] = {INVALID, INVALID, INVALID, INVALID};
 
     unsigned long goodUntil[DS2413_MAX_DEVICES] = {0, 0};

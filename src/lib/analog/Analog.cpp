@@ -2,6 +2,7 @@
 #include <math.h>
 
 #include "Analog.h"
+#include "../gpioEx/GpioEx.h"
 
 // this was only for pin 38 of a Teensy4.1, now any pin
 #if defined(ARDUINO_TEENSY41) && defined(PWM_CUSTOM_PIN) && \
@@ -43,6 +44,11 @@
 // track actual global resolution when platform only supports global reconfig.
 // keeps behavior honest (no "virtual range trick").
 static uint16_t gPwmBits = (uint16_t)BITS_FROM_RANGE(ANALOG_WRITE_RANGE);
+#ifdef ANALOG_WRITE_FREQUENCY
+  static uint32_t gPwmHz = ANALOG_WRITE_FREQUENCY;
+#else
+  static uint32_t gPwmHz = 0;
+#endif
 static uint16_t gAdcBits = (uint16_t)BITS_FROM_RANGE(ANALOG_READ_RANGE);
 static volatile bool ready = false;
 
@@ -100,7 +106,7 @@ void AnalogClass::begin() {
     gAdcBits = adcBits;
   #endif
 
-  // PWM global default (ONLY if your platform truly uses a global resolution)
+  // PWM shared default
   (void)gPwmBits;
   #if HAL_HAS_GLOBAL_PWM_RESOLUTION && !HAL_HAS_PER_PIN_PWM_RESOLUTION
     const uint16_t pwmBits = (uint16_t)BITS_FROM_RANGE(ANALOG_WRITE_RANGE);
@@ -109,7 +115,8 @@ void AnalogClass::begin() {
     VF("MSG: Analog, pwmInit global PWM resolution changed to bits="); VL(pwmBits);
   #endif
 
-  // PWM global freq (again: only if global is real on that platform)
+  // PWM shared frequency
+  (void)gPwmHz;
   #if defined(ANALOG_WRITE_FREQUENCY) && HAL_HAS_GLOBAL_PWM_FREQUENCY
     analogWriteFrequency(ANALOG_WRITE_FREQUENCY);
     VF("MSG: Analog, pwmInit global PWM freq changed to hz="); VL(ANALOG_WRITE_FREQUENCY);
@@ -137,10 +144,13 @@ bool AnalogClass::pwmInit(int16_t pin, const AnalogPwmConfig& cfg) {
   // if this is a T4.1 allow one extra custom PWM pin
   #ifdef HAS_CUSTOM_PIN
     if (pin == PWM_CUSTOM_PIN) {
-      pinMode(PWM_CUSTOM_PIN, OUTPUT);
-      pwm_[idx].custom = true;
+      pinModeEx2(PWM_CUSTOM_PIN, OUTPUT, _pwm_custom_period == PWM_CUSTOM_ANALOG_WRITE_RANGE);
       itimer4.priority(0);
-      itimer4.begin(PWM_CUSTOM_HWTIMER, 100);
+      if (!itimer4.begin(PWM_CUSTOM_HWTIMER, 100)) {
+        DF("ERR: Analog, pwmInit custom PWM timer unavailable pin="); DL(pin);
+        return false;
+      }
+      pwm_[idx].custom = true;
       VF("MSG: Analog, pwmInit emulating PWM using Teensy4.1 iTimer4 on pin"); VL(pin);
       reqBits = BITS_FROM_RANGE(PWM_CUSTOM_ANALOG_WRITE_RANGE);
       reqRange = PWM_CUSTOM_ANALOG_WRITE_RANGE;
@@ -166,11 +176,20 @@ bool AnalogClass::pwmInit(int16_t pin, const AnalogPwmConfig& cfg) {
       reqBits = b;
     }
 
-    // derive range from bits or default
+    // Without a resolution request, keep the range of the unchanged hardware.
     if (reqBits == 0 && reqRange == 0) {
-      reqRange = defRange;
+      #if HAL_HAS_GLOBAL_PWM_RESOLUTION && !HAL_HAS_PER_PIN_PWM_RESOLUTION
+        reqRange = rangeFromBits(gPwmBits);
+      #else
+        reqRange = (pwm_[idx].pin == pin && pwm_[idx].range) ? pwm_[idx].range : defRange;
+      #endif
     } else if (reqRange == 0 && reqBits != 0) {
       reqRange = rangeFromBits(reqBits);
+    }
+
+    if (reqBits && reqRange != rangeFromBits(reqBits)) {
+      DF("ERR: Analog, pwmInit bits/range mismatch pin="); DL(pin);
+      return false;
     }
 
     #ifdef ANALOG_WRITE_FREQUENCY
@@ -195,6 +214,23 @@ bool AnalogClass::pwmInit(int16_t pin, const AnalogPwmConfig& cfg) {
       }
     }
 
+    // Check resolution permissions before frequency changes can affect the hardware.
+    #if !HAL_HAS_PER_PIN_PWM_RESOLUTION
+      if (reqBits) {
+        #if HAL_HAS_GLOBAL_PWM_RESOLUTION
+          if (reqBits != gPwmBits && !HAL_ALLOW_GLOBAL_PWM_RECONFIG) {
+            DF("ERR: Analog, pwmInit global PWM resolution reconfig disallowed pin="); D(pin);
+            DF(" reqBits="); D(reqBits);
+            DF(" currentBits="); DL(gPwmBits);
+            return false;
+          }
+        #else
+          DF("ERR: Analog, pwmInit no PWM resolution control pin="); DL(pin);
+          return false;
+        #endif
+      }
+    #endif
+
     // --- APPLY (best-effort) ---
 
     // warn generally the "per-pin resolutions/frequencies" can still affect other pins if the core
@@ -211,12 +247,15 @@ bool AnalogClass::pwmInit(int16_t pin, const AnalogPwmConfig& cfg) {
           VLF("WRN: Analog, adding new resolutions/frequencies may affect other PWM pins (tone, servo, due to shared timers.)");
         }
       #elif HAL_HAS_GLOBAL_PWM_FREQUENCY
-        if (!HAL_ALLOW_GLOBAL_PWM_RECONFIG) {
-          DF("ERR: Analog, pwmInit global PWM freq reconfig disallowed pin="); DL(pin);
-          return false;
+        if (reqHz != gPwmHz) {
+          if (!HAL_ALLOW_GLOBAL_PWM_RECONFIG) {
+            DF("ERR: Analog, pwmInit global PWM freq reconfig disallowed pin="); DL(pin);
+            return false;
+          }
+          analogWriteFrequency(reqHz);
+          gPwmHz = reqHz;
+          VF("WRN: Analog, pwmInit global PWM freq changed hz="); VL(reqHz);
         }
-        analogWriteFrequency(reqHz);
-        VF("WRN: Analog, pwmInit global PWM freq changed hz="); VL(reqHz);
       #else
         DF("ERR: Analog, pwmInit no PWM frequency control pin="); DL(pin);
         return false;
@@ -233,21 +272,12 @@ bool AnalogClass::pwmInit(int16_t pin, const AnalogPwmConfig& cfg) {
         }
     #elif HAL_HAS_GLOBAL_PWM_RESOLUTION
       if (reqBits != gPwmBits) {
-        if (!HAL_ALLOW_GLOBAL_PWM_RECONFIG) {
-          DF("ERR: Analog, pwmInit global PWM resolution reconfig disallowed pin="); D(pin);
-          DF(" reqBits="); D(reqBits);
-          DF(" currentBits="); DL(gPwmBits);
-          return false;
-        }
         analogWriteResolution(reqBits);
         gPwmBits = reqBits;
         VF("WRN: Analog, pwmInit global PWM bits set bits="); VL(reqBits);
       }
-      #else
-        DF("ERR: Analog, pwmInit no PWM resolution control pin="); DL(pin);
-        return false;
       #endif
-    } else reqBits = gPwmBits;
+    } else reqBits = (uint16_t)BITS_FROM_RANGE(reqRange);
   }
 
   pwm_[idx].pin   = pin;
@@ -458,18 +488,27 @@ bool AnalogClass::adcInit(int16_t pin, const AnalogAdcConfig& cfg) {
     reqBits = (uint16_t)BITS_FROM_RANGE(reqRange);
   }
 
-  // derive range from bits or default
+  // Without a resolution request, keep the range of the unchanged hardware.
   if (reqBits == 0 && reqRange == 0) {
-    reqRange = defRange;
+    #if HAL_HAS_GLOBAL_ADC_RESOLUTION && !HAL_HAS_PER_PIN_ADC_RESOLUTION
+      reqRange = rangeFromBits(gAdcBits);
+    #else
+      reqRange = (adc_[idx].pin == pin && adc_[idx].range) ? adc_[idx].range : defRange;
+    #endif
   } else if (reqRange == 0 && reqBits != 0) {
     reqRange = rangeFromBits(reqBits);
   }
 
-  // bounds
+  if (reqBits && reqRange != rangeFromBits(reqBits)) {
+    DF("ERR: Analog, adcInit bits/range mismatch pin="); DL(pin);
+    return false;
+  }
+
+  // supported resolution
   if (reqBits) {
-    if (reqBits < HAL_ADC_BITS_MIN || reqBits > HAL_ADC_BITS_MAX) {
-      DF("ERR: Analog, adcInit bits out of bounds pin="); D(pin);
-      DF(" bits="); D(reqBits); DF(" ("); D(HAL_ADC_BITS_MIN); DF(".."); D(HAL_ADC_BITS_MAX); DLF(")");
+    if (!HAL_ADC_BITS_VALID(reqBits)) {
+      DF("ERR: Analog, adcInit unsupported ADC resolution pin="); D(pin);
+      DF(" bits="); DL(reqBits);
       return false;
     }
   }
@@ -479,18 +518,22 @@ bool AnalogClass::adcInit(int16_t pin, const AnalogAdcConfig& cfg) {
     #if HAL_HAS_PER_PIN_ADC_RESOLUTION
       analogReadResolution(p, reqBits);
     #elif HAL_HAS_GLOBAL_ADC_RESOLUTION
-      if (!HAL_ALLOW_GLOBAL_ADC_RECONFIG) {
-        DF("ERR: Analog, adcInit global ADC reconfig disallowed pin="); DL(pin);
-        return false;
+      if (reqBits != gAdcBits) {
+        if (!HAL_ALLOW_GLOBAL_ADC_RECONFIG) {
+          DF("ERR: Analog, adcInit global ADC reconfig disallowed pin="); DL(pin);
+          return false;
+        }
+        analogReadResolution(reqBits);
+        gAdcBits = reqBits; // reflect actual global state
+        VF("WRN: Analog, adcInit global ADC bits set bits="); VL(reqBits);
       }
-      analogReadResolution(reqBits);
-      gAdcBits = reqBits; // reflect actual global state
-      VF("WRN: Analog, adcInit global ADC bits set bits="); VL(reqBits);
     #else
       DF("ERR: Analog, adcInit no ADC resolution control pin="); DL(pin);
       return false;
     #endif
   }
+
+  if (reqBits == 0) reqBits = (uint16_t)BITS_FROM_RANGE(reqRange);
 
   adc_[idx].pin        = pin;
   adc_[idx].bits       = reqBits;
@@ -590,7 +633,16 @@ float AnalogClass::readV(int16_t pin) {
   }
 
 #if defined(ESP32)
-  return (float)analogReadMilliVolts(p) * 0.001F;
+  uint8_t os = 1;
+  for (int i = 0; i < MAX_TRACKED; i++) {
+    if (adc_[i].pin == pin) { os = adc_[i].oversample; break; }
+  }
+
+  if (os <= 1) return (float)analogReadMilliVolts(p) * 0.001F;
+
+  uint32_t acc = 0;
+  for (uint8_t i = 0; i < os; i++) acc += analogReadMilliVolts(p);
+  return (float)acc * (0.001F / os);
 #else
   const uint32_t r = adcRange(pin);
   if (r == 0) return 0.0F;

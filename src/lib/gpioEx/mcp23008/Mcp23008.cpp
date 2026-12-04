@@ -15,8 +15,7 @@ Adafruit_MCP23X08 mcp;
 
 // check for MCP23008 device on the I2C bus
 bool GpioMcp23008::init() {
-  static bool initialized = false;
-  if (initialized) return found;
+  if (found) return true;
 
   if (mcp.begin_I2C(GPIO_MCP23008_I2C_ADDRESS, &HAL_WIRE)) {
     found = true;
@@ -33,6 +32,8 @@ void GpioMcp23008::pinMode(int pin, int mode) {
     #ifdef INPUT_PULLDOWN
       if (mode == INPUT_PULLDOWN) mode = INPUT;
     #endif
+    // Preload the output latch before changing direction, as Arduino GPIO does.
+    if (mode == OUTPUT) mcp.digitalWrite(pin, state[pin]);
     mcp.pinMode(pin, mode);
     this->mode[pin] = mode;
   }

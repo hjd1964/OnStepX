@@ -31,12 +31,12 @@
   #define GPIO_SSR74HC595_DATA_HIGH() { GPIO.out_w1ts = ((uint32_t)1 << GPIO_SSR74HC595_DATA_PIN); }
 #else
   // generic GPIO SSR74HC595 macros
-  #define GPIO_SSR74HC595_LATCH_LOW() digitalWrite(GPIO_SSR74HC595_LATCH_PIN, LOW)
-  #define GPIO_SSR74HC595_LATCH_HIGH() digitalWrite(GPIO_SSR74HC595_LATCH_PIN, HIGH)
-  #define GPIO_SSR74HC595_CLOCK_LOW() digitalWrite(GPIO_SSR74HC595_CLOCK_PIN, LOW)
-  #define GPIO_SSR74HC595_CLOCK_HIGH() digitalWrite(GPIO_SSR74HC595_CLOCK_PIN, HIGH)
-  #define GPIO_SSR74HC595_DATA_LOW() digitalWrite(GPIO_SSR74HC595_DATA_PIN, LOW)
-  #define GPIO_SSR74HC595_DATA_HIGH() digitalWrite(GPIO_SSR74HC595_DATA_PIN, HIGH)
+  #define GPIO_SSR74HC595_LATCH_LOW() ::digitalWrite(GPIO_SSR74HC595_LATCH_PIN, LOW)
+  #define GPIO_SSR74HC595_LATCH_HIGH() ::digitalWrite(GPIO_SSR74HC595_LATCH_PIN, HIGH)
+  #define GPIO_SSR74HC595_CLOCK_LOW() ::digitalWrite(GPIO_SSR74HC595_CLOCK_PIN, LOW)
+  #define GPIO_SSR74HC595_CLOCK_HIGH() ::digitalWrite(GPIO_SSR74HC595_CLOCK_PIN, HIGH)
+  #define GPIO_SSR74HC595_DATA_LOW() ::digitalWrite(GPIO_SSR74HC595_DATA_PIN, LOW)
+  #define GPIO_SSR74HC595_DATA_HIGH() ::digitalWrite(GPIO_SSR74HC595_DATA_PIN, HIGH)
 #endif
 
 // designed for a 20MHz max bit rate
@@ -69,17 +69,21 @@ IRAM_ATTR void shiftOut20MHz(uint8_t val) {
 
 // get device ready
 bool GpioSsr74HC595::init() {
-  static bool initialized = false;
-  if (initialized) return found;
+  if (found) return true;
 
-  ::pinMode(GPIO_SSR74HC595_LATCH_PIN, OUTPUT);
-  ::pinMode(GPIO_SSR74HC595_CLOCK_PIN, OUTPUT);
-  ::pinMode(GPIO_SSR74HC595_DATA_PIN, OUTPUT);
+  // Establish idle levels before enabling the pins to avoid unintended clock/latch edges.
+  pinModeEx2(GPIO_SSR74HC595_LATCH_PIN, OUTPUT, LOW);
+  pinModeEx2(GPIO_SSR74HC595_CLOCK_PIN, OUTPUT, LOW);
+  pinModeEx2(GPIO_SSR74HC595_DATA_PIN, OUTPUT, LOW);
 
   for (int i = 0; i < GPIO_SSR74HC595_COUNT; i++) {
     mode[i] = OUTPUT;
     state[i] = false;
   }
+
+  // The shift registers may power up with arbitrary data; publish the initial output state.
+  for (int i = 0; i < GPIO_SSR74HC595_COUNT / 8; i++) shiftOut20MHz(0);
+  GPIO_SSR74HC595_LATCH_HIGH();
 
   VLF("MSG: GPIO, SSR74HC595 Initialized");
 

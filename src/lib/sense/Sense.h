@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------------
-// combined digital and analog threshold read, 10 bit analog read resolution only
+// combined digital and analog threshold read, analog values normalized to 10 bits
 // analog mode reads uses software schmitt trigger with threshold/hysteresis-band
 // digital mode reads have basic hf EMI/RFI noise filtering
 #pragma once
@@ -10,14 +10,13 @@
   #define THLD(v) ((v)<<1)  // 10 bit analog threshold, bits 1 through 10
 #endif
 #ifndef HYST
-  #define HYST(v) ((v)<<11) // 10 bit hysteresis, bits 11 through 20
+  #define HYST(v) ((v)*2048L) // 10 bit hysteresis, bits 11 through 20
 #endif
 #ifndef INPUT_PULLDOWN
   #define INPUT_PULLDOWN INPUT
 #endif
 
-// default provision for up to 16 sense inputs is allowed, to change use:
-// #define SENSE_MAX 30 (for example)
+// Default capacity; applications can define SENSE_MAX before including this header.
 #ifndef SENSE_MAX
   #define SENSE_MAX 8
 #endif
@@ -47,7 +46,7 @@ class SenseInput {
     int threshold;
     int hysteresis;
     int triggerMode;
-    int lastValue = LOW;
+    int lastValue = LOW; // filtered physical level, before reversal
     int lastChangedValue = LOW;
     int lastResult = LOW;
     int stableSample = 0;
@@ -60,10 +59,14 @@ class Sense {
     // \param pin        MCU pin to watch
     // \param initState  initialization state: INPUT, INPUT_PULLUP, or INPUT_PULLDOWN
     // \param trigger    triggered state: HIGH or LOW, optional
-    //                   analog threshold/hysteresis |THLD(t) |HIST(h) are 10 bit values
-    // \param force      allocates even if pin is OFF
+    //                   analog threshold/hysteresis |THLD(t) |HYST(h) are 10 bit values
+    // \param force      reserves a channel position even if disabled or invalid;
+    //                   OFF pins/triggers reserve an inactive slot without accessing GPIO
     // \returns          handle to this sense if successful, 0 otherwise
     uint8_t add(int pin, int initState, int32_t trigger, bool force = false);
+
+    // true when the handle refers to a registered, enabled input
+    bool isValid(uint8_t handle) const;
 
     // read the sense associated input pin and return state as configured
     // \param handle      sense handle
@@ -86,7 +89,7 @@ class Sense {
 
   private:
     uint8_t senseCount = 0;
-    SenseInput *senseInput[SENSE_MAX];
+    SenseInput *senseInput[SENSE_MAX] = {};
 };
 
 extern Sense sense;

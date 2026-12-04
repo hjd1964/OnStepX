@@ -40,7 +40,8 @@ class GpioPcf8574 : public Gpio {
     uint8_t iicAddress[4] = {GPIO_PCF8574_I2C_ADDRESS1, GPIO_PCF8574_I2C_ADDRESS2, GPIO_PCF8574_I2C_ADDRESS3, GPIO_PCF8574_I2C_ADDRESS4};
 
     int8_t mode[32];
-    uint8_t state[4] = {0, 0, 0, 0};
+    uint8_t state[4] = {0xff, 0xff, 0xff, 0xff}; // untouched pins remain released
+    uint32_t outputState = 0; // requested output levels, independent of input release bits
 };
 
 extern GpioPcf8574 gpio;

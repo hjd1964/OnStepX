@@ -32,19 +32,19 @@
 
   #if defined(HAL_DAC_AS_DIGITAL)
     // external GPIO and DAC as digital
-    #define pinModeEx(pin,mode)       { if (pin >= 0x200) gpio.pinMode(pin-0x200,mode); else if (pin >= 0x100) pinMode(pin-0x100,mode); else if (pin >= 0) pinMode(CLEAN_PIN(pin),CLEAN_MODE_PIN(pin,mode)); }
-    #define digitalWriteEx(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0x100) analogWrite(pin-0x100,value); else if (pin >= 0) digitalWriteF(CLEAN_PIN(pin),value); }
+    #define pinModeEx(pin,mode)       { if (pin >= 0x200) gpio.pinMode(pin-0x200,mode); else if (pin >= 0x100) ::pinMode(pin-0x100,mode); else if (pin >= 0) ::pinMode(CLEAN_PIN(pin),CLEAN_MODE_PIN(pin,mode)); }
+    #define digitalWriteEx(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0x100) ::analogWrite(pin-0x100,value); else if (pin >= 0) digitalWriteF(CLEAN_PIN(pin),value); }
     // special case(s) allowing digitalWriteF() to work with GPIOs
     #if GPIO_DEVICE == SSR74HC595
-      #define digitalWriteF(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0x100) analogWrite(pin-0x100,value); else if (pin >= 0) digitalWrite(CLEAN_PIN(pin),value); }
+      #define digitalWriteF(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0x100) ::analogWrite(pin-0x100,value); else if (pin >= 0) ::digitalWrite(CLEAN_PIN(pin),value); }
     #endif
   #else
     // external GPIO but no DAC as digital
-    #define pinModeEx(pin,mode)       { if (pin >= 0x200) gpio.pinMode(pin-0x200,mode); else if (pin >= 0) pinMode(CLEAN_PIN(pin),CLEAN_MODE_PIN(pin,mode)); }
+    #define pinModeEx(pin,mode)       { if (pin >= 0x200) gpio.pinMode(pin-0x200,mode); else if (pin >= 0) ::pinMode(CLEAN_PIN(pin),CLEAN_MODE_PIN(pin,mode)); }
     #define digitalWriteEx(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0) digitalWriteF(CLEAN_PIN(pin),value); }
     // special case(s) allowing digitalWriteF() to work with GPIOs
     #if GPIO_DEVICE == SSR74HC595
-      #define digitalWriteF(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0) digitalWrite(CLEAN_PIN(pin),value); }
+      #define digitalWriteF(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0) ::digitalWrite(CLEAN_PIN(pin),value); }
     #endif
   #endif
   // no support for DAC input
@@ -52,23 +52,25 @@
 
   // external GPIO analogWrite
   #if GPIO_DEVICE == SWS
-    #define analogWriteEx(pin,value)  { if (pin >= 0x200) gpio.analogWrite(pin-0x200,value); else if (pin >= 0) analogWrite(CLEAN_PIN(pin),value); }
+    #define analogWriteEx(pin,value)  { if (pin >= 0x200) gpio.analogWrite(pin-0x200,value); else if (pin >= 0) ::analogWrite(CLEAN_PIN(pin),value); }
   #endif
 #else
   #if defined(HAL_DAC_AS_DIGITAL)
     // DAC but no external GPIO
-    #define pinModeEx(pin,mode)       { if (pin > 0x100) pinMode(CLEAN_PIN(pin-0x100),mode); else if (pin >= 0) pinMode(CLEAN_PIN(pin),CLEAN_MODE_PIN(pin,mode)); }
-    #define digitalWriteEx(pin,value) { if (pin > 0x100) analogWrite(CLEAN_PIN(pin-0x100),value); else if (pin >= 0) { digitalWriteF(CLEAN_PIN(pin),value); } }
+    #define pinModeEx(pin,mode)       { if (pin > 0x100) ::pinMode(CLEAN_PIN(pin-0x100),mode); else if (pin >= 0) ::pinMode(CLEAN_PIN(pin),CLEAN_MODE_PIN(pin,mode)); }
+    #define digitalWriteEx(pin,value) { if (pin > 0x100) ::analogWrite(CLEAN_PIN(pin-0x100),value); else if (pin >= 0) { digitalWriteF(CLEAN_PIN(pin),value); } }
   #else
     // neither DAC as digital or external GPIO
-    #define pinModeEx(pin,mode)       { if (pin >= 0) pinMode(pin,CLEAN_MODE_PIN(pin,mode)); }
+    #define pinModeEx(pin,mode)       { if (pin >= 0) ::pinMode(pin,CLEAN_MODE_PIN(pin,mode)); }
     #define digitalWriteEx(pin,value) { if (pin >= 0) { digitalWriteF(pin,value); } }
   #endif
   // no support for DAC input and no external GPIO
   #define digitalReadEx(pin)          ( (pin >= 0)?digitalReadF(pin):0 )
 #endif
 
+#include "PinModeEx2.h"
+
 // automatically use analogWrite
 #ifndef analogWriteEx
-  #define analogWriteEx(pin,value)     { analogWrite(pin,value); }
+  #define analogWriteEx(pin,value)     { ::analogWrite(pin,value); }
 #endif

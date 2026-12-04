@@ -15,13 +15,16 @@ TCA9555 tca(GPIO_TCA9555_I2C_ADDRESS, &HAL_WIRE); // might need to change this I
 
 // check for TCA9555 device on the I2C bus
 bool GpioTca9555::init() {
-  static bool initialized = false;
-  if (initialized) return found;
+  if (found) return true;
 
   if (tca.begin()) {
     found = true;
     for (int i = 0; i < 16; i++) { tca.pinMode1(i, INPUT); }
-  } else { found = false; DLF("WRN: Gpio.init(), TCA9555 (I2C 0x"); if (DEBUG != OFF) SERIAL_DEBUG.print(GPIO_TCA9555_I2C_ADDRESS, HEX); DLF(") not found"); }
+  } else {
+    found = false;
+    DLF("WRN: Gpio.init(), TCA9555 (I2C 0x");
+    if (DEBUG != OFF) SERIAL_DEBUG.print(GPIO_TCA9555_I2C_ADDRESS, HEX); DLF(") not found");
+  }
   HAL_WIRE_SET_CLOCK();
 
   return found;
@@ -34,8 +37,10 @@ void GpioTca9555::pinMode(int pin, int mode) {
       if (mode == INPUT_PULLDOWN) mode = INPUT;
     #endif
     if (mode == INPUT_PULLUP) mode = INPUT;
-    tca.pinMode1(pin, mode);
-    this->mode[pin] = mode;
+    if (mode != INPUT && mode != OUTPUT) return;
+    // Load the requested level before exposing the output latch.
+    if (mode == OUTPUT && !tca.write1(pin, state[pin])) return;
+    if (tca.pinMode1(pin, mode)) this->mode[pin] = mode;
   }
 }
 
@@ -51,12 +56,9 @@ int GpioTca9555::digitalRead(int pin) {
 // one sixteen channel Tca9555 GPIO is supported, this sets each output on or off
 void GpioTca9555::digitalWrite(int pin, int value) {
   if (found && pin >= 0 && pin <= 15) {
+    if (mode[pin] == OUTPUT && !tca.write1(pin, value)) return;
+    // Input writes only preload the cached output level; TCA9555 has no pullups.
     state[pin] = value;
-    if (mode[pin] == OUTPUT) {
-      tca.write1(pin, value);
-    } else {
-      if (value == HIGH) tca.pinMode1(pin, INPUT_PULLUP); else tca.pinMode1(pin, INPUT);
-    }
   } else return;
 }
 

@@ -23,6 +23,11 @@
 #if ANALOG_WRITE_RANGE > RANGE_FROM_BITS(HAL_PWM_BITS_MAX)
   #error "ANALOG_WRITE_RANGE exceeds platform PWM resolution limits."
 #endif
+#ifdef ANALOG_WRITE_FREQUENCY
+  #if ANALOG_WRITE_FREQUENCY < HAL_PWM_HZ_MIN || ANALOG_WRITE_FREQUENCY > HAL_PWM_HZ_MAX
+    #error "ANALOG_WRITE_FREQUENCY outside platform PWM frequency limits."
+  #endif
+#endif
 
 #if !IS_POW2_MINUS1(ANALOG_READ_RANGE)
   #error "ANALOG_READ_RANGE must be (2^n - 1)."
@@ -33,14 +38,22 @@
 #if ANALOG_READ_RANGE > RANGE_FROM_BITS(HAL_ADC_BITS_MAX)
   #error "ANALOG_READ_RANGE exceeds platform ADC resolution limits."
 #endif
+#if !HAL_ADC_BITS_VALID(BITS_FROM_RANGE(ANALOG_READ_RANGE))
+  #error "ANALOG_READ_RANGE selects an unsupported ADC resolution."
+#endif
 
-// Optional: Servo PWM range only allowed to differ when per-pin PWM resolution exists
+// Separate servo settings require per-pin PWM control.
 #ifdef SERVO_ANALOG_WRITE_RANGE
   #if !IS_POW2_MINUS1(SERVO_ANALOG_WRITE_RANGE)
     #error "SERVO_ANALOG_WRITE_RANGE must be (2^n - 1)."
   #endif
   #if !HAL_HAS_PER_PIN_PWM_RESOLUTION && SERVO_ANALOG_WRITE_RANGE != ANALOG_WRITE_RANGE
-    #error "Global-only PWM: SERVO_ANALOG_WRITE_RANGE must equal ANALOG_WRITE_RANGE."
+    #error "Shared PWM: SERVO_ANALOG_WRITE_RANGE must equal ANALOG_WRITE_RANGE."
+  #endif
+#endif
+#if !HAL_HAS_PER_PIN_PWM_FREQUENCY && defined(ANALOG_WRITE_FREQUENCY) && defined(SERVO_ANALOG_WRITE_FREQUENCY)
+  #if SERVO_ANALOG_WRITE_FREQUENCY != ANALOG_WRITE_FREQUENCY
+    #error "Shared PWM: SERVO_ANALOG_WRITE_FREQUENCY must equal ANALOG_WRITE_FREQUENCY."
   #endif
 #endif
 
@@ -48,8 +61,8 @@ static constexpr uint8_t ANALOG_INVALID_IDX = 0xFF;
 
 struct AnalogPwmConfig {
   uint32_t hz = 0;         // 0 = leave default
-  uint16_t bits = 0;       // 0 = leave default
-  uint32_t range = 0;      // 0 = auto (2^bits-1) or leave
+  uint16_t bits = 0;       // 0 = keep current/default resolution
+  uint32_t range = 0;      // 0 = derive from bits or keep current/default
 };
 
 struct AnalogPwmHandle {
@@ -58,8 +71,8 @@ struct AnalogPwmHandle {
 };
 
 struct AnalogAdcConfig {
-  uint16_t bits = 0;       // 0 = leave default
-  uint32_t range = 0;      // 0 = auto (2^bits-1) or leave
+  uint16_t bits = 0;       // 0 = keep current/default resolution
+  uint32_t range = 0;      // 0 = derive from bits or keep current/default
   uint8_t  oversample = 1;
 };
 

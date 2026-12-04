@@ -6,6 +6,7 @@
 #if defined(GPIO_DEVICE) && GPIO_DEVICE == SWS
 
 #include "../../tasks/OnTask.h"
+#include "../../convert/Convert.h"
 #include "../../../libApp/commands/ProcessCmds.h"
 
 void swsGpioWrapper() { gpio.poll(); }
@@ -14,6 +15,7 @@ void swsGpioWrapper() { gpio.poll(); }
 bool GpioSws::init() {
   if (found) return true;
 
+  startTimeMs = millis();
   VF("MSG: GPIO, start SwsGpio monitor task (rate 1000ms priority 7)... ");
   if (tasks.add(1000, 0, true, 7, swsGpioWrapper, "SwsGpio")) { VLF("success"); } else { VLF("FAILED!"); return false; }
 
@@ -74,13 +76,12 @@ bool GpioSws::command(char *reply, char *command, char *parameter, bool *suppres
       //                      1 on success
       if (parameter[0] == 'G' && parameter[1] >= '0' && parameter[1] <= '7') {
         int i = parameter[1] - '0';
-        int v = atol(&parameter[3]);
-        if (v == 0 || v == 1) {
+        uint8_t v;
+        if (convert.atoi2(&parameter[3], &v) && v <= 1) {
           virtualRead[i] = v;
+          active = true;
+          lastActiveTimeMs = millis();
         } else *commandError = CE_PARAM_RANGE;
-
-        active = true;
-        lastActiveTimeMs = millis();
       } else return false;
     } else return false;
   } else return false;
@@ -119,7 +120,7 @@ void GpioSws::digitalWrite(int pin, int value) {
 void GpioSws::analogWrite(int pin, int value) {
   value = (value*127)/ANALOG_WRITE_RANGE + 2;
   if (pin >= 0 && pin <= 7 && value >= 2 && value <= 129) {
-    state[pin] = value;
+    state[pin] = value > 2; // Encoded PWM zero is 2; readback reports the output level.
     virtualWrite[pin] = value;
   } else return;
 }

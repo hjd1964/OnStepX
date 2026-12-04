@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------------
-// combined digital and analog threshold read, 10 bit analog read resolution only
+// combined digital and analog threshold read, analog values normalized to 10 bits
 // analog mode reads uses software schmitt trigger with threshold/hysteresis-band
 // digital mode reads have basic hf EMI/RFI noise filtering
 
@@ -7,10 +7,9 @@
 
 #include "../tasks/OnTask.h"
 #include "../gpioEx/GpioEx.h"
+#include "../analog/Analog.h"
 
-#ifndef ANALOG_READ_RANGE
-  #define ANALOG_READ_RANGE 1023
-#endif
+static const int ANALOG_SENSE_RANGE = RANGE_FROM_BITS(10);
 
 SenseInput::SenseInput(int pin, int initState, int32_t trigger) {
   this->pin = pin;
@@ -26,20 +25,22 @@ SenseInput::SenseInput(int pin, int initState, int32_t trigger) {
   VF("hys="); VL(hysteresis);
 
   if (isAnalog) {
+    analog.begin();
+
     if (threshold < 0) {
       threshold = 0;
       DF("WRN: SenseInput::SenseInput(), Threshold for pin "); D(pin); DLF(" is below Analog range setting to "); DL(threshold);
     } else
-    if (threshold > ANALOG_READ_RANGE) {
-      threshold = ANALOG_READ_RANGE;
+    if (threshold > ANALOG_SENSE_RANGE) {
+      threshold = ANALOG_SENSE_RANGE;
       DF("WRN: SenseInput::SenseInput(), Threshold for pin "); D(pin); DF(" is above Analog range setting to "); DL(threshold);
     }
 	  if (threshold - hysteresis < 0) {
       hysteresis = threshold;
       DF("WRN: SenseInput::SenseInput(), Threshold - Hysteresis for pin "); D(pin); DF(" is below Analog range setting Hysteresis to "); DL(hysteresis);
-    } else
-  	if (threshold + hysteresis > ANALOG_READ_RANGE) {
-      hysteresis = ANALOG_READ_RANGE - threshold;
+    }
+    if (threshold + hysteresis > ANALOG_SENSE_RANGE) {
+      hysteresis = ANALOG_SENSE_RANGE - threshold;
       DF("WRN: SenseInput::SenseInput(), Threshold + Hysteresis for pin "); D(pin); DF(" is above Analog range setting Hysteresis to "); DL(hysteresis);
     }
   }
@@ -50,14 +51,23 @@ SenseInput::SenseInput(int pin, int initState, int32_t trigger) {
 }
 
 int SenseInput::isOn() {
+  poll();
+  int value = reverseState ? !lastValue : lastValue;
+  return value == activeState;
+}
+
+int SenseInput::changed() {
+  poll();
+  int value = reverseState ? !lastValue : lastValue;
+  bool result = lastChangedValue != value;
+  lastChangedValue = value;
+  return result;
+}
+
+void SenseInput::poll() {
   int value = lastValue;
   if (isAnalog) {
-    #ifdef ESP32
-      int sample = round((analogReadMilliVolts(pin)/3300.0F)*(float)ANALOG_READ_RANGE);
-    #else
-      int sample = analogRead(pin);
-    #endif
-
+    int sample = analog.read10(pin);
     if (sample >= threshold + hysteresis) value = HIGH;
     if (sample <= threshold - hysteresis) value = LOW;
   } else {
@@ -66,59 +76,19 @@ int SenseInput::isOn() {
     long stableMs = (long)(millis() - stableStartMs);
     if (stableMs >= hysteresis) value = stableSample;
   }
-  if (reverseState) { if (value == LOW) value = HIGH; else value = LOW; }
-  lastValue = value;
-  return value == activeState;
-}
-
-int SenseInput::changed() {
-  int value = lastChangedValue;
-  if (isAnalog) {
-    #ifdef ESP32
-      int sample = round((analogReadMilliVolts(pin)/3300.0F)*(float)ANALOG_READ_RANGE);
-    #else
-      int sample = analogRead(pin);
-    #endif
-
-    if (sample >= threshold + hysteresis) value = HIGH;
-    if (sample < threshold - hysteresis) value = LOW;
-  } else {
-    int sample = digitalReadEx(pin);
-    if (stableSample != sample) { stableStartMs = millis(); stableSample = sample; }
-    long stableMs = (long)(millis() - stableStartMs);
-    if (stableMs >= hysteresis) value = stableSample;
-  }
-  if (reverseState) { if (value == LOW) value = HIGH; else value = LOW; }
-  bool result = lastChangedValue != value;
-  lastChangedValue = value;
-  return result;
-}
-
-void SenseInput::poll() {
-  int value = lastValue;
-  if (!isAnalog) {
-    int sample = digitalReadEx(pin);
-    if (stableSample != sample) { stableStartMs = millis(); stableSample = sample; }
-    long stableMs = (long)(millis() - stableStartMs);
-    if (stableMs > hysteresis) value = stableSample;
-    if (reverseState) { if (value == LOW) value = HIGH; else value = LOW; }
-  }
   lastValue = value;
 }
 
 void SenseInput::reset() {
   if (isAnalog) {
-    #ifdef ESP32
-      int sample = round((analogReadMilliVolts(pin)/3300.0F)*(float)ANALOG_READ_RANGE);
-    #else
-      int sample = analogRead(pin);
-    #endif
+    int sample = analog.read10(pin);
     if (sample > threshold) lastValue = HIGH; else lastValue = LOW;
   } else {
     lastValue = digitalReadEx(pin);
   }
 
   stableSample = lastValue;
+  stableStartMs = millis();
 }
 
 // Manage sense pins
@@ -129,6 +99,9 @@ uint8_t Sense::add(int pin, int initState, int32_t trigger, bool force) {
     DF("WRN: Sense::add(), senseCount exceeded ignoring pin "); DL(pin);
     return 0;
   }
+  // Forced entries retain their channel position even when disabled or invalid.
+  if (force) senseInput[senseCount++] = nullptr;
+  if (pin == OFF || trigger == OFF) return senseCount;
   if (trigger < 0 || trigger >= SENSE_MAX_TRIGGER) {
     DF("WRN: Sense::add(), trigger value invalid ignoring pin "); DL(pin);
     return 0;
@@ -138,33 +111,42 @@ uint8_t Sense::add(int pin, int initState, int32_t trigger, bool force) {
     return 0;
   }
   VF("MSG: Sense"); V(senseCount); V(", init ");
-  senseInput[senseCount] = new SenseInput(pin, initState, trigger);
-  senseCount++;
+  SenseInput* input = new SenseInput(pin, initState, trigger);
+  if (input == nullptr) {
+    DF("WRN: Sense::add(), allocation failed for pin "); DL(pin);
+    return 0;
+  }
+  if (!force) senseCount++;
+  senseInput[senseCount - 1] = input;
   return senseCount;
 }
 
+bool Sense::isValid(uint8_t handle) const {
+  return handle != 0 && handle <= senseCount && senseInput[handle - 1] != nullptr;
+}
+
 int Sense::isOn(uint8_t handle) {
-  if (handle == 0) return false;
+  if (!isValid(handle)) return false;
   return senseInput[handle - 1]->isOn();
 }
 
 long Sense::stableMillis(uint8_t handle) {
-  if (handle == 0) return false;
+  if (!isValid(handle)) return 0;
   return senseInput[handle - 1]->stableMillis();
 }
 
 int Sense::changed(uint8_t handle) {
-  if (handle == 0) return false;
+  if (!isValid(handle)) return false;
   return senseInput[handle - 1]->changed();
 }
 
 void Sense::reverse(uint8_t handle, bool state) {
-  if (handle == 0) return;
+  if (!isValid(handle)) return;
   senseInput[handle - 1]->reverse(state);
 }
 
 void Sense::poll() {
-  for (int i = 0; i < senseCount; i++) { senseInput[i]->poll(); Y; }
+  for (int i = 0; i < senseCount; i++) { if (senseInput[i] != nullptr) senseInput[i]->poll(); Y; }
 }
 
 Sense sense;

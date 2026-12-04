@@ -10,8 +10,7 @@
 
 void Sound::init() {
   #if STATUS_BUZZER == ON
-    pinModeEx(STATUS_BUZZER_PIN, OUTPUT);
-    digitalWriteEx(STATUS_BUZZER_PIN, !STATUS_BUZZER_ON_STATE);
+    pinModeEx2(STATUS_BUZZER_PIN, OUTPUT, !STATUS_BUZZER_ON_STATE);
   #endif
   ready = true;
 }
@@ -31,6 +30,7 @@ void Sound::alert() {
       digitalWriteEx(STATUS_BUZZER_PIN, STATUS_BUZZER_ON_STATE);
       if (_buzzerHandle) tasks.remove(_buzzerHandle);
       _buzzerHandle = tasks.add(1000, 0, false, 6, buzzerOff);
+      if (!_buzzerHandle) digitalWriteEx(STATUS_BUZZER_PIN, !STATUS_BUZZER_ON_STATE);
     #endif
     #if STATUS_BUZZER >= 0
       noTone(STATUS_BUZZER_PIN);
@@ -45,6 +45,7 @@ void Sound::beep() {
       digitalWriteEx(STATUS_BUZZER_PIN, STATUS_BUZZER_ON_STATE);
       if (_buzzerHandle) tasks.remove(_buzzerHandle);
       _buzzerHandle = tasks.add(250, 0, false, 6, buzzerOff);
+      if (!_buzzerHandle) digitalWriteEx(STATUS_BUZZER_PIN, !STATUS_BUZZER_ON_STATE);
     #endif
     #if STATUS_BUZZER >= 0
       noTone(STATUS_BUZZER_PIN);
@@ -59,6 +60,7 @@ void Sound::click() {
       digitalWriteEx(STATUS_BUZZER_PIN, STATUS_BUZZER_ON_STATE);
       if (_buzzerHandle) tasks.remove(_buzzerHandle);
       _buzzerHandle = tasks.add(50, 0, false, 6, buzzerOff);
+      if (!_buzzerHandle) digitalWriteEx(STATUS_BUZZER_PIN, !STATUS_BUZZER_ON_STATE);
     #endif
     #if STATUS_BUZZER >= 0
       noTone(STATUS_BUZZER_PIN);
