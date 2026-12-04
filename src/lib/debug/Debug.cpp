@@ -21,9 +21,9 @@
     #define PROFILER_VT100 ON
     
     char scale_unit(double *d) {
-      long v = labs(lround(*d));
-      if (v > 999999) { *d /= 1000000.0; return 's'; }   // s
-      if (v > 999)    { *d /= 1000.0;    return 'm'; }   // ms
+      double v = *d < 0 ? -*d : *d;
+      if (v >= 999999.5) { *d /= 1000000.0; return 's'; } // s
+      if (v >= 999.5)    { *d /= 1000.0;    return 'm'; } // ms
       return 'u';                                        // us
     }
 

@@ -1,9 +1,13 @@
 // -----------------------------------------------------------------------------------
-// Crc, crc8/crc16/crc32 helpers with optional cooperative yielding
+// Crc, crc8/crc16/crc24/crc32 helpers with optional cooperative yielding
 
 #pragma once
 #include <stdint.h>
 #include <string.h>
+
+#if defined(__AVR__)
+  #include <avr/pgmspace.h>
+#endif
 
 #include "../tasks/OnTask.h"
 
@@ -143,7 +147,11 @@ public:
 
   static inline uint32_t updateByte(uint32_t crc, uint8_t data) {
     const uint8_t idx = (uint8_t)(((crc >> 16) ^ (uint32_t)data) & 0xFFu);
-    crc = ((crc << 8) & 0xFFFFFFu) ^ table_[idx];
+    #if defined(__AVR__)
+      crc = ((crc << 8) & 0xFFFFFFu) ^ pgm_read_dword(&table_[idx]);
+    #else
+      crc = ((crc << 8) & 0xFFFFFFu) ^ table_[idx];
+    #endif
     return crc & 0xFFFFFFu;
   }
 
@@ -157,7 +165,11 @@ public:
   }
 
 private:
-  static const uint32_t table_[256];
+  #if defined(__AVR__)
+    static const uint32_t table_[256] PROGMEM;
+  #else
+    static const uint32_t table_[256];
+  #endif
 };
 
 class Crc32 {

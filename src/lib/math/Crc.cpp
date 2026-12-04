@@ -3,7 +3,11 @@
 
 // CRC-24/OPENPGP table (poly=0x864CFB), MSB-first, no reflect.
 // This out-of-class definition avoids linker/ODR issues on Arduino/ESP32 toolchains.
+#if defined(__AVR__)
+const uint32_t Crc24::table_[256] PROGMEM = {
+#else
 const uint32_t Crc24::table_[256] = {
+#endif
   0x000000u, 0x864CFBu, 0x8AD50Du, 0x0C99F6u, 0x93E6E1u, 0x15AA1Au, 0x1933ECu, 0x9F7F17u,
   0xA18139u, 0x27CDC2u, 0x2B5434u, 0xAD18CFu, 0x3267D8u, 0xB42B23u, 0xB8B2D5u, 0x3EFE2Eu,
   0xC54E89u, 0x430272u, 0x4F9B84u, 0xC9D77Fu, 0x56A868u, 0xD0E493u, 0xDC7D65u, 0x5A319Eu,

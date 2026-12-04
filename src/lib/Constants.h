@@ -73,7 +73,8 @@
 #define TMC2225                     19     // uses TMC software UART comms  for 1x,2x...,256x  (UART sets spreadCycle/stealthChop etc, dedicated RX/TX UART to each driver using index 0)
 #define TMC2209                     20     // uses TMC software UART comms  for 1x,2x...,256x  (UART sets spreadCycle/stealthChop etc, dedicated RX/TX UART to each driver using index 0)
 #define TMC2226                     21     // uses TMC software UART comms  for 1x,2x...,256x  (UART sets spreadCycle/stealthChop etc, dedicated RX/TX UART to each driver using index 0)
-#define STEP_DIR_DRIVER_LAST        21
+#define TMC2240                     22     // step/dir with software SPI configuration
+#define STEP_DIR_DRIVER_LAST        22
 
 // servo driver (usually for DC motors equipped with encoders)
 // changes here must be reflected in the ServoDriver.cpp file, etc.
@@ -156,6 +157,7 @@
 #define NV_MB85RC32                10  // 4KB I2C FRAM AT DEFAULT ADDRESS 0x50
 #define NV_MB85RC64                11  // 8KB I2C FRAM AT DEFAULT ADDRESS 0x50
 #define NV_MB85RC256               12  // 32KB I2C FRAM AT DEFAULT ADDRESS 0x50
+#define NV_PICO                    13  // Arduino-Pico 4KB flash EEPROM emulation with commits
 
 #define NVE_LOW                     0   // low (< 100K writes)
 #define NVE_MID                     1   // mid (~ 100K writes)
