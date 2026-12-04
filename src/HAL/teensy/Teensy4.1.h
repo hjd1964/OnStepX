@@ -26,6 +26,9 @@
 #define HAL_HAS_PER_PIN_PWM_FREQUENCY 1
 #define HAL_HAS_GLOBAL_PWM_RESOLUTION 1
 #define HAL_HAS_GLOBAL_PWM_FREQUENCY 0
+#define HAL_HAS_GLOBAL_ADC_RESOLUTION 1
+#define HAL_ADC_BITS_MIN 8
+#define HAL_ADC_BITS_VALID(bits) ((bits) == 8 || (bits) == 10 || (bits) == 12)
 #define HAL_PWM_BITS_MAX 16
 #define HAL_PWM_HZ_MAX 200000U
 

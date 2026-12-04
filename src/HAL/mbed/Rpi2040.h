@@ -35,7 +35,11 @@
 // Non-volatile storage ----------------------------------------------------------------------------
 #if NV_DRIVER == NV_DEFAULT
   #undef NV_DRIVER
-  #define NV_DRIVER NV_AT24C32
+  #if !defined(__MBED__)
+    #define NV_DRIVER NV_PICO
+  #else
+    #define NV_DRIVER NV_AT24C32
+  #endif
 #endif
 
 //--------------------------------------------------------------------------------------------------
@@ -50,3 +54,6 @@
 
 //---------------------------------------------------------------------------------------------------
 // Misc. includes to support this processor's operation
+#if !defined(__MBED__)
+  #include "PicoGpio.h"
+#endif

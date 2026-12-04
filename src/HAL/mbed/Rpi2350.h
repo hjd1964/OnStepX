@@ -35,7 +35,11 @@
 // Non-volatile storage ----------------------------------------------------------------------------
 #if NV_DRIVER == NV_DEFAULT
   #undef NV_DRIVER
-  #define NV_DRIVER NV_AT24C32
+  #if !defined(__MBED__)
+    #define NV_DRIVER NV_PICO
+  #else
+    #define NV_DRIVER NV_AT24C32
+  #endif
 #endif
 
 //--------------------------------------------------------------------------------------------------
@@ -46,7 +50,16 @@
 // General purpose initialize for HAL
 
 // MCU reset
-#define HAL_RESET() (*((volatile uint32_t*)(PPB_BASE + 0x0ED0C))) = 0x5FA0004;
+#if !defined(__MBED__)
+  #include <hardware/watchdog.h>
+  // The watchdog reset works with both the Arm and RISC-V cores.
+  #define HAL_RESET() watchdog_reboot(0, 0, 0)
+#else
+  #define HAL_RESET() (*((volatile uint32_t*)(PPB_BASE + 0x0ED0C))) = 0x5FA0004;
+#endif
 
 //---------------------------------------------------------------------------------------------------
 // Misc. includes to support this processor's operation
+#if !defined(__MBED__)
+  #include "PicoGpio.h"
+#endif

@@ -16,15 +16,24 @@
 #endif
 #ifndef ANALOG_WRITE_RANGE
   #define ANALOG_WRITE_RANGE 255
-#else
-  #error "Configuration (Config.h): ANALOG_WRITE_RANGE can't be changed on this platform"
+#endif
+#ifndef ANALOG_WRITE_FREQUENCY
+  #define ANALOG_WRITE_FREQUENCY 1000U
+#endif
+
+// Use one shared PWM configuration, set before any pins are attached.
+inline void analogWriteResolution(uint8_t bits) { analogWriteResolution(0, bits); }
+inline void analogWriteFrequency(uint32_t hz) { analogWriteFrequency(0, hz); }
+
+#if defined(HAL_ALLOW_GLOBAL_PWM_RECONFIG) && HAL_ALLOW_GLOBAL_PWM_RECONFIG
+  #error "ESP32 3.x PWM settings can only be changed at startup."
 #endif
 
 // analog read/write capabilities
-#define HAL_HAS_PER_PIN_PWM_RESOLUTION 1
-#define HAL_HAS_PER_PIN_PWM_FREQUENCY 1
-#define HAL_HAS_GLOBAL_PWM_RESOLUTION 0
-#define HAL_HAS_GLOBAL_PWM_FREQUENCY 0
+#define HAL_HAS_PER_PIN_PWM_RESOLUTION 0
+#define HAL_HAS_PER_PIN_PWM_FREQUENCY 0
+#define HAL_HAS_GLOBAL_PWM_RESOLUTION 1
+#define HAL_HAS_GLOBAL_PWM_FREQUENCY 1
 #define HAL_PWM_HZ_MAX 200000U
 
 #define HAL_HAS_GLOBAL_ADC_RESOLUTION 1

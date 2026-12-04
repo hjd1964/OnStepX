@@ -43,6 +43,9 @@
 #ifndef HAL_ADC_BITS_MAX
   #define HAL_ADC_BITS_MAX 12
 #endif
+#ifndef HAL_ADC_BITS_VALID
+  #define HAL_ADC_BITS_VALID(bits) ((bits) >= HAL_ADC_BITS_MIN && (bits) <= HAL_ADC_BITS_MAX)
+#endif
 #ifndef HAL_PWM_HZ_MIN
   #define HAL_PWM_HZ_MIN 1U
 #endif

@@ -42,6 +42,10 @@
 #endif
 
 // flag hardware SPI as active
+#ifndef STEP_DIR_PIO
+#define STEP_DIR_PIO                  OFF                         // ON selects PIO for all local step/dir axes on Arduino-Pico
+#endif
+
 #ifdef DRIVER_TMC_STEPPER_HW_SPI
 #ifndef DRIVER_TMC_STEPPER
 #define DRIVER_TMC_STEPPER
@@ -863,6 +867,9 @@
 // slewing
 #ifndef GOTO_FEATURE
 #define GOTO_FEATURE                  ON                          // OFF disables goto functionality
+#endif
+#ifndef GOTO_TIME_CORRECTION_LIMIT
+#define GOTO_TIME_CORRECTION_LIMIT     60                          // maximum clock correction in seconds during a goto; larger updates abort
 #endif
 #ifndef SLEW_RATE_BASE_DESIRED
 #define SLEW_RATE_BASE_DESIRED        1.0                         // *desired* maximum slew rate, actual slew rate depends on many factors
@@ -2159,6 +2166,9 @@
 #if DRIVER_CHECK(TMC2160)
   #define TMC2160_PRESENT
 #endif
+#if DRIVER_CHECK(TMC2240)
+  #define TMC2240_PRESENT
+#endif
 #if DRIVER_CHECK(TMC2208)
   #define TMC2208_PRESENT
 #endif
@@ -2179,7 +2189,7 @@
 #endif
 
 #if defined(TMC2130_PRESENT) || defined(TMC2160_PRESENT) || defined(TMC2660_PRESENT) || \
-    defined(TMC5160_PRESENT) || defined(TMC5161_PRESENT)
+    defined(TMC5160_PRESENT) || defined(TMC5161_PRESENT) || defined(TMC2240_PRESENT)
   #define STEP_DIR_TMC_SPI_PRESENT
 #endif
 

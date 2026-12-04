@@ -8,6 +8,31 @@
 #endif
 
 // BACKWARDS COMPATABILITY ------------------------
+#if STEP_DIR_PIO != OFF && STEP_DIR_PIO != ON
+  #error "Configuration (Config.h): STEP_DIR_PIO must be OFF or ON."
+#endif
+#if STEP_DIR_PIO == ON
+  #if STEP_WAVE_FORM != PULSE && STEP_WAVE_FORM != SQUARE
+    #error "Configuration (Config.h): STEP_DIR_PIO requires STEP_WAVE_FORM SQUARE or PULSE."
+  #endif
+  #if defined(__MBED__) || !(defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350) || defined(PICO_RP2350))
+    #error "Configuration (Config.h): STEP_DIR_PIO requires the Arduino-Pico RP2040/RP2350 core."
+  #endif
+  #if !defined(STEP_DIR_MOTOR_PRESENT)
+    #error "Configuration (Config.h): STEP_DIR_PIO requires a local step/dir axis."
+  #endif
+  #if !defined(__MBED__) && (defined(ARDUINO_ARCH_RP2040) || defined(ARDUINO_ARCH_RP2350))
+    #include <hardware/pio.h>
+    #if (defined(AXIS1_STEP_DIR_PRESENT) + defined(AXIS2_STEP_DIR_PRESENT) + \
+         defined(AXIS3_STEP_DIR_PRESENT) + defined(AXIS4_STEP_DIR_PRESENT) + \
+         defined(AXIS5_STEP_DIR_PRESENT) + defined(AXIS6_STEP_DIR_PRESENT) + \
+         defined(AXIS7_STEP_DIR_PRESENT) + defined(AXIS8_STEP_DIR_PRESENT) + \
+         defined(AXIS9_STEP_DIR_PRESENT)) > NUM_PIOS*2
+      #error "Configuration (Config.h): STEP_DIR_PIO supports at most four step/dir axes on RP2040 or six on RP2350."
+    #endif
+  #endif
+#endif
+
 #ifdef AXIS3_SLEW_RATE_DESIRED
   #warning "Configuration (Config.h): AXIS3_SLEW_RATE_DESIRED has been replaced with AXIS3_SLEW_RATE_BASE_DESIRED please update"
   #define AXIS3_SLEW_RATE_BASE_DESIRED AXIS3_SLEW_RATE_DESIRED
@@ -27,6 +52,34 @@
 #endif
 
 // TELESCOPE -------------------------------------
+#if AXIS1_DRIVER_MODEL == TMC2240 && (AXIS1_M0_PIN == OFF || AXIS1_M1_PIN == OFF || AXIS1_M2_PIN == OFF || AXIS1_M3_PIN == OFF)
+  #error "Configuration (Config.h): TMC2240 on axis 1 requires M0 (MOSI), M1 (SCK), M2 (CS), and M3 (MISO) pins."
+#endif
+#if AXIS2_DRIVER_MODEL == TMC2240 && (AXIS2_M0_PIN == OFF || AXIS2_M1_PIN == OFF || AXIS2_M2_PIN == OFF || AXIS2_M3_PIN == OFF)
+  #error "Configuration (Config.h): TMC2240 on axis 2 requires M0 (MOSI), M1 (SCK), M2 (CS), and M3 (MISO) pins."
+#endif
+#if AXIS3_DRIVER_MODEL == TMC2240 && (AXIS3_M0_PIN == OFF || AXIS3_M1_PIN == OFF || AXIS3_M2_PIN == OFF || AXIS3_M3_PIN == OFF)
+  #error "Configuration (Config.h): TMC2240 on axis 3 requires M0 (MOSI), M1 (SCK), M2 (CS), and M3 (MISO) pins."
+#endif
+#if AXIS4_DRIVER_MODEL == TMC2240 && (AXIS4_M0_PIN == OFF || AXIS4_M1_PIN == OFF || AXIS4_M2_PIN == OFF || AXIS4_M3_PIN == OFF)
+  #error "Configuration (Config.h): TMC2240 on axis 4 requires M0 (MOSI), M1 (SCK), M2 (CS), and M3 (MISO) pins."
+#endif
+#if AXIS5_DRIVER_MODEL == TMC2240 && (AXIS5_M0_PIN == OFF || AXIS5_M1_PIN == OFF || AXIS5_M2_PIN == OFF || AXIS5_M3_PIN == OFF)
+  #error "Configuration (Config.h): TMC2240 on axis 5 requires M0 (MOSI), M1 (SCK), M2 (CS), and M3 (MISO) pins."
+#endif
+#if AXIS6_DRIVER_MODEL == TMC2240 && (AXIS6_M0_PIN == OFF || AXIS6_M1_PIN == OFF || AXIS6_M2_PIN == OFF || AXIS6_M3_PIN == OFF)
+  #error "Configuration (Config.h): TMC2240 on axis 6 requires M0 (MOSI), M1 (SCK), M2 (CS), and M3 (MISO) pins."
+#endif
+#if AXIS7_DRIVER_MODEL == TMC2240 && (AXIS7_M0_PIN == OFF || AXIS7_M1_PIN == OFF || AXIS7_M2_PIN == OFF || AXIS7_M3_PIN == OFF)
+  #error "Configuration (Config.h): TMC2240 on axis 7 requires M0 (MOSI), M1 (SCK), M2 (CS), and M3 (MISO) pins."
+#endif
+#if AXIS8_DRIVER_MODEL == TMC2240 && (AXIS8_M0_PIN == OFF || AXIS8_M1_PIN == OFF || AXIS8_M2_PIN == OFF || AXIS8_M3_PIN == OFF)
+  #error "Configuration (Config.h): TMC2240 on axis 8 requires M0 (MOSI), M1 (SCK), M2 (CS), and M3 (MISO) pins."
+#endif
+#if AXIS9_DRIVER_MODEL == TMC2240 && (AXIS9_M0_PIN == OFF || AXIS9_M1_PIN == OFF || AXIS9_M2_PIN == OFF || AXIS9_M3_PIN == OFF)
+  #error "Configuration (Config.h): TMC2240 on axis 9 requires M0 (MOSI), M1 (SCK), M2 (CS), and M3 (MISO) pins."
+#endif
+
 #if PINMAP != OFF && (PINMAP < PINMAP_FIRST || PINMAP > PINMAP_LAST)
   #error "Configuration (Config.h): PINMAP must be set to a valid board (from Constants.h) or OFF (for user pin defs in Config.h)"
 #endif
@@ -597,6 +650,9 @@
 
 static_assert(SYNC_POLE_LIMIT == OFF || (SYNC_POLE_LIMIT >= 60 && SYNC_POLE_LIMIT <= 90),
   "Configuration (Config.h): Setting SYNC_POLE_LIMIT unknown, use OFF or value in the range 60 to 90.");
+
+static_assert(GOTO_TIME_CORRECTION_LIMIT >= 0 && GOTO_TIME_CORRECTION_LIMIT <= 3600,
+  "Configuration (Config.h): GOTO_TIME_CORRECTION_LIMIT must be 0 to 3600 seconds.");
 
 static_assert(AXIS1_LIMIT_SYNC == OFF || (AXIS1_LIMIT_SYNC >= 0 && AXIS1_LIMIT_SYNC <= 30),
   "Configuration (Config.h): Setting AXIS1_LIMIT_SYNC unknown, use OFF or value in the range 0 to 30.");

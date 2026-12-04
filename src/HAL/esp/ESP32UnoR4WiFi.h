@@ -50,7 +50,7 @@
 }
 
 // MCU reset
-#define HAL_RESET() NVIC_SystemReset()
+#define HAL_RESET() ESP.restart()
 
 //---------------------------------------------------------------------------------------------------
 // Misc. includes to support this processor's operation

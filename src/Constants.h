@@ -148,7 +148,7 @@
 // task manager
 #define TASKS_MAX                   60     // up to 60 tasks
 #define TASKS_SKIP_MISSED                  // just skip missed tasks if too late
-#ifdef ESP32
+#if defined(ESP32) || ((defined(PICO_RP2350) || defined(ARDUINO_ARCH_RP2350)) && !defined(__MBED__))
   #define TASKS_HWTIMERS            4      // up to 4 hardware timers
 #else
   #define TASKS_HWTIMERS            3
