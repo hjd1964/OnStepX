@@ -23,5 +23,6 @@ class Buffer {
     char pb[bufferSize] = "";
     char cb[bufferSize] = "";
     int  cbp = 0;
-    char seq = 0;
+    bool overflow = false;
+    char seq[2] = "";
 };
