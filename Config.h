@@ -140,8 +140,8 @@
                                           //         SA_AUTO keeps legacy immediate goto only when no absolute position source
                                           //         is present and coordinate memory is OFF.
 
-#define MOUNT_COORDS          TOPOCENTRIC // ...RIC, Applies refraction to coordinates to/from OnStep, except exactly         Infreq
-                                          //              at the poles. Use TOPO_STRICT to apply refraction even in that case.
+#define MOUNT_COORDS          TOPOCENTRIC // ...RIC, Applies refraction to coordinates to/from OnStep, eased off within       Infreq
+                                          //              2x refraction of the poles. Use TOPO_STRICT to apply refraction in full there.
                                           //              Use OBSERVED_PLACE for no refraction.
 
 #define MOUNT_COORDS_MEMORY           OFF //    OFF, ON Remembers approximate mount coordinates across power cycles.          Option

@@ -108,7 +108,13 @@ void Transform::observedPlaceToTopocentric(Coordinate *coord) {
     #else  
       if (fabs(coord->d - Deg90) < OneArcSec || fabs(coord->d + Deg90) < OneArcSec) return; else equToHor(coord);
     #endif
-    coord->a -= apparentRefrac(coord->a);
+    double r = apparentRefrac(coord->a);
+    #if MOUNT_COORDS != TOPO_STRICT
+      // near the pole, cap the correction at half the distance to it so the position still circles
+      // the pole as axis1 turns (otherwise RA stops following axis1 within about the refraction amount of the pole)
+      r = fmin(r, (double)(Deg90 - fabs(coord->d))/2.0);
+    #endif
+    coord->a -= r;
     horToEqu(coord);
   } else coord->a -= apparentRefrac(coord->a);
 }
@@ -143,7 +149,14 @@ void Transform::topocentricToObservedPlace(Coordinate *coord) {
     #else
       if (fabs(coord->d - Deg90) < OneArcSec || fabs(coord->d + Deg90) < OneArcSec) return; else equToHor(coord);
     #endif
-    coord->a += trueRefrac(coord->a);
+    double r = trueRefrac(coord->a);
+    #if MOUNT_COORDS != TOPO_STRICT
+      // the same cap, half the observed distance s to the pole, found from this distance t with x its
+      // part toward the zenith: near the pole s^2 = (x + s/2)^2 + (t^2 - x^2)
+      double t = Deg90 - fabs(coord->d), x = t*cos(coord->h);
+      r = fmin(r, (x + sqrt(x*x + 3.0*t*t))/3.0);
+    #endif
+    coord->a += r;
     horToEqu(coord);
   } else coord->a += trueRefrac(coord->a);
 }
