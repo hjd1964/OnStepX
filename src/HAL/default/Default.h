@@ -39,10 +39,7 @@
 #endif
 
 // Non-volatile storage ----------------------------------------------------------------------------
-#if NV_DRIVER == NV_DEFAULT
-  #undef NV_DRIVER
-  #define NV_DRIVER NV_EEPROM
-#endif
+// No known onboard storage; NvSelect.h falls back to a ZS-042 AT24C32.
 
 //--------------------------------------------------------------------------------------------------
 // Internal MCU temperature (in degrees C)

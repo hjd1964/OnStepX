@@ -59,10 +59,7 @@ inline void analogWriteFrequency(uint32_t hz) { analogWriteFrequency(0, hz); }
 #endif
 
 // Non-volatile storage ----------------------------------------------------------------------------
-#if NV_DRIVER == NV_DEFAULT
-  #undef NV_DRIVER
-  #define NV_DRIVER NV_ESP
-#endif
+#define HAL_NV_DRIVER_DEFAULT NV_ESP
 
 //--------------------------------------------------------------------------------------------------
 // Internal MCU temperature (in degrees C)

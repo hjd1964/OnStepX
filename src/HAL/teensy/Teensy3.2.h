@@ -56,10 +56,7 @@
 #endif
 
 // Non-volatile storage ------------------------------------------------------------------------------
-#if NV_DRIVER == NV_DEFAULT
-  #undef NV_DRIVER
-  #define NV_DRIVER NV_EEPROM
-#endif
+#define HAL_NV_DRIVER_DEFAULT NV_EEPROM
 
 //--------------------------------------------------------------------------------------------------
 // Internal MCU temperature (in degrees C)

@@ -38,12 +38,9 @@
 #endif
 
 // Non-volatile storage ------------------------------------------------------------------------------
-#if NV_DRIVER == NV_DEFAULT
-  // Library FlashStorage defaults to 1024 bytes https://github.com/cmaglie/FlashStorage
-  #define E2END 1023
-  #undef NV_DRIVER
-  #define NV_DRIVER NV_M0
-#endif
+// Library FlashStorage defaults to 1024 bytes https://github.com/cmaglie/FlashStorage
+#define HAL_NV_DRIVER_DEFAULT NV_M0
+#define HAL_NV_E2END_DEFAULT 1023
 
 //--------------------------------------------------------------------------------------------------
 // Internal MCU temperature (in degrees C)

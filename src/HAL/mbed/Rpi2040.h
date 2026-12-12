@@ -20,8 +20,8 @@
 #endif
 
 // Lower limit (fastest) step rate in us for this platform (in SQW mode) and width of step pulse
-#define HAL_MAXRATE_LOWER_LIMIT 76.8
-#define HAL_PULSE_WIDTH 10000 // in ns, estimated
+#define HAL_MAXRATE_LOWER_LIMIT 25
+#define HAL_PULSE_WIDTH 500 // in ns, estimated
 
 // New symbol for the default I2C port -------------------------------------------------------------
 #include <Wire.h>
@@ -33,13 +33,8 @@
 #endif
 
 // Non-volatile storage ----------------------------------------------------------------------------
-#if NV_DRIVER == NV_DEFAULT
-  #undef NV_DRIVER
-  #if !defined(__MBED__)
-    #define NV_DRIVER NV_PICO
-  #else
-    #define NV_DRIVER NV_AT24C32
-  #endif
+#if !defined(__MBED__)
+  #define HAL_NV_DRIVER_DEFAULT NV_PICO
 #endif
 
 //--------------------------------------------------------------------------------------------------

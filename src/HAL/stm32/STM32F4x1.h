@@ -51,16 +51,7 @@
 
 // Non-volatile storage ------------------------------------------------------------------------------
 #undef E2END
-#if NV_DRIVER == NV_DEFAULT
-  #undef NV_DRIVER
-  #if PINMAP == MaxSTM3I
-    // The MaxPCB3I has an 8192 byte EEPROM built-in (rated for 5M write cycles)
-    #define NV_DRIVER NV_2464
-  #else
-    // fall back to the DS3231/AT24C32
-    #define NV_DRIVER NV_AT24C32
-  #endif
-#endif
+// External EEPROM defaults are selected by the pinmap or NvSelect.h fallback.
 
 //--------------------------------------------------------------------------------------------------
 // Internal MCU temperature (in degrees C)

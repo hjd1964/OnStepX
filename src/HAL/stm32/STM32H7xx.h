@@ -56,10 +56,7 @@
 
 // Non-volatile storage ------------------------------------------------------------------------------
 #undef E2END
-#if NV_DRIVER == NV_DEFAULT
-  #undef NV_DRIVER
-  #define NV_DRIVER NV_24256
-#endif
+// External EEPROM defaults are selected by the pinmap or NvSelect.h fallback.
 
 //--------------------------------------------------------------------------------------------------
 // Internal MCU temperature (in degrees C)

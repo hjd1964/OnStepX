@@ -50,10 +50,7 @@
 // no HAL_WIRE_CLOCK, it breaks the STM32 library
 
 // Non-volatile storage ------------------------------------------------------------------------------
-#if NV_DRIVER == NV_DEFAULT
-  #undef NV_DRIVER
-  #define NV_DRIVER NV_AT24C32
-#endif
+// External EEPROM defaults are selected by the pinmap or NvSelect.h fallback.
 
 //--------------------------------------------------------------------------------------------------
 // Internal MCU temperature (in degrees C)

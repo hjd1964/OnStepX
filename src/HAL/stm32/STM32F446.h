@@ -53,19 +53,7 @@
 
 // Non-volatile storage ------------------------------------------------------------------------------
 #undef E2END
-#if NV_DRIVER == NV_DEFAULT
-  #undef NV_DRIVER
-  #if PINMAP == FYSETC_S6_2
-    // The FYSETC S6 v2 has a 4096 byte EEPROM built-in
-    #define NV_DRIVER NV_2432
-  #elif PINMAP == FYSETC_S6
-    // The FYSETC S6 has a 2048 byte EEPROM built-in
-    #define NV_DRIVER NV_2416
-  #else
-    // Fallback to the EEPROM present on an ZS-042 module
-    #define NV_DRIVER NV_AT24C32
-  #endif
-#endif
+// External EEPROM defaults are selected by the pinmap or NvSelect.h fallback.
 
 //--------------------------------------------------------------------------------------------------
 // Internal MCU temperature (in degrees C)
