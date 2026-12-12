@@ -246,7 +246,7 @@ void Transform::rightAscensionToHourAngle(Coordinate *coord, bool native) {
 void Transform::equToHor(Coordinate *coord) {
   double cosHA  = cos(coord->h);
   double sinAlt = sin(coord->d)*site.locationEx.latitude.sine + cos(coord->d)*site.locationEx.latitude.cosine*cosHA;  
-  coord->a      = asin(sinAlt);
+  coord->a      = asin(fmax(-1.0, fmin(1.0, sinAlt)));
   double t1     = sin(coord->h);
   double t2     = cosHA*site.locationEx.latitude.sine - tan(coord->d)*site.locationEx.latitude.cosine;
   // handle degenerate coordinates near the poles
@@ -261,13 +261,13 @@ void Transform::equToHor(Coordinate *coord) {
 void Transform::equToAlt(Coordinate *coord) {
   double cosHA  = cos(coord->h);
   double sinAlt = sin(coord->d)*site.locationEx.latitude.sine + cos(coord->d)*site.locationEx.latitude.cosine*cosHA;  
-  coord->a      = asin(sinAlt);
+  coord->a      = asin(fmax(-1.0, fmin(1.0, sinAlt)));
 }
 
 void Transform::horToEqu(Coordinate *coord) { 
   double cosAzm = cos(coord->z);
   double sinDec = sin(coord->a)*site.locationEx.latitude.sine + cos(coord->a)*site.locationEx.latitude.cosine*cosAzm;  
-  coord->d      = asin(sinDec); 
+  coord->d      = asin(fmax(-1.0, fmin(1.0, sinDec))); 
   double t1     = sin(coord->z);
   double t2     = cosAzm*site.locationEx.latitude.sine - tan(coord->a)*site.locationEx.latitude.cosine;
   coord->h      = atan2(t1, t2);
@@ -278,7 +278,7 @@ void Transform::horToEqu(Coordinate *coord) {
 void Transform::aaToHor(Coordinate *coord) {
   double cosAA1 = cos(coord->aa1);
   double sinAlt = cos(coord->aa2)*cosAA1;  
-  coord->a      = asin(sinAlt);
+  coord->a      = asin(fmax(-1.0, fmin(1.0, sinAlt)));
   double t1     = sin(coord->aa1);
   double t2     = -tan(coord->aa2);
   // handle degenerate coordinates near the poles
@@ -293,7 +293,7 @@ void Transform::aaToHor(Coordinate *coord) {
 void Transform::horToAa(Coordinate *coord) { 
   double cosAzm = cos(coord->z);
   double sinAA2 = cos(coord->a)*cosAzm;  
-  coord->aa2    = asin(sinAA2); 
+  coord->aa2    = asin(fmax(-1.0, fmin(1.0, sinAA2))); 
   double t1     = sin(coord->z);
   double t2     = -tan(coord->a);
   coord->aa1    = atan2(t1, t2);

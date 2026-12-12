@@ -29,6 +29,12 @@ class GotoPlannerGrid : public GotoPlanner {
     // plan the goto segment, see GotoPlanner.h
     CommandError plan(Coordinate *from, Coordinate *to, GotoStage stage);
 
+    // refuse a final position inside a goto zone, see GotoPlanner.h
+    CommandError checkTarget(Coordinate *to);
+
+    // refuse a straight leg that doesn't keep clear of the goto zones, see GotoPlanner.h
+    CommandError checkLeg(Coordinate *from, Coordinate *to);
+
     // get the next waypoint of the planned route
     bool nextWaypoint(Coordinate *waypoint);
 

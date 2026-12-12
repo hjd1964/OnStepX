@@ -29,11 +29,12 @@ CommandError GotoSynchronous::start(float rate1, float rate2) {
   return e;
 }
 
-void GotoSynchronous::poll() {
-  if (delayedAxis == 0 || (long)(micros() - delayedStartUs) < 0) return;
+CommandError GotoSynchronous::poll() {
+  if (delayedAxis == 0 || (long)(micros() - delayedStartUs) < 0) return CE_NONE;
 
-  if (delayedAxis == 1) axis1.autoGoto(delayedRate); else axis2.autoGoto(delayedRate);
+  CommandError e = delayedAxis == 1 ? axis1.autoGoto(delayedRate) : axis2.autoGoto(delayedRate);
   delayedAxis = 0;
+  return e;
 }
 
 void GotoSynchronous::scale(float *rate1, float *rate2) {

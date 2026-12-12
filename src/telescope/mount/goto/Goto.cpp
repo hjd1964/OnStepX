@@ -152,6 +152,11 @@ CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, boo
   start = current;
   destination = target;
 
+  #if GOTO_PLANNER == ON
+    e = checkApproach();
+    if (e != CE_NONE) { stage = GG_NONE; state = GS_NONE; return e; }
+  #endif
+
   // add waypoint if needed
   if (transform.isEquatorial() && settings.meridianFlipHomeMode != MFHM_OFF && start.pierSide != destination.pierSide) {
     VLF("MSG: Mount, goto changes pier side, setting waypoint at home");
@@ -517,9 +522,18 @@ void Goto::waypoint(Coordinate *current) {
 
 // monitor goto
 void Goto::poll() {
+  // start a delayed axis, a goto with an axis that failed to start is aborted
+  bool startFailed = false;
+  #if GOTO_SYNCHRONOUS == ON
+    if (stage != GG_ABORT) {
+      CommandError e = gotoSynchronous.poll();
+      if (e != CE_NONE) { VF("MSG: Mount, goto delayed axis start failed with error "); VL(e); startFailed = true; }
+    }
+  #endif
+
   // abort if either axis encounters a limit
   if (stage != GG_ABORT &&
-      (stage == GG_READY_ABORT || axis1.motionError(DIR_BOTH) || axis2.motionError(DIR_BOTH))) {
+      (stage == GG_READY_ABORT || startFailed || axis1.motionError(DIR_BOTH) || axis2.motionError(DIR_BOTH))) {
     VLF("MSG: Mount, goto abort requested");
     stage = GG_ABORT;
     meridianFlipHome.paused = false;
@@ -529,7 +543,7 @@ void Goto::poll() {
   }
 
   #if GOTO_SYNCHRONOUS == ON
-    if (stage == GG_ABORT) gotoSynchronous.cancel(); else gotoSynchronous.poll();
+    if (stage == GG_ABORT) gotoSynchronous.cancel();
   #endif
 
   const unsigned long now = millis();
@@ -776,7 +790,8 @@ CommandError Goto::startAutoSlew() {
 // ask the planning engine for a route to the destination, the first waypoint becomes the destination
 CommandError Goto::planSegment() {
   Coordinate current = transform.instrumentToMount(axis1.getInstrumentCoordinate(), axis2.getInstrumentCoordinate());
-  CommandError e = gotoPlanner.plan(&current, &destination, stage);
+  Coordinate aim = aimPoint(destination, stage);
+  CommandError e = gotoPlanner.plan(&current, &aim, stage);
   if (e != CE_NONE) { VF("MSG: Mount, goto route refused with error "); VL(e); return e; }
 
   Coordinate waypoint;
@@ -788,6 +803,32 @@ CommandError Goto::planSegment() {
     destination = waypoint;
   }
   return CE_NONE;
+}
+
+Coordinate Goto::aimPoint(Coordinate destination, GotoStage stage) {
+  bool offset = stage == GG_NEAR_DESTINATION || stage == GG_DESTINATION;
+  // while tracking the first leg to the target ends at the approach point, aimed there by startAutoSlew() or poll()
+  if (stage == GG_NEAR_DESTINATION_START && mount.isTracking()) offset = true;
+  // past the pole the offset point isn't a position the planning engine can convert, plan to the destination itself
+  if (offset && fabs(destination.d - slewDestinationDistDec) <= Deg90) {
+    destination.h -= slewDestinationDistHA;
+    destination.d -= slewDestinationDistDec;
+  }
+  return destination;
+}
+
+CommandError Goto::checkApproach() {
+  CommandError e = gotoPlanner.checkTarget(&target);
+  if (e != CE_NONE) return e;
+  if (slewDestinationDistHA == 0.0 && slewDestinationDistDec == 0.0) return CE_NONE;
+
+  Coordinate approach = target;
+  approach.h -= slewDestinationDistHA;
+  approach.d -= slewDestinationDistDec;
+  if (fabs(approach.d) > Deg90) return CE_NONE;
+  e = gotoPlanner.checkTarget(&approach);
+  if (e == CE_NONE) e = gotoPlanner.checkLeg(&approach, &target);
+  return e;
 }
 #endif
 #endif

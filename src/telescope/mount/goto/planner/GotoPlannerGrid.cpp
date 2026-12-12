@@ -63,6 +63,37 @@ CommandError GotoPlannerGrid::plan(Coordinate *from, Coordinate *to, GotoStage s
   return result;
 }
 
+CommandError GotoPlannerGrid::checkTarget(Coordinate *to) {
+  if (!limits.hasSoftwareLimits()) return CE_NONE;
+
+  double a1, a2;
+  transform.mountToInstrument(to, &a1, &a2);
+  if (!roundTrip(to, {a1, a2})) return CE_NONE;
+  a1 += to->a1Correction;
+
+  float c[GZ_COUNT];
+  PierSide side = to->pierSide;
+  gotoZones.clearance(a1, a2, &side, c);
+  for (int k = 0; k < GZ_AVOID; k++) {
+    if (c[k] < 0.0F && !gotoZones.isFolded(k)) { VLF("MSG: Mount, goto planner target is inside a goto zone"); return CE_SLEW_ERR_OUTSIDE_LIMITS; }
+  }
+  return CE_NONE;
+}
+
+CommandError GotoPlannerGrid::checkLeg(Coordinate *from, Coordinate *to) {
+  if (!limits.hasSoftwareLimits()) return CE_NONE;
+
+  GridPoint s, e;
+  transform.mountToInstrument(from, &s.a1, &s.a2);
+  transform.mountToInstrument(to, &e.a1, &e.a2);
+  if (!roundTrip(from, s) || !roundTrip(to, e)) return CE_NONE;
+  s.a1 += from->a1Correction;
+  e.a1 += to->a1Correction;
+
+  if (!lineClear(s, e, false)) { VLF("MSG: Mount, goto planner approach to the target isn't clear"); return CE_SLEW_ERR_OUTSIDE_LIMITS; }
+  return CE_NONE;
+}
+
 // true if this instrument position converts to a mount coordinate with the same pier side and back again
 bool GotoPlannerGrid::roundTrip(Coordinate *mount, GridPoint p) {
   Coordinate m = transform.instrumentToMount(p.a1, p.a2);
