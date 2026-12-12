@@ -15,6 +15,7 @@ typedef struct DriverStatus {
   bool overTemperature;
   bool standstill;
   bool fault;
+  bool communicationError;
 } DriverStatus;
 
 // codes for locale specific name generation of certain terms in SWS, etc.

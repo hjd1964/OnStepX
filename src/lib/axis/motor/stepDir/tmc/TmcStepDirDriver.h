@@ -3,26 +3,10 @@
 #pragma once
 
 #include "../StepDirDriver.h"
+#include "../../../../tmc/Config.h"
+#include "../../../../tmc/Driver.h"
 
 #ifdef STEP_DIR_MOTOR_PRESENT
-
-// default settings for any TMC drivers that may be present
-#ifndef DRIVER_TMC_STEPPER_AUTOGRAD
-  #define DRIVER_TMC_STEPPER_AUTOGRAD true // note that AUTOGRAD was false for SPI drivers before!
-#endif
-#ifndef SERIAL_TMC
-  #define SERIAL_TMC SoftSerial // Use software serial w/ TX on M3 (CS) and RX on M4 (MISO) of each axis
-#endif
-#ifndef SERIAL_TMC_BAUD
-  #define SERIAL_TMC_BAUD 115200 // Slower and more timing disrutpions or faster and it doesn't work (platform dependant)
-#endif
-#ifndef SERIAL_TMC_ADDRESS_MAP
-  #define SERIAL_TMC_ADDRESS_MAP(x) (0) // driver addresses are 0 for all axes
-#endif
-
-#if SERIAL_TMC == SoftSerial && (defined(TMC2208_PRESENT) || defined(TMC2209_PRESENT) || defined(TMC2225_PRESENT) || defined(TMC2226_PRESENT))
-  #include <SoftwareSerial.h> // must be built into the board libraries
-#endif
 
 class TmcStepDirDriver : public StepDirDriver {
   public:
@@ -35,17 +19,24 @@ class TmcStepDirDriver : public StepDirDriver {
     // check if axis parameter is valid
     bool parameterIsValid(AxisParameter* parameter, bool next = false);
 
+    void modeMicrostepTracking() override;
+    int modeMicrostepSlewing() override;
+    void modeDecayTracking() override;
+    void modeDecaySlewing() override;
+    bool enable(bool state) override;
+    void calibrateDriver() override;
+
   protected:
-    // OFF run current leaves the module's potentiometer in control.
-    // Set registers directly at full scale so RMS conversion cannot round down.
-    template <typename Driver>
-    bool setFullScaleCurrent(Driver* driver, float mA, float mult) {
-      if (!currentByPot || mA != 2500.0F) return false;
-      driver->vsense(false);
-      driver->irun(31);
-      driver->ihold((uint8_t)(31.0F*mult));
-      return true;
-    }
+    void setNativeDriver(onstep::tmc::Driver &chip, bool uart, bool addressable);
+    bool initNative();
+    void readStatus() override;
+    void listenNative();
+    onstep::tmc::Driver *nativeChip = nullptr;
+    onstep::tmc::SpiTransport nativeSpi;
+    #if defined(STEP_DIR_TMC_UART_PRESENT) || defined(SERVO_TMC2209_PRESENT)
+      onstep::tmc::UartConnection nativeSerial;
+    #endif
+    bool nativeUart = false, nativeAddressable = true, nativeInitialized = false;
 
     // driver current control
     bool currentByPot = false;

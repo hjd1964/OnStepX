@@ -17,6 +17,9 @@
 #include "kTech/KTech.h"
 #include "tmc/tmc2209/Tmc2209.h"
 #include "tmc/tmc5160/Tmc5160.h"
+#include "tmc/pio/TmcPio.h"
+#include "tmc/tmc2240/Tmc2240.h"
+#include "tmc/tmc5160/Tmc5160Pio.h"
 
 #ifndef SERVO_SLEW_DIRECT
   #define SERVO_SLEW_DIRECT OFF

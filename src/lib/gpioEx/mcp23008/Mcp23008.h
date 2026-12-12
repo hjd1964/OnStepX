@@ -1,31 +1,10 @@
-// -----------------------------------------------------------------------------------
-// I2C MCP23008 GPIO support
+// Native I2C MCP23008 GPIO support.
 #pragma once
-
-#include "../GpioBase.h"
-
+#include "../mcp23x/Mcp23x.h"
 #if defined(GPIO_DEVICE) && GPIO_DEVICE == MCP23008
-
-class GpioMcp23008 : public Gpio {
+class GpioMcp23008 : public GpioMcp23x {
   public:
-    // scan for MCP23008 device
-    bool init();
-
-    void pinMode(int pin, int mode);
-
-    // one eight channel MCP23008 GPIO is supported, this gets the last set value
-    int digitalRead(int pin);
-
-    // one eight channel MCP23008 GPIO is supported, this sets each output on or off
-    void digitalWrite(int pin, int value);
-
-  private:
-    bool found = false;
-
-    int8_t mode[8] = { INPUT, INPUT, INPUT, INPUT, INPUT, INPUT, INPUT, INPUT };
-    bool state[8] = { false, false, false, false, false, false, false, false };
+    GpioMcp23008();
 };
-
 extern GpioMcp23008 gpio;
-
 #endif

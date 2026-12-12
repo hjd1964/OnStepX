@@ -51,9 +51,9 @@
   #define STM32_TIMER3       TIM11   // same use as prior to this point (but different order)
   #define STM32_TIMER4       TIM14
 #elif defined(STM32F411xE) || defined(STM32F401xC)
-  #define STM32_TIMER1       TIM11   // for STM32F401 and STM32F411 (tone uses timer10, servo uses timer11)
+  #define STM32_TIMER1       TIM3    // leave TIM11 to SoftwareSerial's global timer object and Servo; tone uses TIM10
   #define STM32_TIMER2       TIM9
-  #define STM32_TIMER3       TIM4    // same use as prior to this point (but different order)
+  #define STM32_TIMER3       TIM4
   #define STM32_TIMER4       TIM5
 #elif defined(STM32F407xx)
   #define STM32_TIMER1       TIM3    // TIM1 is used for PWM on Axis1 and Axis2 step pins (for DC servo control)

@@ -86,7 +86,9 @@
 #define SERVO_TMC2209               104    // TMC2209 stepper driver using VACTUAL velocity control
 #define SERVO_TMC5160               105    // TMC5160 stepper driver using VMAX velocity control
 #define SERVO_KTECH                 106    // KTech servo motor using velocity control
-#define SERVO_DRIVER_LAST           106
+#define SERVO_TMC2240_PIO           107    // TMC2240 SPI setup/status, PIO STEP velocity control
+#define SERVO_TMC5160_PIO           108    // TMC5160 SPI setup/status, PIO STEP velocity control
+#define SERVO_DRIVER_LAST           108
 
 // integrated motor drivers
 #define MOTOR_DRIVER_FIRST          200
@@ -144,7 +146,7 @@
 #define NV_KEY_VALUE                111111111UL
 
 #define NV_DEF                      0
-#define NV_DEFAULT                  0  // PLATFORM SPECIFIC (HAL)
+#define NV_DEFAULT                  0  // PINMAP DEFAULT, THEN PLATFORM STORAGE, THEN ZS-042 AT24C32
 #define NV_EEPROM                   1  // EEPROM.h
 #define NV_ESP                      2  // ESP8266/ESP32 EEPROM emulation with commits
 #define NV_M0                       3  // Arduino M0 EEPROM emulation with commits

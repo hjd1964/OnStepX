@@ -122,9 +122,9 @@ class StepDirDriver {
     uint8_t axisNumber;
     char axisPrefix[32]; // prefix for debug messages
 
-    DriverStatus status = {false, {false, false}, {false, false}, false, false, false, false};
+    DriverStatus status = {false, {false, false}, {false, false}, false, false, false, false, false};
     #if DEBUG != OFF
-      DriverStatus lastStatus = {false, {false, false}, {false, false}, false, false, false, false};
+      DriverStatus lastStatus = {false, {false, false}, {false, false}, false, false, false, false, false};
     #endif
     unsigned long timeLastStatusUpdate = 0;
 

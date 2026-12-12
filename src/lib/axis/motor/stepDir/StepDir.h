@@ -13,17 +13,7 @@
 #include "../../../gpioEx/GpioEx.h"
 
 #include "generic/Generic.h"
-#include "tmc/legacy/tmc2130/Tmc2130.h"
-#include "tmc/legacy/tmc2240/Tmc2240.h"
-#include "tmc/legacy/tmc2209/Tmc2209.h"
-#include "tmc/legacy/tmc5160/Tmc5160.h"
-#include "tmc/tmcStepper/tmc2130/Tmc2130.h"
-#include "tmc/tmcStepper/tmc2160/Tmc2160.h"
-#include "tmc/tmcStepper/tmc2208/tmc2208.h"
-#include "tmc/tmcStepper/tmc2209/Tmc2209.h"
-#include "tmc/tmcStepper/tmc2660/Tmc2660.h"
-#include "tmc/tmcStepper/tmc5160/Tmc5160.h"
-#include "tmc/tmcStepper/tmc5161/Tmc5161.h"
+#include "tmc/TmcDrivers.h"
 #include "../Motor.h"
 
 typedef struct StepDirPins {

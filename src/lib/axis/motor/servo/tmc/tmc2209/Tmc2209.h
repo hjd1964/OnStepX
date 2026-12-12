@@ -24,7 +24,8 @@
   #include <SoftwareSerial.h> // must be built into the board libraries
 #endif
 
-#include <TMCStepper.h> // https://github.com/teemuatlut/TMCStepper
+#include "../TmcNative.h"
+#include "../../../../../tmc/drivers/tmc2209/Tmc2209.h"
 
 typedef struct ServoTmcPins {
   int16_t step;
@@ -79,11 +80,9 @@ class ServoTmc2209 : public TmcServoDriver {
 
     bool stealthChop() { if (lround(decay.value) == STEALTHCHOP) return true; else return false; }
 
-    #if SERIAL_TMC == SoftSerial
-      SoftwareSerial *SerialTMC = nullptr;
-    #endif
 
-    TMC2209Stepper *driver = nullptr;
+    onstep::tmc::Tmc2209 driver;
+    onstep::tmc::UartConnection serial;
 
     bool sdMode = false;
 

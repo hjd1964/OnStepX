@@ -88,12 +88,15 @@ TmcServoDriver::TmcServoDriver(uint8_t axisNumber, const ServoPins *Pins, const 
     break;
   }
 
-  if (driverModel == SERVO_TMC5160) { currentMax = TMC5160_MAX_CURRENT; rSense = TMC5160_RSENSE; } else
+  if (driverModel == SERVO_TMC5160 || driverModel == SERVO_TMC5160_PIO) { currentMax = TMC5160_MAX_CURRENT; rSense = TMC5160_RSENSE; } else
+  if (driverModel == SERVO_TMC2240_PIO) { currentMax = TMC2240_MAX_CURRENT; } else
   if (driverModel == SERVO_TMC2209) { currentMax = TMC2209_MAX_CURRENT; rSense = TMC2209_RSENSE; } else
   driverModel = 0;
 
   if (user_rSense != 0) rSense = user_rSense;
   if (user_currentMax != 0) currentMax = user_currentMax;
+  // Integrated sensing: IREF limits current even if a module override is higher.
+  if (driverModel == SERVO_TMC2240_PIO && currentMax > 36000000UL/TMC2240_RREF) currentMax = 36000000UL/TMC2240_RREF;
 
   // set current defaults for TMC drivers
   if (lround(current) == OFF) current = 300.0F;
@@ -116,7 +119,9 @@ bool TmcServoDriver::init(bool reverse) {
     return false;
   }
 
-  VF("MSG:"); V(axisPrefix); VF("Rsense="); V(rSense); VL("Ohms");
+  VF("MSG:"); V(axisPrefix);
+  if (driverModel == SERVO_TMC2240_PIO) { VF("IREF resistor="); V(TMC2240_RREF); VL("Ohms"); }
+  else { VF("Rsense="); V(rSense); VL("Ohms"); }
   VF("MSG:"); V(axisPrefix); VF("max current="); V(currentMax); VL("mA");
 
   iRun = this->currentRun.value;

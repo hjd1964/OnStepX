@@ -21,7 +21,9 @@
     "SERVO_TMC5160_DC", // TMC5160 w/ DC motor
     "SERVO_TMC2209",    // TMC2209 w/ stepper motor
     "SERVO_TMC5160",    // TMC5160 w/ stepper motor
-    "SERVO_KTECH"       // KTech servo motor using velocity control
+    "SERVO_KTECH",      // KTech servo motor using velocity control
+    "SERVO_TMC2240_PIO",
+    "SERVO_TMC5160_PIO"
   };
 #endif
 
@@ -134,7 +136,7 @@ void ServoDriver::updateStatus() {
       readStatus();
 
       // open load indication is not reliable in standstill
-      if (status.outputA.shortToGround ||
+      if (status.communicationError || status.outputA.shortToGround ||
           status.outputB.shortToGround ||
           status.overTemperatureWarning ||
           status.overTemperature) status.fault = true; else status.fault = false;

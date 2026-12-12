@@ -46,6 +46,7 @@ bool Pps::waitForWindow(unsigned long &elapsedMicros) {
       elapsedMicros = elapsed;
       return true;
     }
+    Y;
   }
   return false;
 }
@@ -74,6 +75,8 @@ bool Pps::waitForNextPulse(uint32_t &sequence, uint32_t &generation, unsigned lo
       elapsedMicros = micros() - edge;
       return true;
     }
+    // Allow higher-priority motion/control tasks to run while awaiting the edge.
+    Y;
   }
   return false;
 }

@@ -17,13 +17,13 @@ class Pps {
     // attach interrupt and start PPS
     void init();
 
-    // Wait up to one second for the middle of a PPS second; false without PPS.
+    // Wait cooperatively up to one second for mid-second; false without PPS.
     bool waitForWindow(unsigned long &elapsedMicros);
 
     // Snapshot a recent, locked pulse and its sequence. Generation changes on loss of lock.
     bool getPulse(uint32_t &sequence, uint32_t &generation, unsigned long &edgeMicros);
 
-    // Wait for an edge after this call, returning its sequence and elapsed time since the edge.
+    // Wait cooperatively for an edge, returning its sequence and elapsed time since the edge.
     bool waitForNextPulse(uint32_t &sequence, uint32_t &generation, unsigned long &elapsedMicros);
 
     volatile bool synced = false;

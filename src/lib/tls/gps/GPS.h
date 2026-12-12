@@ -16,9 +16,11 @@
 
 class TlsGPS : public TimeLocationSource {
   public:
-    // initialize (also enables the RTC PPS if available)
-    // pass a hook to the tls you created so it can be called
+    // initialize the serial receiver and GPS acquisition task
     bool init();
+
+    // cancel acquisition, close the serial receiver, and discard readiness
+    void stop() override;
 
     // set the RTC's time
     void set(JulianDate ut1);
@@ -33,9 +35,6 @@ class TlsGPS : public TimeLocationSource {
     // update from GPS
     void poll();
 
-    // for conversion from UTC to UT1
-    double DUT1 = 0.0L;
-
   private:
     bool encode(char c);
     void stopLink();
@@ -45,6 +44,7 @@ class TlsGPS : public TimeLocationSource {
       JulianDate ppsUtc;
       uint32_t ppsSecondsOfDay = 0;
       uint32_t ppsSequence = 0, ppsGeneration = 0;
+      uint32_t settlingGeneration = 0;
       uint32_t sentenceSequence = 0, sentenceGeneration = 0;
       bool ppsSampleValid = false, sentencePulseValid = false;
     #endif
@@ -59,6 +59,7 @@ class TlsGPS : public TimeLocationSource {
     bool siteIsValid();
 
     unsigned long startTime = 0;
+    bool waitStarted = false;
 
     bool active = false;
     bool activeLink = false;

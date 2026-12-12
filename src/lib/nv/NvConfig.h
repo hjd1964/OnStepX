@@ -28,6 +28,12 @@
 #endif
 
 // ---- Default I2C address (7-bit) ------------------------------------------------
+// EEPROM transports may use a private software bus; FRAM remains on HAL_WIRE.
+#if (NV_DRIVER == NV_2416) || (NV_DRIVER == NV_2432) || (NV_DRIVER == NV_2464) || \
+    (NV_DRIVER == NV_24128) || (NV_DRIVER == NV_24256) || (NV_DRIVER == NV_AT24C32)
+  #define NV_DEVICE_24XX
+#endif
+
 // Only meaningful for I2C devices. User may override by defining NV_I2C_ADDRESS earlier.
 #if (NV_DRIVER == NV_2416) || (NV_DRIVER == NV_2432) || (NV_DRIVER == NV_2464) || \
     (NV_DRIVER == NV_24128) || (NV_DRIVER == NV_24256) || (NV_DRIVER == NV_AT24C32) || \

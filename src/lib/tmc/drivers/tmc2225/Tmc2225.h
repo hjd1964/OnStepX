@@ -1,0 +1,28 @@
+// TMC2225: chip-local register shadows and bit positions.
+#pragma once
+#include "../../Driver.h"
+
+namespace onstep { namespace tmc {
+class Tmc2225 : public Driver {
+  public:
+    bool begin(Transport &transport) override;
+    void setMicrosteps(uint16_t subdivisions) override;
+    void setInterpolation(bool enabled) override;
+    void setCurrent(float peak, float holdRatio, float rSense, bool byPot = false) override;
+    void setStealthChop(bool enabled) override;
+    void setEnabled(bool enabled) override;
+    bool readStatus(Status &status) override;
+    void setPwmAutoscale(bool enabled) override;
+    void setPwmAutograd(bool enabled) override;
+    void setPwmOffset(uint8_t offset) override;
+    void setPwmGradient(uint8_t gradient) override;
+    void setPwmThreshold(uint32_t threshold) override;
+  private:
+    bool writeChop();
+    uint32_t gconf = 0, chop = 0x10000053UL, pwm = 0xC10D0024UL;
+    uint32_t current = 0;
+    bool enabled = false;
+    float runCurrent = 1;
+};
+} }
+

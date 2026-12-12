@@ -9,7 +9,8 @@
 
 #include "../TmcServoDriver.h"
 
-#include <TMCStepper.h> // https://github.com/teemuatlut/TMCStepper
+#include "../TmcNative.h"
+#include "../../../../../tmc/drivers/tmc5160/Tmc5160.h"
 
 class ServoTmc5160 : public TmcServoDriver {
   public:
@@ -42,7 +43,8 @@ class ServoTmc5160 : public TmcServoDriver {
 
     bool stealthChop() { if (lround(decay.value) == STEALTHCHOP) return true; else return false; }
 
-    TMC5160Stepper *driver = nullptr;
+    onstep::tmc::Tmc5160 driver;
+    onstep::tmc::SpiTransport spi;
 
     // for switching to/from spreadCycle
     int16_t velocityThrs = 0;

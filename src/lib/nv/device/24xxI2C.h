@@ -12,10 +12,10 @@
   #define EEPROM_ACK_TIMEOUT_MS 50
 #endif
 
-template<uint32_t DeviceBytes>
+template<uint32_t DeviceBytes, class WireType = TwoWire>
 class NvDevice24xxI2C : public NvDevice {
 public:
-  explicit NvDevice24xxI2C(TwoWire& wire, uint8_t addr7)
+  explicit NvDevice24xxI2C(WireType& wire, uint8_t addr7)
     : wire_(&wire), addr_(addr7) {}
 
   bool init() override {
@@ -156,6 +156,6 @@ private:
 
   uint32_t lastWriteTimeMs_ = 0;
   bool writePending_ = false;
-  TwoWire*  wire_ = nullptr;
+  WireType* wire_ = nullptr;
   uint8_t   addr_ = 0;
 };

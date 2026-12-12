@@ -22,6 +22,15 @@
 #ifndef TMC2209_MAX_CURRENT
   #define TMC2209_MAX_CURRENT (2820*0.8)   // chip rated at 2.0A RMS, downrated to 80% due to typical step-stick form
 #endif
+#ifndef TMC2240_RREF
+  #define TMC2240_RREF 12000
+#endif
+#if defined(SERVO_TMC2240_PIO_PRESENT) && (TMC2240_RREF < 12000 || TMC2240_RREF > 60000)
+  #error "TMC2240_RREF must be from 12000 to 60000 ohms."
+#endif
+#ifndef TMC2240_MAX_CURRENT
+  #define TMC2240_MAX_CURRENT 3000 // peak mA; module cooling limits still apply
+#endif
 
 class TmcServoDriver : public ServoDriver {
   public:

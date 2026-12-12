@@ -279,7 +279,7 @@ void StepDirDriver::updateStatus() {
       readStatus();
 
       // open load indication is not reliable in standstill
-      status.fault = status.outputA.shortToGround ||
+      status.fault = status.communicationError || status.outputA.shortToGround ||
                      status.outputB.shortToGround ||
                      status.overTemperatureWarning ||
                      status.overTemperature;
@@ -298,6 +298,7 @@ void StepDirDriver::updateStatus() {
 //      (status.outputB.openLoad          != lastStatus.outputB.openLoad) ||
         (status.overTemperatureWarning    != lastStatus.overTemperatureWarning) ||
         (status.overTemperature           != lastStatus.overTemperature) ||
+        (status.communicationError        != lastStatus.communicationError) ||
 //      (status.standstill                != lastStatus.standstill) ||
         (status.fault                     != lastStatus.fault)) {
       VF("MSG:"); V(axisPrefix);
@@ -308,6 +309,7 @@ void StepDirDriver::updateStatus() {
       VF("OTP"); if (status.overTemperatureWarning) VF("< "); else VF(". "); 
       VF("OTE"); if (status.overTemperature) VF("< "); else VF(". "); 
       VF("SST"); if (status.standstill) VF("< "); else VF(". "); 
+      VF("COM"); if (status.communicationError) VF("< "); else VF(". ");
       VF("FLT"); if (status.fault) VLF("<"); else VLF("."); 
     }
     lastStatus = status;

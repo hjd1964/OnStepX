@@ -1,0 +1,10 @@
+; Rate-only pulse generator. One SM, no IRQs, no position or direction state.
+; At 8 MHz, STEP is high for 0.5 us; period is X + 7 clock ticks.
+.program onstep_servo_pulse
+.wrap_target
+    mov y, x
+delay:
+    jmp y-- delay
+    set pins, 1 [3]
+    set pins, 0
+.wrap

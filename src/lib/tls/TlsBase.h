@@ -16,6 +16,9 @@ class TimeLocationSource {
     // restart the device
     virtual void restart() {}
 
+    // stop background acquisition and release its communication resources
+    virtual void stop() {}
+
      // true if date/time ready
     inline bool isReady() { return ready; }
 

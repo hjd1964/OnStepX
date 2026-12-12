@@ -9,7 +9,8 @@
 
 #include "../../DcServoDriver.h"
 
-#include <TMCStepper.h> // https://github.com/teemuatlut/TMCStepper
+#include "../../../tmc/TmcNative.h"
+#include "../../../../../../tmc/drivers/tmc2130/Tmc2130.h"
 
 class ServoTmc2130DC : public ServoDcDriver {
   public:
@@ -36,7 +37,8 @@ class ServoTmc2130DC : public ServoDcDriver {
     // read status info. from driver
     void readStatus();
 
-    TMC2130Stepper *driver = nullptr;
+    onstep::tmc::Tmc2130 driver;
+    onstep::tmc::SpiTransport spi;
 };
 
 #endif
