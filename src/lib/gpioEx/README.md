@@ -15,6 +15,8 @@ used by the application. Device headers identify bus/library dependencies.
 The [native MCP23008/17 driver](mcp23x/README.md) uses `HAL_WIRE` directly;
 Adafruit MCP and BusIO libraries are not required. Its device notes describe
 pin restrictions, output preload behavior, and handling of bus failures.
+The [native TCA9555 driver](tca9555/README.md) also uses `HAL_WIRE` directly,
+retaining `GPIO_DEVICE X9555` without the external TCA9555 library.
 
 Capabilities and latency depend on the device: an output shift register is
 not an input expander, remote reads can be cached, and bus operations are not
