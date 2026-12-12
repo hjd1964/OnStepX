@@ -1,63 +1,53 @@
-# OnStepX Setup Guides
+# Use and set up OnStepX
 
-Start with [Controller setup](GETTING_STARTED.md), then configure the equipment
-fitted to your telescope. The guides explain what to connect, which settings
-to change, how to check the result, and what to do if it fails.
+OnStepX controls the mount and any fitted focusers, rotator, or other accessories.
+Operate it through a compatible hand controller, website, or computer app.
 
-## First installation
+## Use an assembled controller
 
-1. Select the controller and upload a configuration matching your hardware.
-2. Set up the [mount axes](MOUNT_SETUP.md), or follow the
-   [servo guide](SERVO_SETUP.md) for encoder-feedback drives.
-3. Confirm input indications, movement direction, position scale, and Stop
-   before increasing slew speed.
-4. Set date, time, site, and the physical position reference using
-   [Startup and position reference](STARTUP_AUTHORITY_NOTES.md).
-5. Test a short [goto](GOTO_NOTES.md), then establish
-   [home](HOMING_NOTES.md) and [park](PARKING_NOTES.md) as fitted.
-6. Restart and check the settings you expect to keep. See
-   [Saved settings and upgrades](NV_NOTES.md).
+1. [Connect your computer, hand controller, or website](setup/connections.md).
+2. [Check time, location, and the mount's starting position](operate/startup.md).
+3. [Go to an object and align](operate/goto.md).
+4. [Park before switching off, then resume next time](operate/park.md).
 
-## Set up your equipment
+If home switches are fitted, use [Find home](operate/home.md) during startup.
+For a problem, go directly to [Troubleshooting](maintain/troubleshoot.md).
+An already configured controller does not need a firmware upload to begin using it.
 
-| What you want to do | Guide |
-| --- | --- |
-| Configure the controller, clock, and first connection | [Controller setup](GETTING_STARTED.md) |
-| Set scale, direction, current, and speed for a stepper mount | [Mount axes](MOUNT_SETUP.md) |
-| Set up an encoder-feedback or DC drive | [Servo motors](SERVO_SETUP.md) |
-| Configure a rotator or focuser | [Rotator and focusers](ROTATOR_FOCUSER_SETUP.md) |
-| Add switches, PWM outputs, or dew heaters | [Auxiliary features](AUXILIARY_SETUP.md) |
-| Add ambient sensors or temperature probes | [Weather and temperature](WEATHER_SETUP.md) |
-| Add a remote rotator, focuser, or accessory board | [CAN peripherals](CAN_NOTES.md) |
-| Release and check mount brakes | [Mount brakes](BRAKE_NOTES.md) |
+## Build, install, or update a controller
 
-## Connect, calibrate, and operate
+1. [Identify your board and follow its illustrated guide](hardware/README.md).
+2. [Prepare and upload firmware](setup/controller.md), or
+   [back up an existing installation before updating](maintain/settings.md).
+3. [Set up the mount motors](setup/mount.md) and
+   [check their connections](setup/driver-wiring.md).
+   Use the [servo guide](setup/servo.md) for drives with encoder feedback.
+4. [Test fitted home and limit switches](setup/inputs.md).
+5. Complete the startup, goto, and park checks above before normal use.
+
+Board guides incorporate the OnStep Wiki's practical instructions and store
+their illustrations here. Firmware settings are checked against this source
+tree; older OnStep examples may use different settings or libraries.
+
+## Add equipment or improve operation
 
 | Task | Guide |
 | --- | --- |
-| Connect a computer, GPS, TMC UART, or encoder bridge | [Serial connections](SERIAL_NOTES.md) |
-| Check standalone, UART, or SPI motor-driver connections | [Stepper driver wiring reference](reference/STEPPER_DRIVER_WIRING.md) |
-| Check home, limit, park, or worm-index inputs | [Sense inputs](SENSING_NOTES.md) |
-| Understand analog thresholds and PWM output values | [Analog and PWM setup](ANALOG_NOTES.md) |
-| Establish the mount's starting position | [Startup and position reference](STARTUP_AUTHORITY_NOTES.md) |
-| Make gotos and check meridian-flip behavior | [Goto and alignment](GOTO_NOTES.md) |
-| Set up home switches or return to home | [Homing](HOMING_NOTES.md) |
-| Save park and resume after power-off | [Parking](PARKING_NOTES.md) |
-| Record and save a worm-error correction | [PEC](PEC_NOTES.md) |
-| Tune driver load measurement and stall detection | [StallGuard](SG_NOTES.md) |
-| Tune low-speed encoder velocity measurement | [Velocity estimation](SERVO_ESTIMATOR.md) |
-| Evaluate experimental encoder compensation | [Encoder learning](SERVO_LEARNING.md) |
-| Choose a timing backend or enable RP PIO stepping | [Platforms and PIO](PLATFORM_NOTES.md) |
-| Investigate timing delays | [Timing checks](ONTASK.md) |
-| Back up, upgrade, or reset settings | [Saved settings](NV_NOTES.md) |
+| Add a focuser or rotator | [Travel, direction, and temperature compensation](setup/rotator-focuser.md) |
+| Use a switchable output or dew heater | [Accessory setup](setup/accessories.md) |
+| Add weather or temperature sensing | [Sensors and reading checks](setup/weather.md) |
+| Add GPS time and location | [GPS setup](setup/connections.md#connect-a-gps-receiver) |
+| Use accessories on another controller | [Remote accessories over CAN](setup/can-peripherals.md) |
+| Set up mount brakes | [Brake release and restart checks](setup/brakes.md) |
+| Use an equatorial tracker without a Dec motor | [Tracker mode](setup/tracker.md) |
+| Reduce periodic tracking error | [Record and save PEC](operate/pec.md) |
+| Choose a reliable movement speed | [Speed and load checks](setup/platform.md) |
+| Tune a servo | [Feedback and tuning checks](setup/servo.md#set-output-limits-and-tune) |
+| Use load-based stall detection | [StallGuard setup](setup/stallguard.md) |
 
-Settings normally go in [Config.h](../Config.h), with additional options in
-[Extended.config.h](../Extended.config.h). Rebuild and upload after editing.
-Saved runtime settings can override compiled defaults; check the active values
-before repeating a configuration change.
+## Find a technical detail
 
-## Technical reference
-
-For command tables, algorithms, state transitions, control-loop details, and
-timing constraints, use [Advanced topics and technical reference](reference/README.md).
-The setup guides link directly to the relevant details when a task needs them.
+[Application and command reference](reference/README.md) describes detailed
+behavior and protocol commands. [Library documentation](../src/lib/README.md)
+and [board connection definitions](../src/pinmaps/README.md) are for developers
+and custom hardware builders.

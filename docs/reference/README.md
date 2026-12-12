@@ -1,30 +1,23 @@
-# Advanced Topics and Technical Reference
+# Application reference
 
-Use the [setup guides](../README.md) for installation, configuration, testing,
-and operation. Follow their links here when you need to understand a specific
-algorithm, state transition, timing constraint, or protocol detail.
+Use [task guides](../README.md) to install, operate, or repair a controller.
+These references explain application behavior when a procedure needs more detail.
 
-## Motion and feedback
-
-| Topic | Details |
+| Detail to look up | Reference |
 | --- | --- |
-| [Mount state and motion](MOUNT_CONTROL.md) | Position authority, goto routing/rebasing, home resets, park electrical phase, brake fault sequencing. |
-| [Servo control](SERVO_CONTROL.md) | Feed-forward, inner velocity PI, DC calibration, parameter layout, and encoder/PWM budgets. |
-| [Encoder velocity](ENCODER_VELOCITY.md) | Timing sources, count/period blending, starts/reversals, fallback, and tick limits. |
-| [Encoder learning](ENCODER_LEARNING.md) | Sinusoidal fit, spatial sampling, confidence limits, analysis cost, and validation evidence. |
-| [PEC processing](PEC_PROCESSING.md) | Table/index state, guide integration, repeat averaging, and circular playback filtering. |
-| [StallGuard load model](STALLGUARD.md) | TMCStepper load measurements, learned bins, trip calculation, ramp allowances, and compile-time controls. |
+| Position trust, goto routing, home resets, park phase, brakes, and tracker state | [Mount control](mount-control.md) |
+| PEC recording, playback, index handling, and persistence | [PEC processing](pec-processing.md) |
+| OnStepX timer reservations and configured motion-rate ceilings | [Platform limits](platform-limits.md) |
+| How the application interprets home/limit and auxiliary I/O | [Input/output integration](input-output.md) |
+| Port ownership, CAN dispatch, and remote presence | [Connections](transports.md) |
+| Command frames, replies, errors, and subsystem tables | [Command protocol](commands.md) |
 
-## Timing, interfaces, and storage
+For STEP/DIR, UART, SPI, mode pins, and fault connections, use the
+[technical driver wiring guide](../../src/lib/axis/motor/stepDir/WIRING.md).
+For saved settings use [Settings maintenance](../maintain/settings.md).
+The [NV reference](../../src/lib/nv/README.md) owns storage backends and commit timing.
 
-| Topic | Details |
-| --- | --- |
-| [Platform timing and PIO](PLATFORM_NOTES.md) | Hardware resources/resolution, configured rate limits, pulse-engine calculations, edge accounting, and fault handling. |
-| [OnTask contracts](ONTASK.md) | Cooperative priorities, scheduling modes, interrupt callbacks, allocation failure, and profiler interpretation. |
-| [Input/output internals](INPUT_OUTPUT.md) | Sense registration/state transitions, ADC units, and PWM resource sharing. |
-| [Stepper driver wiring](STEPPER_DRIVER_WIRING.md) | STEP/DIR/enable, mode-pin mapping, UART addressing, SPI readback, and fault connections. |
-| [Transport behavior](CONNECTIONS.md) | Serial/library ownership, runtime transaction cost, CAN dispatch, and heartbeat presence. |
-| [Storage](STORAGE.md) | Device/shim/volume layers, delayed commits, busy gates, and failure handling. |
-| [Command protocol](COMMAND_REFERENCE.md) | Frames, replies, error codes, command tables, and remote variants. |
+Shared servo, encoder, StallGuard, scheduler, storage, and sensor internals
+are maintained beside their implementations in the [Library index](../../src/lib/README.md).
 
-[All setup guides](../README.md)
+[Documentation home](../README.md)
