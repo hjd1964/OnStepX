@@ -287,8 +287,10 @@ CommandError Park::restore(bool withTrackingOn) {
       return CE_SLEW_ERR_UNSPECIFIED;
     }
 
-    // reset the mount, zero backlash
-    CommandError e = home.reset();
+    // Restoring a successfully parked mount reestablishes its saved coordinate
+    // basis; the intermediate home reset is not a user Sync to home. Trust was
+    // checked above. Keep sync thresholds for the legacy unpark-from-home path.
+    CommandError e = home.reset(true, state == PS_PARKED);
     if (e != CE_NONE) {
       DF("WRN: Mount, unpark reset failed (code "); D(e); DLF(")");
       return e;
