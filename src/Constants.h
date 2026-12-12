@@ -7,7 +7,7 @@
 // PINMAPS
 #define PINMAP_FIRST                1
 
-#define FYSETC_E4                   1      // FYSETC E4 Version 1.0, *** EXPERIMENTAL, MAY BE REMOVED AT ANY TIME ***
+#define FYSETC_E4                   1      // FYSETC E4 Version 1.0, ESP32 3D printer board
 
 #define FYSETC_S6                   2      // FYSETC S6 Version 1.2, 3D printer board, a 6-axis design
 #define FYSETC_S6_1                 3      // FYSETC S6 Version 1.2
