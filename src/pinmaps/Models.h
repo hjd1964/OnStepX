@@ -71,6 +71,10 @@
   #define PINMAP_STR "BTT SKR PRO v1.2"
   #include "Pins.SKR_PRO.h"
 #endif
+#if PINMAP == BTT_SKR3_EZ
+  #define PINMAP_STR "BTT SKR 3 EZ v1.0"
+  #include "Pins.SKR3_EZ.h"
+#endif
 #if PINMAP == BTT_OCTOPUS_PRO
   #define PINMAP_STR "BTT OCTOPUS PRO v1.1"
   #include "Pins.OctopusPro.h"

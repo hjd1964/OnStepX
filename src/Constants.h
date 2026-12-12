@@ -42,7 +42,9 @@
 
 #define SAL_XB1                     24     // SAL-XB1 telescope mount controller
 
-#define PINMAP_LAST                 24
+#define BTT_SKR3_EZ                 26     // BIGTREETECH SKR 3 EZ v1.0, STM32H743VI/H723VG
+
+#define PINMAP_LAST                 26
 
 // WEATHER sensors (temperature, pressure, and humidity)
 #define WEATHER_FIRST               1
