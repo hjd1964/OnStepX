@@ -356,12 +356,15 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
         }
       } else
 
-      // :SXEM,[n]#   Set mount type (for next restart) where n=0 for default
+      // :SXEM,[n]#   Set mount type (for next restart), 0 default or 5 Tracker
       //              Return: 0 on failure
       //                      1 on success
       if (parameter[0] == 'E' && parameter[1] == 'M') {
         long mountType = atol(&parameter[3]);
         if (mountType == 0 ||
+            #if MOUNT_TRACKER == ON
+              mountType == TRACKER ||
+            #endif
             (mountType == GEM && AXIS1_WRAP == OFF) ||
             (mountType == FORK && AXIS1_WRAP == OFF) ||
             (mountType == ALTAZM && AXIS2_TANGENT_ARM == OFF)) {

@@ -78,6 +78,7 @@
 #define FORK_TAC                    8      // FORK, w/tangent arm Declination and geometry correction
 #define ALTAZM_UNL                  9      // ALTAZM, w/unlimited Azmiuth motion
 #define MOUNT_TYPE_LAST             9
+#define TRACKER                     5      // Runtime/SWS selection only; uses FORK geometry
 
 // MOUNT COORDS
 #define MOUNT_COORDS_FIRST          1

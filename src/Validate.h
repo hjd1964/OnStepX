@@ -500,6 +500,30 @@
   #error "Configuration (Config.h): Setting MOUNT_COORDS_MEMORY unknown, use ON or OFF"
 #endif
 
+#if MOUNT_TRACKER != ON && MOUNT_TRACKER != OFF
+  #error "Configuration (Config.h): Setting MOUNT_TRACKER unknown, use ON or OFF."
+#endif
+#if MOUNT_TRACKER == ON
+  #if !defined(MOUNT_PRESENT) || !defined(AXIS2_STEP_DIR_PRESENT)
+    #error "Configuration (Config.h): MOUNT_TRACKER requires both mount axes and step/dir Dec."
+  #endif
+  #if MOUNT_TYPE == ALTALT || AXIS1_WRAP == ON || AXIS1_SECTOR_GEAR == ON || AXIS2_TANGENT_ARM == ON || MOUNT_ALTERNATE_ORIENTATION == ON
+    #error "Configuration (Config.h): MOUNT_TRACKER requires normal equatorial mechanics (no ALTALT, azimuth wrap, sector gear, tangent arm, or alternate orientation)."
+  #endif
+  #if AXIS2_ENABLE_PIN < 0 || AXIS2_ENABLE_PIN >= 0x100
+    #error "Configuration (Config.h): MOUNT_TRACKER requires a dedicated native MCU Dec EN pin."
+  #endif
+  #if AXIS2_ENABLE_PIN == AXIS1_ENABLE_PIN || AXIS2_ENABLE_PIN == AXIS3_ENABLE_PIN || \
+      AXIS2_ENABLE_PIN == AXIS4_ENABLE_PIN || AXIS2_ENABLE_PIN == AXIS5_ENABLE_PIN || \
+      AXIS2_ENABLE_PIN == AXIS6_ENABLE_PIN || AXIS2_ENABLE_PIN == AXIS7_ENABLE_PIN || \
+      AXIS2_ENABLE_PIN == AXIS8_ENABLE_PIN || AXIS2_ENABLE_PIN == AXIS9_ENABLE_PIN || \
+      (defined(SHARED_ENABLE_PIN) && AXIS2_ENABLE_PIN == SHARED_ENABLE_PIN) || \
+      (defined(SHARED_ENABLE_PIN2) && AXIS2_ENABLE_PIN == SHARED_ENABLE_PIN2) || \
+      (defined(SHARED_ENABLE_PIN3) && AXIS2_ENABLE_PIN == SHARED_ENABLE_PIN3)
+    #error "Configuration (Config.h): MOUNT_TRACKER Dec EN pin must not be shared with another axis or shared-enable group."
+  #endif
+#endif
+
 #if MOUNT_STARTUP_MODE < SA_STRICT || MOUNT_STARTUP_MODE > SA_PERMISSIVE
   #error "Configuration (Config.h): Setting MOUNT_STARTUP_MODE unknown, use SA_STRICT, SA_AUTO, or SA_PERMISSIVE"
 #endif

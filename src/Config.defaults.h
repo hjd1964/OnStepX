@@ -643,6 +643,9 @@
 #ifndef MOUNT_COORDS_MEMORY
 #define MOUNT_COORDS_MEMORY           OFF                         // ON Enables mount position memory
 #endif
+#ifndef MOUNT_TRACKER
+#define MOUNT_TRACKER                 OFF                         // ON allows reboot-only Tracker selection through SWS/:SXEM,5#
+#endif
 // SA_STRICT requires an authority source
 // SA_AUTO grants legacy session trust only when neither paired absolute authority nor coordinate memory are configured
 // SA_PERMISSIVE always grants boot trust

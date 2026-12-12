@@ -16,6 +16,8 @@
 
 inline void limitsWrapper() { limits.poll(); }
 
+bool Limits::hasSoftwareLimits() { return !mount.isTracker(); }
+
 void Limits::init() {
 
   nvKey = nv().kv().computeKey("LIMIT_SETTINGS");
@@ -45,6 +47,7 @@ CommandError Limits::validateTarget(Coordinate *coords, bool isGoto) {
 }
 
 CommandError Limits::validateSyncPole(double declination) {
+  if (!hasSoftwareLimits()) return CE_NONE;
   const float poleLimit = getSyncPoleLimit();
   if (poleLimit < 90.0F && transform.isEquatorial() &&
       fabs(declination) > degToRad(poleLimit)) {

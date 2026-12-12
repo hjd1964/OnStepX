@@ -57,6 +57,12 @@ extern Axis axis2;
 
 class Mount {
   public:
+    #if MOUNT_TRACKER == ON
+      inline bool isTracker() const { return trackerMode; }
+    #else
+      inline bool isTracker() const { return false; }
+    #endif
+
     void init();
     void begin();
 
@@ -130,6 +136,12 @@ class Mount {
     MountSettings settings = {RC_DEFAULT, { 0, 0 }, MOUNT_SUBTYPE};
 
   private:
+    #if MOUNT_TRACKER == ON
+      bool initTracker();
+      bool trackerMode = false;
+    #endif
+    bool trackerFailed = false;
+
     #if MOUNT_BRAKE == ON
       void initBrake();
       void beginBrake();

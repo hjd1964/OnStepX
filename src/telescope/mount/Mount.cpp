@@ -38,6 +38,16 @@ void Mount::init() {
 
   nvKey = nv().kv().computeKey("MOUNT_SETTINGS");
   if (!nv().kv().getOrInit(nvKey, settings)) { DLF("WRN: Nv, init failed for MOUNT_SETTINGS"); }
+  #if MOUNT_TRACKER == ON
+    trackerFailed = !initTracker();
+  #else
+    // Do not boot a saved Tracker selection as an ordinary powered Dec mount.
+    trackerFailed = settings.mountType == TRACKER;
+  #endif
+  if (trackerFailed) {
+    initError.driver = true;
+    DLF("ERR: Tracker setup failed; mount disabled");
+  }
 
   // get the main axes ready
   delay(100);
@@ -71,6 +81,7 @@ void Mount::init() {
 
 void Mount::begin() {
   startupAuthority.begin();
+  if (trackerFailed) return;
 
   axis1.calibrateDriver();
   axis1.enable(MOUNT_ENABLE_IN_STANDBY == ON);
@@ -81,14 +92,14 @@ void Mount::begin() {
   site.init();
 
   // invalid mount type, set default
-  if (settings.mountType < MOUNT_SUBTYPE_FIRST || settings.mountType > MOUNT_SUBTYPE_LAST) {
+  if (!isTracker() && (settings.mountType < MOUNT_SUBTYPE_FIRST || settings.mountType > MOUNT_SUBTYPE_LAST)) {
     settings.mountType = MOUNT_SUBTYPE;
     nv().kv().put(nvKey, settings);
     VLF("MSG: Transform, revert mount type to default");
   }
 
   if (MOUNT_TYPE == ALTALT) settings.mountType = MOUNT_SUBTYPE;
-  transform.init(settings.mountType);
+  transform.init(isTracker() ? FORK : settings.mountType);
 
   // setup compensated tracking as configured
   if (TRACK_COMPENSATION_MEMORY == OFF) settings.rc = RC_DEFAULT;
@@ -149,7 +160,7 @@ void Mount::begin() {
     nvKeyLastA = nv().kv().computeKey("MOUNT_LAST_POS_A");
     nvKeyLastB = nv().kv().computeKey("MOUNT_LAST_POS_B");
 
-    if (!hasAbsoluteEncoders() && park.state != PS_PARKED) {
+    if (!isTracker() && !hasAbsoluteEncoders() && park.state != PS_PARKED) {
 
       MountPositionMemory a{}, b{};
       KvPartition::Status statusA = nv().kv().get(nvKeyLastA, a);
@@ -220,6 +231,7 @@ void Mount::begin() {
       }
     #endif
   #endif
+  if (isTracker()) startupAuthority.setTrusted(true);
   startupAuthority.logStatus();
 
   #if MOUNT_BRAKE == ON
@@ -254,6 +266,7 @@ long Mount::getNominalIndexPositionSteps(uint8_t axisNumber) const {
 
 #if MOUNT_COORDS_MEMORY == ON
 void Mount::saveCoordinateMemory(bool trusted) {
+  if (isTracker()) return;
   if (hasAbsoluteEncoders()) return;
   if (!startupAuthority.trustEstablished()) return;
   if (nv().device().endurance() != NvDevice::Endurance::High) return;
@@ -373,6 +386,7 @@ void Mount::tracking(bool state) {
 
 // enables or disables power to the mount motors
 void Mount::enable(bool state) {
+  if (trackerFailed) state = false;
   #if MOUNT_BRAKE == ON
     // Brake release is a startup-only operation. A fault or explicit disable requires a reboot.
     if (state && brakeMonitoring && (!brakeReleased || brakeFaultLatched)) state = false;

@@ -81,6 +81,7 @@ void StartupAuthority::logStatus() const {
 }
 
 bool StartupAuthority::required() const {
+  if (mount.isTracker()) return false;
   #if MOUNT_COORDS_MEMORY == ON
     return true;
   #else
