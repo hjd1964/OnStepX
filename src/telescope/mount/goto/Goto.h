@@ -137,6 +137,12 @@ class Goto {
     #if GOTO_PLANNER == ON
     // ask the planning engine for a route to the destination, the first waypoint becomes the destination
     CommandError planSegment();
+
+    // the position a segment to this destination aims at: the approach point (GOTO_OFFSET) while tracking to the target
+    Coordinate aimPoint(Coordinate destination, GotoStage stage);
+
+    // refuse a goto whose target, approach point or approach leg isn't clear of the goto zones, before it moves
+    CommandError checkApproach();
     #endif
     #endif
 

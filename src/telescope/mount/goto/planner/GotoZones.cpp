@@ -54,6 +54,9 @@ void GotoZones::clearance(double a1, double a2, PierSide *lastPierSide, float *c
   clear[GZ_AXIS1_MAX] = axis1.getLimitMax() - limitA1;
   clear[GZ_AXIS2_MIN] = mount.a2 - axis2.getLimitMin();
   clear[GZ_AXIS2_MAX] = axis2.getLimitMax() - mount.a2;
+
+  // a position that can't be worked out is treated as inside every zone, a NaN would otherwise pass every check
+  for (int k = 0; k < GZ_COUNT; k++) if (!isfinite(clear[k])) clear[k] = -GZ_CLEAR;
 }
 
 bool GotoZones::isFolded(uint8_t zone) {

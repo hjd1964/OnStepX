@@ -17,8 +17,8 @@ class GotoSynchronous {
     // rate1 is the axis1 slew rate and rate2 the axis2 slew rate, in radians per second
     CommandError start(float rate1, float rate2);
 
-    // start any axis whose start is delayed
-    void poll();
+    // start any axis whose start is delayed, returns CE_NONE or the error that axis failed to start with
+    CommandError poll();
 
     // cancel any delayed start
     inline void cancel() { delayedAxis = 0; }
