@@ -36,21 +36,22 @@ Stellarium, etc.
 There are also [INDI](http://www.indilib.org/about.html) drivers so it can be used from Linux, with CdC or KStars.
 
 # Documentation
-Detailed documentation, including the full set of features, detailed designs for
-PCBs, instructions on how to build a controller, how to configure the firmware
-for your particular mount, can all be found the [OnStep Group Wiki](https://groups.io/g/onstep/wiki/home).
+Start with the local [Documentation](docs/README.md) to connect a controller,
+operate the mount, configure equipment, or diagnose a problem.
+[Illustrated controller guides](docs/hardware/README.md) integrate established
+OnStep Wiki board instructions with locally stored images and current OnStepX
+setup information. The [OnStep Group Wiki](https://onstep.groups.io/g/main/wiki)
+provides full hardware assembly details, schematics, component lists, and errata.
 
-Start with the local [Setup guides](docs/README.md) for controller installation,
-mount axes, servo drives, home/park, accessories, and troubleshooting.
-[Controller setup](docs/GETTING_STARTED.md) gives the first-installation order.
-
-For protocol tables, implementation details, timing calculations, and advanced
-diagnostics, use the [Technical reference](docs/reference/README.md).
+For application behavior, protocol tables, and advanced diagnostics, use the
+[Technical reference](docs/reference/README.md). Shared APIs, driver internals,
+timing contracts, and resource ownership are documented in the
+[Library index](src/lib/README.md).
 
 # Change Log
 All the changes are tracking in git, and a detailed list can be accessed using the
 following git command:
- 
+
 git log --date=short --pretty=format:"%h %ad %<(20)%an %<(150,trunc)%s"
 
 # Support
@@ -60,8 +61,7 @@ web) at the [OnStep Group](https://groups.io/g/onstep/).
 # License
 OnStep is open source free software, licensed under the GPL.
 
-See [LICENSE](./LICENSE).
+See [LICENSE](LICENSE).
 
 # Author
 [Howard Dutton](http://www.stellarjourney.com)
-
