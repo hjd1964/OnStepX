@@ -56,6 +56,7 @@ class Telescope {
     float mcuTemperature;
 
   private:
+    void writeReticleBrightness();
     Firmware firmware;
     int16_t reticleBrightness = RETICLE_LED_DEFAULT;
 };

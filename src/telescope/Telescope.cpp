@@ -64,6 +64,19 @@ void mcuTempWrapper() { telescope.mcuTemperature = (telescope.mcuTemperature*9.0
   }
 #endif
 
+void Telescope::writeReticleBrightness() {
+  #if RETICLE_LED_DEFAULT >= 0 && RETICLE_LED_PIN != OFF
+    #if GPIO_DEVICE == SWS && RETICLE_LED_PIN >= 0x200
+      // SWS accepts the platform analog range and sends a 7-bit PWM value over serial.
+      int value = RETICLE_LED_INVERT == ON ? reticleBrightness : 255 - reticleBrightness;
+      analogWriteEx(RETICLE_LED_PIN, analog8BitToAnalogRange(value));
+    #else
+      float duty = (float)reticleBrightness*(1.0F/255.0F);
+      analog.write(RETICLE_LED_PIN, RETICLE_LED_INVERT == ON ? duty : 1.0F - duty);
+    #endif
+  #endif
+}
+
 Telescope::Telescope() {
   // early init for stepper drivers
   #ifdef AXIS1_STEP_DIR_PRESENT
@@ -199,8 +212,8 @@ void Telescope::init(const char *fwName, int fwMajor, int fwMinor, const char *f
   nv().kv().resetInitErrorFlag();
   // --------------------------------------------------------------------------------------------------
 
-  #if RETICLE_LED_DEFAULT >= 0 && RETICLE_LED_PIN != OFF
-    analog.pwmInit(RETICLE_LED_DEFAULT);
+  #if RETICLE_LED_DEFAULT >= 0 && RETICLE_LED_PIN >= 0 && RETICLE_LED_PIN < 0x100
+    analog.pwmInit(RETICLE_LED_PIN);
   #endif
 
   #ifdef USES_HW_SPI
@@ -298,8 +311,7 @@ void Telescope::init(const char *fwName, int fwMajor, int fwMinor, const char *f
 
     pinModeEx2(RETICLE_LED_PIN, OUTPUT, RETICLE_LED_INVERT == ON ? LOW : HIGH);
 
-    float duty = (float)reticleBrightness*(1.0F/255.0F);
-    analog.write(RETICLE_LED_PIN, RETICLE_LED_INVERT == ON ? duty : 1.0F - duty);
+    writeReticleBrightness();
   #endif
 
   // bring up status LED and flash error codes
