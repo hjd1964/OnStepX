@@ -4,9 +4,10 @@
 
 #if defined(STM32F411xE) || defined(STM32F401xC)
 
-// For an 8KB EEPROM on the MaxSTM3.6I
+// Intended NV_DEFAULT storage: MaxSTM3I uses NV_2464 (8 KiB M24C64 at 0x50);
+// MaxSTM3 uses the NV_AT24C32 fallback (ZS-042 module, 4 KiB at 0x57).
 #if PINMAP == MaxSTM3I
-  #define NV_M24C32
+  #define PINMAP_NV_DRIVER_DEFAULT NV_2464
 #endif
 
 // Serial ports (see Pins.defaults.h for SERIAL_A)

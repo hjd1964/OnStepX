@@ -4,6 +4,14 @@
 
 #if defined(STM32F446xx)
 
+// Intended NV_DEFAULT storage: NV_2416 on S6 v1.2 (2 KiB), NV_2432 on S6 v2
+// (4 KiB); both fitted EEPROMs use 0x50.
+#if PINMAP == FYSETC_S6_2
+  #define PINMAP_NV_DRIVER_DEFAULT NV_2432
+#else
+  #define PINMAP_NV_DRIVER_DEFAULT NV_2416
+#endif
+
 // TX2/RX2 (PA2/PA3) is on the Y+ and Z+ end stops and is reserved for GPS (etc, no command channel is associated with this port)
 
 // Schematic isn't entirely clear, best guess:

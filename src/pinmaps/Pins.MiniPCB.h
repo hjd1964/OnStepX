@@ -2,6 +2,8 @@
 // Pin map for OnStep MiniPCB (Teensy3.0, 3.1, 3.2, and 4.0)
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_EEPROM (Teensy core EEPROM).
+
 #if defined(__MK20DX256__) || defined(_mk20dx128_h_) || defined(__MK20DX128__) || defined(__IMXRT1052__) || defined(__IMXRT1062__)
 
 // Serial ports (see Pins.defaults.h for SERIAL_A)

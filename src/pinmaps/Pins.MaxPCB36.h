@@ -2,6 +2,8 @@
 // Pin map for OnStep MaxPCB 3.6 Teensy4.1 PCB
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_EEPROM (Teensy core EEPROM).
+
 #if defined(ARDUINO_TEENSY41)
 
 // Serial1: RX1 Pin 0, TX1 Pin 1

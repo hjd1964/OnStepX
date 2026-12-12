@@ -2,6 +2,8 @@
 // Pin map for OnStep MaxPCB (Teensy3.5/3.6)
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_EEPROM (Teensy core EEPROM).
+
 #if defined(__MK64FX512__) || defined(__MK66FX1M0__)
 
 // Serial1: RX1 Pin 0, TX1 Pin 1

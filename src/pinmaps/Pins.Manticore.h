@@ -2,6 +2,8 @@
 // Pin map for JTW Manticore (ESP32S)
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_ESP (ESP32 flash EEPROM emulation).
+
 #if defined(ESP32)
 
 // let any special processing the pinmap needs happen

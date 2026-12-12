@@ -2,6 +2,8 @@
 // Pin map for OnStep JTW PCB rev 2.1 STM32F411CE PCB (or the Blackpill https://github.com/WeActTC/MiniF4-STM32F4x1)
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_AT24C32 (ZS-042 module, 4 KiB at 0x57).
+
 #if defined(STM32F411xE) || defined(STM32F401xC)
 
 #if SERIAL_A_BAUD_DEFAULT != OFF

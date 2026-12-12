@@ -2,6 +2,8 @@
 // Pinmap for the BTT SKR PRO Version 1.2 (STM32F407)
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_AT24C32 (ZS-042 module, 4 KiB at 0x57).
+
 #if defined(STM32F407xx)
 
 // Serial: Built in USB (not TTL)

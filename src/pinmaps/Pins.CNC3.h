@@ -2,6 +2,8 @@
 // Pin map for CNC Shield Version 3 (with WeMos D1 R32)
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_ESP (ESP32 flash EEPROM emulation).
+
 // Note: SPI for TMC drivers: GPIO32 (MOSI), GPIO33 (SCK), GPIO15 (CS Axis1)
 // on WeMos D1 R32 PCB are somewhat difficult to wire into, but optional
 // GPIO18 (CS Axis2) is on top

@@ -2,6 +2,8 @@
 // Pin map for OnStep on STM32
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_AT24C32 (ZS-042 module, 4 KiB at 0x57).
+
 // This pin map is for the STM32F103CB (or C8 with 128KB)
 // and STM32F303xC "Blue Pill" boards...
 // They run at 72MHz, with 48K of RAM, and 256K of flash

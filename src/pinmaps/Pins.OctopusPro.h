@@ -2,6 +2,8 @@
 // Pinmap for the BTT Octopus Pro Version 1.1 (STM32H723)
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_AT24C32 (ZS-042 module, 4 KiB at 0x57).
+
 #if defined(STM32H723xx)
 
 // Serial: Built in USB (not TTL)

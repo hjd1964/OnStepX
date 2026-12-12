@@ -5,6 +5,8 @@
 
 #pragma once
 
+// Intended NV_DEFAULT storage: NV_ESP (ESP32 flash EEPROM emulation).
+
 #if defined(ESP32)
 
 // Serial0: RX Pin GPIO3, TX Pin GPIO1 (to USB serial adapter)

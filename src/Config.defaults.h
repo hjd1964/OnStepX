@@ -17,7 +17,7 @@
 #define PRODUCT_DESCRIPTION           HOST_NAME
 #endif
 
-// use the HAL specified default NV driver
+// Use the pinmap default, platform EEPROM/emulation, or ZS-042 AT24C32 fallback.
 #ifndef NV_DRIVER
 #define NV_DRIVER                     NV_DEFAULT
 #endif

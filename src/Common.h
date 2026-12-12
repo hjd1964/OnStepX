@@ -19,6 +19,7 @@
 #include "HAL/HAL.h"
 #include "lib/Macros.h"
 #include "pinmaps/Models.h"
+#include "lib/nv/NvSelect.h"
 #include "lib/debug/Debug.h"
 
 #if ST4_HAND_CONTROL == ON
