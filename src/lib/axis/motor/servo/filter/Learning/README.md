@@ -31,12 +31,14 @@ creation failure disables the filter and passes raw position through.
 ## Configuration and frequency range
 
 The following options control fitting and spatial sampling.
-`AXIS1_SERVO_FLTR_WSIZE` separately controls residual smoothing; 1 bypasses
+`AXIS1_SERVO_FLTR_WSIZE` separately controls residual smoothing; it defaults to
+1 in [the shared filter defaults](../FilterBase.h). That value bypasses
 it, while a large window can attenuate the component being learned and add
 lag. This filter does not change raw encoder velocity.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
+| `AXIS1_SERVO_FLTR_WSIZE` | `1` | Residual smoothing window; positive integer. One bypasses smoothing. |
 | `SERVO_LEARNING_HISTORY_SIZE` | `240` | Number of samples; minimum 25. |
 | `SERVO_LEARNING_SAMPLE_INTERVAL_MS` | `250` | Nominal spatial sampling interval at sidereal tracking speed. Must be positive. |
 | `SERVO_LEARNING_CORRECTION_FRACTION` | `0.4F` | Fraction of the fitted sinusoid to subtract; clamped to 0-1. Start conservatively. |
