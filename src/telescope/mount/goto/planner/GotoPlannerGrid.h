@@ -23,9 +23,6 @@ typedef struct GridSettings {
 
 class GotoPlannerGrid : public GotoPlanner {
   public:
-    // build the grid at startup
-    void init();
-
     // plan the goto segment, see GotoPlanner.h
     CommandError plan(Coordinate *from, Coordinate *to, GotoStage stage);
 
@@ -43,6 +40,9 @@ class GotoPlannerGrid : public GotoPlanner {
     unsigned long lastMicros = 0;
 
   private:
+    // service higher priority tasks while planning in the background
+    void yieldIfNeeded();
+
     // the zone kept clear on a leg: avoid only the goto zones, or also the existing limits
     bool lineClear(GridPoint s, GridPoint e, bool allLimits);
     bool boxClear(double lo1, double hi1, double lo2, double hi2, const bool *active, const float *required);
@@ -52,9 +52,10 @@ class GotoPlannerGrid : public GotoPlanner {
     // true if this instrument position converts to a mount coordinate with the same pier side and back again
     bool roundTrip(Coordinate *mount, GridPoint p);
 
-    // (re)build the grid of cells clear of every zone, when the settings it depends on have changed
+    // lazily (re)build the grid for a detour, when the settings it depends on have changed
     bool updateGrid();
     bool settingsChanged();
+    void snapshotSettings();
     GridPoint cellCentre(int cell);
     int cellIndex(GridPoint p);
     inline bool isGo(int cell) { return (go[cell >> 3] >> (cell & 7)) & 1; }
@@ -63,8 +64,9 @@ class GotoPlannerGrid : public GotoPlanner {
     CommandError route(GridPoint s, GridPoint e);
 
     GridSettings gridSettings;
+    GridSettings planningSettings;
     bool gridValid = false;
-    bool yieldAllowed = false;
+    unsigned long lastYieldMicros = 0;
     uint8_t *go = NULL;
     int cells1 = 0, cells2 = 0;
     double cell = 0.0, lo1 = 0.0, lo2 = 0.0;

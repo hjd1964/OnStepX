@@ -5,6 +5,7 @@
 
 #if defined(MOUNT_PRESENT) && GOTO_FEATURE == ON && GOTO_PLANNER == ON && GOTO_PLANNER_GRID == ON
 
+#include "GotoPlannerGrid.h"
 #include "../../Mount.h"
 #include "../../site/Site.h"
 #include "../../limits/Limits.h"
@@ -15,7 +16,7 @@
   #define BOX_COUNT (sizeof(boxes)/sizeof(boxes[0]))
 #endif
 
-void GotoZones::clearance(double a1, double a2, PierSide *lastPierSide, float *clear) {
+void GotoZones::clearance(double a1, double a2, PierSide *lastPierSide, float *clear, const GridSettings &settings) {
   evaluations++;
 
   // boxes are in instrument coordinates, the clearance is the distance outside along the furthest axis
@@ -36,32 +37,32 @@ void GotoZones::clearance(double a1, double a2, PierSide *lastPierSide, float *c
   if (transform.mountType == ALTALT) transform.aaToHor(&mount); else
   if (transform.isEquatorial()) transform.equToAlt(&mount);
 
-  if (fabs(limits.settings.altitude.max - Deg90) > OneArcSec) {
-    clear[GZ_OVERHEAD] = limits.settings.altitude.max - mount.a;
+  if (fabs(settings.altitudeMax - Deg90) > OneArcSec) {
+    clear[GZ_OVERHEAD] = settings.altitudeMax - mount.a;
   } else clear[GZ_OVERHEAD] = GZ_CLEAR;
-  clear[GZ_HORIZON] = mount.a - limits.settings.altitude.min;
+  clear[GZ_HORIZON] = mount.a - settings.altitudeMin;
 
   clear[GZ_MERIDIAN_E] = GZ_CLEAR;
   clear[GZ_MERIDIAN_W] = GZ_CLEAR;
   if (transform.mountType == GEM) {
-    if (mount.pierSide == PIER_SIDE_EAST) clear[GZ_MERIDIAN_E] = mount.h + limits.settings.pastMeridianE;
-    if (mount.pierSide == PIER_SIDE_WEST) clear[GZ_MERIDIAN_W] = limits.settings.pastMeridianW - mount.h;
+    if (mount.pierSide == PIER_SIDE_EAST) clear[GZ_MERIDIAN_E] = mount.h + settings.pastMeridianE;
+    if (mount.pierSide == PIER_SIDE_WEST) clear[GZ_MERIDIAN_W] = settings.pastMeridianW - mount.h;
   }
 
   double limitA1 = mount.a1;
   if (transform.mountType != GEM && mount.pierSide == PIER_SIDE_WEST) limitA1 += Deg180;
-  clear[GZ_AXIS1_MIN] = limitA1 - axis1.getLimitMin();
-  clear[GZ_AXIS1_MAX] = axis1.getLimitMax() - limitA1;
-  clear[GZ_AXIS2_MIN] = mount.a2 - axis2.getLimitMin();
-  clear[GZ_AXIS2_MAX] = axis2.getLimitMax() - mount.a2;
+  clear[GZ_AXIS1_MIN] = limitA1 - settings.axis1Min;
+  clear[GZ_AXIS1_MAX] = settings.axis1Max - limitA1;
+  clear[GZ_AXIS2_MIN] = mount.a2 - settings.axis2Min;
+  clear[GZ_AXIS2_MAX] = settings.axis2Max - mount.a2;
 
   // a position that can't be worked out is treated as inside every zone, a NaN would otherwise pass every check
   for (int k = 0; k < GZ_COUNT; k++) if (!isfinite(clear[k])) clear[k] = -GZ_CLEAR;
 }
 
-bool GotoZones::isFolded(uint8_t zone) {
-  if (zone == GZ_AXIS2_MIN) return !isPoleNorth() && axis2.getLimitMin() <= -Deg90 + OneArcSec;
-  if (zone == GZ_AXIS2_MAX) return isPoleNorth() && axis2.getLimitMax() >= Deg90 - OneArcSec;
+bool GotoZones::isFolded(uint8_t zone, const GridSettings &settings) {
+  if (zone == GZ_AXIS2_MIN) return !isPoleNorth() && settings.axis2Min <= -Deg90 + OneArcSec;
+  if (zone == GZ_AXIS2_MAX) return isPoleNorth() && settings.axis2Max >= Deg90 - OneArcSec;
   return false;
 }
 

@@ -14,6 +14,7 @@ class GotoPlanner {
     virtual void init() {}
 
     // plan the goto segment from the current position to its destination (Mount coordinates)
+    // runs at background priority; yielding can service commands, including an abort
     // from holds the axis frame and a pier side only, near the pole compare positions as instrument coordinates
     // not by pier side, the axis1 target of to is its instrument coordinate plus to->a1Correction
     // stage is the goto stage the destination belongs to, returns CE_NONE or the error the goto is refused with

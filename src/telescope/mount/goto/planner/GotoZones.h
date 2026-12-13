@@ -17,16 +17,18 @@ enum GotoZone: uint8_t {GZ_OVERHEAD, GZ_BOXES, GZ_HORIZON, GZ_MERIDIAN_E, GZ_MER
 // clearance of a zone that doesn't apply at this position
 #define GZ_CLEAR 1.0e6F
 
+struct GridSettings;
+
 class GotoZones {
   public:
     // clearance of each zone at an instrument position, in radians, negative inside
     // each is a lower bound on the distance to the zone, and changes by no more than |a1 change| + |a2 change|
     // within one pier side, so a line or box can be checked from its midpoint; lastPierSide carries the pier side
     // through a pole crossing
-    void clearance(double a1, double a2, PierSide *lastPierSide, float *clear);
+    void clearance(double a1, double a2, PierSide *lastPierSide, float *clear, const GridSettings &settings);
 
     // true for a limit at the pole, which the mount passes by folding, so a route need not keep clear of it
-    bool isFolded(uint8_t zone);
+    bool isFolded(uint8_t zone, const GridSettings &settings);
 
     // the instrument axis2 coordinate of the pole, where the pier side changes
     double poleAxis2();

@@ -21,11 +21,12 @@
 static_assert(GOTO_PLANNER_MARGIN >= 0.5 && GOTO_PLANNER_MARGIN <= 10.0, "Configuration (Config.h): Setting GOTO_PLANNER_MARGIN invalid, use 0.5 to 10 degrees.");
 static_assert(GOTO_PLANNER_CELL >= 5.0 && GOTO_PLANNER_CELL <= 30.0, "Configuration (Config.h): Setting GOTO_PLANNER_CELL invalid, use 5 to 30 degrees.");
 
-// the grid is built at startup, before the task scheduler runs, so without yielding
-void GotoPlannerGrid::init() {
-  yieldAllowed = false;
-  updateGrid();
-  yieldAllowed = true;
+// Check the budget between clearance evaluations and small batches of search work.
+void GotoPlannerGrid::yieldIfNeeded() {
+  if (micros() - lastYieldMicros >= 100UL) {
+    Y;
+    lastYieldMicros = micros();
+  }
 }
 
 CommandError GotoPlannerGrid::plan(Coordinate *from, Coordinate *to, GotoStage stage) {
@@ -35,8 +36,10 @@ CommandError GotoPlannerGrid::plan(Coordinate *from, Coordinate *to, GotoStage s
 
   // the zones are the software limits, so there is nothing to plan around where those don't apply (Tracker mode)
   if (!limits.hasSoftwareLimits()) return CE_NONE;
+  snapshotSettings();
 
   unsigned long startMicros = micros();
+  lastYieldMicros = startMicros;
   unsigned long startEvaluations = gotoZones.evaluations;
 
   GridPoint s, e;
@@ -65,6 +68,7 @@ CommandError GotoPlannerGrid::plan(Coordinate *from, Coordinate *to, GotoStage s
 
 CommandError GotoPlannerGrid::checkTarget(Coordinate *to, bool allLimits) {
   if (!limits.hasSoftwareLimits()) return CE_NONE;
+  snapshotSettings();
 
   double a1, a2;
   transform.mountToInstrument(to, &a1, &a2);
@@ -73,15 +77,16 @@ CommandError GotoPlannerGrid::checkTarget(Coordinate *to, bool allLimits) {
 
   float c[GZ_COUNT];
   PierSide side = to->pierSide;
-  gotoZones.clearance(a1, a2, &side, c);
+  gotoZones.clearance(a1, a2, &side, c, planningSettings);
   for (int k = 0; k < (allLimits ? GZ_COUNT : GZ_AVOID); k++) {
-    if (c[k] < 0.0F && !gotoZones.isFolded(k)) { VLF("MSG: Mount, goto planner target is inside a goto zone"); return CE_SLEW_ERR_OUTSIDE_LIMITS; }
+    if (c[k] < 0.0F && !gotoZones.isFolded(k, planningSettings)) { VLF("MSG: Mount, goto planner target is inside a goto zone"); return CE_SLEW_ERR_OUTSIDE_LIMITS; }
   }
   return CE_NONE;
 }
 
 CommandError GotoPlannerGrid::checkLeg(Coordinate *from, Coordinate *to, bool allLimits) {
   if (!limits.hasSoftwareLimits()) return CE_NONE;
+  snapshotSettings();
 
   GridPoint s, e;
   transform.mountToInstrument(from, &s.a1, &s.a2);
@@ -116,10 +121,10 @@ bool GotoPlannerGrid::nextWaypoint(Coordinate *waypoint) {
 void GotoPlannerGrid::legRule(GridPoint s, GridPoint e, bool allLimits, bool *active, float *required) {
   float c0[GZ_COUNT], c1[GZ_COUNT];
   PierSide side0 = PIER_SIDE_NONE, side1 = PIER_SIDE_NONE;
-  gotoZones.clearance(s.a1, s.a2, &side0, c0);
-  gotoZones.clearance(e.a1, e.a2, &side1, c1);
+  gotoZones.clearance(s.a1, s.a2, &side0, c0, planningSettings);
+  gotoZones.clearance(e.a1, e.a2, &side1, c1, planningSettings);
   for (int k = 0; k < GZ_COUNT; k++) {
-    active[k] = c0[k] > 0.0F && (allLimits || k < GZ_AVOID) && !gotoZones.isFolded(k);
+    active[k] = c0[k] > 0.0F && (allLimits || k < GZ_AVOID) && !gotoZones.isFolded(k, planningSettings);
     float r = min(c0[k], max(c1[k], 0.0F));
     required[k] = min(MARGIN, max(r - 2.0F*(float)LINE_FLOOR, 0.0F));
   }
@@ -129,7 +134,7 @@ void GotoPlannerGrid::legRule(GridPoint s, GridPoint e, bool allLimits, bool *ac
 float GotoPlannerGrid::spare(double a1, double a2, const bool *active, const float *required) {
   float c[GZ_COUNT];
   PierSide side = PIER_SIDE_NONE;
-  gotoZones.clearance(a1, a2, &side, c);
+  gotoZones.clearance(a1, a2, &side, c, planningSettings);
   float s = GZ_CLEAR;
   for (int k = 0; k < GZ_COUNT; k++) if (active[k]) s = min(s, c[k] - required[k]);
   return s;
@@ -150,6 +155,7 @@ bool GotoPlannerGrid::lineClear(GridPoint s, GridPoint e, bool allLimits) {
   int n = 0;
   if (tp > 1.0e-9 && tp < 1.0 - 1.0e-9) { stack[n++] = {0.0, tp}; stack[n++] = {tp, 1.0}; } else stack[n++] = {0.0, 1.0};
   while (n > 0) {
+    yieldIfNeeded();
     Piece p = stack[--n];
     double tm = (p.t0 + p.t1)/2.0, half = (p.t1 - p.t0)/2.0*(fabs(d1) + fabs(d2));
     float sp = spare(s.a1 + d1*tm, s.a2 + d2*tm, active, required);
@@ -170,6 +176,7 @@ bool GotoPlannerGrid::boxClear(double lo1, double hi1, double lo2, double hi2, c
   stack[n++] = {lo1, hi1, lo2, hi2};
   double pole = gotoZones.poleAxis2();
   while (n > 0) {
+    yieldIfNeeded();
     Box b = stack[--n];
     if (b.lo2 < pole - 1.0e-9 && b.hi2 > pole + 1.0e-9) {
       if (n > 46) return false;
@@ -187,19 +194,35 @@ bool GotoPlannerGrid::boxClear(double lo1, double hi1, double lo2, double hi2, c
   return true;
 }
 
+// Keep each calculation and its cached grid on the same limits while yielding to other tasks.
+// Later changes to live limits are handled by the normal runtime limit checks.
+void GotoPlannerGrid::snapshotSettings() {
+  planningSettings.latitude = site.location.latitude;
+  planningSettings.altitudeMin = limits.settings.altitude.min;
+  planningSettings.altitudeMax = limits.settings.altitude.max;
+  planningSettings.pastMeridianE = limits.settings.pastMeridianE;
+  planningSettings.pastMeridianW = limits.settings.pastMeridianW;
+  planningSettings.axis1Min = axis1.getLimitMin();
+  planningSettings.axis1Max = axis1.getLimitMax();
+  planningSettings.axis2Min = axis2.getLimitMin();
+  planningSettings.axis2Max = axis2.getLimitMax();
+  planningSettings.mountType = transform.mountType;
+  planningSettings.meridianFlips = transform.meridianFlips;
+}
+
 bool GotoPlannerGrid::settingsChanged() {
   return !gridValid ||
-    gridSettings.latitude != site.location.latitude ||
-    gridSettings.altitudeMin != limits.settings.altitude.min ||
-    gridSettings.altitudeMax != limits.settings.altitude.max ||
-    gridSettings.pastMeridianE != limits.settings.pastMeridianE ||
-    gridSettings.pastMeridianW != limits.settings.pastMeridianW ||
-    gridSettings.axis1Min != axis1.getLimitMin() ||
-    gridSettings.axis1Max != axis1.getLimitMax() ||
-    gridSettings.axis2Min != axis2.getLimitMin() ||
-    gridSettings.axis2Max != axis2.getLimitMax() ||
-    gridSettings.mountType != transform.mountType ||
-    gridSettings.meridianFlips != transform.meridianFlips;
+    gridSettings.latitude != planningSettings.latitude ||
+    gridSettings.altitudeMin != planningSettings.altitudeMin ||
+    gridSettings.altitudeMax != planningSettings.altitudeMax ||
+    gridSettings.pastMeridianE != planningSettings.pastMeridianE ||
+    gridSettings.pastMeridianW != planningSettings.pastMeridianW ||
+    gridSettings.axis1Min != planningSettings.axis1Min ||
+    gridSettings.axis1Max != planningSettings.axis1Max ||
+    gridSettings.axis2Min != planningSettings.axis2Min ||
+    gridSettings.axis2Max != planningSettings.axis2Max ||
+    gridSettings.mountType != planningSettings.mountType ||
+    gridSettings.meridianFlips != planningSettings.meridianFlips;
 }
 
 // the grid covers instrument coordinates on both pier sides where the mount flips, a cell is go if it keeps clear
@@ -210,10 +233,11 @@ bool GotoPlannerGrid::updateGrid() {
   unsigned long startMicros = micros();
   unsigned long startEvaluations = gotoZones.evaluations;
   gridValid = false;
-  bool flips = transform.meridianFlips, north = gotoZones.isPoleNorth();
+  bool flips = planningSettings.meridianFlips;
+  bool north = planningSettings.latitude >= 0.0 || planningSettings.mountType == ALTAZM;
   cell = degToRad(GOTO_PLANNER_CELL);
-  lo1 = axis1.getLimitMin();
-  double hi1 = axis1.getLimitMax() + (flips ? Deg180 : 0.0);
+  lo1 = planningSettings.axis1Min;
+  double hi1 = planningSettings.axis1Max + (flips ? Deg180 : 0.0);
   lo2 = !flips || north ? -Deg90 : -3.0*Deg90;
   double hi2 = !flips || !north ? Deg90 : 3.0*Deg90;
   cells1 = max(1L, lround((hi1 - lo1)/cell));
@@ -226,27 +250,17 @@ bool GotoPlannerGrid::updateGrid() {
 
   bool active[GZ_COUNT];
   float required[GZ_COUNT];
-  for (int k = 0; k < GZ_COUNT; k++) { active[k] = !gotoZones.isFolded(k); required[k] = MARGIN; }
+  for (int k = 0; k < GZ_COUNT; k++) { active[k] = !gotoZones.isFolded(k, planningSettings); required[k] = MARGIN; }
 
   for (int i = 0; i < cells1; i++) {
     for (int j = 0; j < cells2; j++) {
       int c = i*cells2 + j;
       if (boxClear(lo1 + i*cell, lo1 + (i + 1)*cell, lo2 + j*cell, lo2 + (j + 1)*cell, active, required)) go[c >> 3] |= 1 << (c & 7);
     }
-    if (yieldAllowed) Y;
+    yieldIfNeeded();
   }
 
-  gridSettings.latitude = site.location.latitude;
-  gridSettings.altitudeMin = limits.settings.altitude.min;
-  gridSettings.altitudeMax = limits.settings.altitude.max;
-  gridSettings.pastMeridianE = limits.settings.pastMeridianE;
-  gridSettings.pastMeridianW = limits.settings.pastMeridianW;
-  gridSettings.axis1Min = axis1.getLimitMin();
-  gridSettings.axis1Max = axis1.getLimitMax();
-  gridSettings.axis2Min = axis2.getLimitMin();
-  gridSettings.axis2Max = axis2.getLimitMax();
-  gridSettings.mountType = transform.mountType;
-  gridSettings.meridianFlips = transform.meridianFlips;
+  gridSettings = planningSettings;
   gridValid = true;
 
   VF("MSG: Mount, goto planner grid "); V(cells1); VF("x"); V(cells2); VF(" cells, ");
@@ -281,8 +295,14 @@ CommandError GotoPlannerGrid::route(GridPoint s, GridPoint e) {
     goto finish;
   }
 
-  for (int c = 0; c < cells + 2; c++) { dist[c] = 1.0e30F; prev[c] = NO_CELL; }
-  for (int c = 0; c < cells; c++) toEnd[c] = -1.0F;
+  for (int c = 0; c < cells + 2; c++) {
+    if ((c & 31) == 0) yieldIfNeeded();
+    dist[c] = 1.0e30F; prev[c] = NO_CELL;
+  }
+  for (int c = 0; c < cells; c++) {
+    if ((c & 31) == 0) yieldIfNeeded();
+    toEnd[c] = -1.0F;
+  }
   memset(done, 0, (cells + 2 + 7)/8);
 
   // join the start and end to go cells nearby
@@ -299,14 +319,15 @@ CommandError GotoPlannerGrid::route(GridPoint s, GridPoint e) {
         if (pass == 0) { if (lineClear(p, m, true)) { dist[c] = d; prev[c] = nodeS; } }
         else { if (lineClear(m, p, true)) toEnd[c] = d; }
       }
-      Y;
+      yieldIfNeeded();
     }
   }
 
-  for (int settled = 0;; settled++) {
-    if ((settled & 31) == 31) Y;
+  for (;;) {
+    yieldIfNeeded();
     int u = NO_CELL;
     for (int c = 0; c < cells + 2; c++) {
+      if ((c & 31) == 0) yieldIfNeeded();
       if ((done[c >> 3] >> (c & 7)) & 1) continue;
       if (dist[c] < 1.0e29F && (u == NO_CELL || dist[c] < dist[u])) u = c;
     }
@@ -347,7 +368,7 @@ CommandError GotoPlannerGrid::route(GridPoint s, GridPoint e) {
       for (int k = length - 1; k > at; k--) {
         GridPoint to = path[k] == nodeE ? e : cellCentre(path[k]);
         if (lineClear(from, to, true)) { best = k; break; }
-        Y;
+        yieldIfNeeded();
       }
       if (best == NO_CELL) { VLF("MSG: Mount, goto planner route legs not clear"); waypointCount = 0; goto finish; }
       if (path[best] == nodeE) break;

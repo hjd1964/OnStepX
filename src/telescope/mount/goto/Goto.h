@@ -121,7 +121,7 @@ class Goto {
     bool encodersPresent = false;
 
     #if GOTO_FEATURE == ON && GOTO_PLANNER == ON
-    // true if a goto stopped part way because the planning engine refused a later segment, until the next goto
+    // true if background planning refused an initial or later segment, until the next goto
     inline bool isRouteRefused() { return routeRefused; }
     #endif
 
@@ -138,6 +138,9 @@ class Goto {
     bool startSegment();
 
     #if GOTO_PLANNER == ON
+    // plan in the background, then start the segment on a normal-priority monitor pass
+    void queuePlan(bool initial = false);
+
     // ask the planning engine for a route to the destination, the first waypoint becomes the destination
     CommandError planSegment();
 
@@ -193,6 +196,9 @@ class Goto {
     GotoStage  routeStage           = GG_NONE;
     Coordinate routeDestination;
     bool       routeRefused         = false;
+    bool       planPending          = false;
+    bool       slewPending          = false;
+    bool       initialPlan          = false;
     #endif
 
     GotoSettings settings = {MFLIP_AUTOMATIC_DEFAULT == ON, meridianFlipHomeModeDefault, (PierSideSelect)PIER_SIDE_PREFERRED_DEFAULT, 1000001.0F};
