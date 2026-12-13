@@ -54,6 +54,11 @@
 #endif
 
 // GENERAL ---------------------------------------
+// Check the resolved storage device, including HAL/pinmap NV_DEFAULT selections.
+#if NV_DRIVER == NV_PICO
+  #error "Configuration (Config.h): NV_PICO flash EEPROM pauses motor control. Select an external I2C EEPROM/FRAM NV_DRIVER, e.g. NV_AT24C32."
+#endif
+
 #if defined(STEP_DIR_TMC_UART_PRESENT) && (!defined(SERIAL_TMC) || !defined(SERIAL_TMC_BAUD))
   #error "Configuration (Config.h): This PINMAP doesn't support TMC UART mode drivers"
 #endif
