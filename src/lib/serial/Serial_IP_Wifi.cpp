@@ -5,6 +5,8 @@
 
 #if OPERATIONAL_MODE == WIFI && SERIAL_SERVER != OFF
 
+  #include "../tasks/OnTask.h"
+
   void IPSerial::begin(long port, unsigned long clientTimeoutMs, bool persist) {
     if (active) return;
 
@@ -23,7 +25,7 @@
 
     cmdSvr = new WiFiServer(port);
     if (cmdSvr == nullptr) { DLF("ERR: IPSerial, couldn't allocate WiFi server!"); return; }
-    delay(1000);
+    tasks.yield(1000);
 
     cmdSvr->begin();
     cmdSvr->setNoDelay(true);
@@ -31,7 +33,7 @@
 
     active = true;
 
-    delay(1000);
+    tasks.yield(1000);
   }
 
   void IPSerial::end() {

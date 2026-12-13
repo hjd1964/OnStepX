@@ -5,6 +5,8 @@
 
 #if OPERATIONAL_MODE >= ETHERNET_FIRST && OPERATIONAL_MODE <= ETHERNET_LAST && SERIAL_SERVER != OFF
 
+  #include "../tasks/OnTask.h"
+
   void IPSerial::begin(long port, unsigned long clientTimeoutMs, bool persist) {
     if (active) return;
 
@@ -29,7 +31,7 @@
 
     active = true;
 
-    delay(1000);
+    tasks.yield(1000);
   }
 
   void IPSerial::restart() {
