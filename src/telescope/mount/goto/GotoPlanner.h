@@ -20,12 +20,14 @@ class GotoPlanner {
     virtual CommandError plan(Coordinate *from, Coordinate *to, GotoStage stage) = 0;
 
     // check a goto's final position before it starts, so a goto that can't end there is refused before it moves
+    // allLimits also checks the horizon, meridian and axis limits, not only the zones planning avoids
     // returns CE_NONE or the error the goto is refused with
-    virtual CommandError checkTarget(Coordinate *to) { UNUSED(to); return CE_NONE; }
+    virtual CommandError checkTarget(Coordinate *to, bool allLimits) { UNUSED(to); UNUSED(allLimits); return CE_NONE; }
 
     // check the straight leg between two positions planning doesn't route, the approach to the target
+    // allLimits also keeps the leg clear of the horizon, meridian and axis limits
     // returns CE_NONE or the error the goto is refused with
-    virtual CommandError checkLeg(Coordinate *from, Coordinate *to) { UNUSED(from); UNUSED(to); return CE_NONE; }
+    virtual CommandError checkLeg(Coordinate *from, Coordinate *to, bool allLimits) { UNUSED(from); UNUSED(to); UNUSED(allLimits); return CE_NONE; }
 
     // get the next waypoint of the planned route (Mount coordinates), false when there are none left
     virtual bool nextWaypoint(Coordinate *waypoint) = 0;
