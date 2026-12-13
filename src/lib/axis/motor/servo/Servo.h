@@ -33,6 +33,10 @@
   #define SERVO_SAFETY_STALL_POWER 33 // in percent
 #endif
 
+#ifndef SERVO_SAFETY_RUNAWAY_DEADBAND
+  #define SERVO_SAFETY_RUNAWAY_DEADBAND 2 // ignore position-error growth up to this many encoder counts per check
+#endif
+
 class ServoMotor : public Motor {
   public:
     // constructor

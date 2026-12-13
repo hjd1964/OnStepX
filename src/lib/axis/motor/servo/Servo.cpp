@@ -5,6 +5,8 @@
 
 #ifdef SERVO_MOTOR_PRESENT
 
+#include <stdlib.h>
+
 #include "../../../tasks/OnTask.h"
 #include "../Motor.h"
 
@@ -427,9 +429,10 @@ void ServoMotor::poll() {
         safetyShutdown = true;
       }
 
-      // Shut down after three consecutive checks with increasing position error
-      // at >= 90% commanded velocity.
-      if (labs(delta) > labs(lastDelta) && abs(velocityPercent) >= 90) {
+      // Shut down after three consecutive checks with position error growth
+      // beyond the encoder-count deadband at >= 90% commanded velocity.
+      const int64_t errorGrowth = llabs((int64_t)delta) - llabs((int64_t)lastDelta);
+      if (errorGrowth > SERVO_SAFETY_RUNAWAY_DEADBAND && abs(velocityPercent) >= 90) {
         movingAwaySeconds++;
         if (movingAwaySeconds >= 3) {
           DF("WRN:"); D(axisPrefix); DF("runaway detected!");

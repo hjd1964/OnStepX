@@ -35,6 +35,13 @@ headroom. Minimum/maximum motor-power parameters constrain duty, not current
 or torque. Reported servo velocity percent is normalized commanded velocity,
 not measured speed or applied duty.
 
+Runaway protection requires three consecutive safety checks, about one second
+apart, with increasing absolute position error at 90% or more commanded velocity.
+`SERVO_SAFETY_RUNAWAY_DEADBAND` defaults to 2 encoder counts per check: growth
+must exceed that amount to count toward shutdown. Set it to 0 for the previous
+behavior. Increasing it also ignores slower divergence, so keep it small relative
+to the encoder resolution. Stall and oscillation checks are independent.
+
 `DUAL_PID` selects tracking/goto gains for the outer position loop.
 `AXISn_PID_SENSITIVITY` controls their transition. It does not enable the
 optional inner velocity loop. Target tolerance governs arrival; driver zero
