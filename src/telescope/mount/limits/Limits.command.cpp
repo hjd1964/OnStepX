@@ -85,6 +85,11 @@ bool Limits::command(char *reply, char *command, char *parameter, bool *suppress
     //           Return: 0 on failure
     //                   1 on success
     if (command[1] == 'X' && parameter[0] == 'E') {
+      // Claim only our selectors before validating the shared SXE command family.
+      switch (parameter[1]) {
+        case '9': case 'A': case 'H': case 'I': case 'J': break;
+        default: return false;
+      }
       if (parameter[2] != ',') { *commandError = CE_PARAM_FORM; return true; }
       double degrees;
       if (!convert.atof2(&parameter[3], &degrees)) { *commandError = CE_PARAM_FORM; return true; }
