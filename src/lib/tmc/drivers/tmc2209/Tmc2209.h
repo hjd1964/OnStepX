@@ -25,7 +25,7 @@ class Tmc2209 : public Driver {
     void setVelocity(int32_t velocity) override;
   private:
     bool writeChop();
-    uint32_t gconf = 0, chop = 0x10000053UL, pwm = 0xC10D0024UL;
+    uint32_t gconf = 0, chop = 0x10008053UL, pwm = 0xC10D0024UL;
     uint32_t current = 0, cool = 0;
     bool enabled = false;
     float runCurrent = 1;

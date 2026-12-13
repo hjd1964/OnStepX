@@ -27,7 +27,7 @@ bool Tmc2226::begin(Transport &transport) {
   beginTransport(transport);
   enabled = false;
   gconf = 0x1C0UL; // UART register control and multistep filtering
-  chop = 0x10000053UL;
+  chop = 0x10008053UL; // TBL=01: retain the previous 24-clock blanking time.
   pwm = 0xC10D0024UL;
   current = 4UL << 16;
   cool = 0;
