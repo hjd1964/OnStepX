@@ -63,7 +63,7 @@ CommandError GotoPlannerGrid::plan(Coordinate *from, Coordinate *to, GotoStage s
   return result;
 }
 
-CommandError GotoPlannerGrid::checkTarget(Coordinate *to) {
+CommandError GotoPlannerGrid::checkTarget(Coordinate *to, bool allLimits) {
   if (!limits.hasSoftwareLimits()) return CE_NONE;
 
   double a1, a2;
@@ -74,13 +74,13 @@ CommandError GotoPlannerGrid::checkTarget(Coordinate *to) {
   float c[GZ_COUNT];
   PierSide side = to->pierSide;
   gotoZones.clearance(a1, a2, &side, c);
-  for (int k = 0; k < GZ_AVOID; k++) {
+  for (int k = 0; k < (allLimits ? GZ_COUNT : GZ_AVOID); k++) {
     if (c[k] < 0.0F && !gotoZones.isFolded(k)) { VLF("MSG: Mount, goto planner target is inside a goto zone"); return CE_SLEW_ERR_OUTSIDE_LIMITS; }
   }
   return CE_NONE;
 }
 
-CommandError GotoPlannerGrid::checkLeg(Coordinate *from, Coordinate *to) {
+CommandError GotoPlannerGrid::checkLeg(Coordinate *from, Coordinate *to, bool allLimits) {
   if (!limits.hasSoftwareLimits()) return CE_NONE;
 
   GridPoint s, e;
@@ -90,7 +90,7 @@ CommandError GotoPlannerGrid::checkLeg(Coordinate *from, Coordinate *to) {
   s.a1 += from->a1Correction;
   e.a1 += to->a1Correction;
 
-  if (!lineClear(s, e, false)) { VLF("MSG: Mount, goto planner approach to the target isn't clear"); return CE_SLEW_ERR_OUTSIDE_LIMITS; }
+  if (!lineClear(s, e, allLimits)) { VLF("MSG: Mount, goto planner approach to the target isn't clear"); return CE_SLEW_ERR_OUTSIDE_LIMITS; }
   return CE_NONE;
 }
 

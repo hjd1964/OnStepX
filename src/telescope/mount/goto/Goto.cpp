@@ -164,6 +164,18 @@ CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, boo
   }
 
   #if GOTO_PLANNER == ON
+    // a goto that visits home first: check there's a route on from home before it moves, so it isn't refused there
+    if (stage == GG_WAYPOINT_HOME || stage == GG_WAYPOINT_AVOID) {
+      Coordinate homePosition = home.getPosition(CR_MOUNT);
+      Coordinate fromHome = transform.instrumentToMount(homePosition.a1, homePosition.a2);
+      Coordinate aim = aimPoint(target, GG_NEAR_DESTINATION_START);
+      e = gotoPlanner.plan(&fromHome, &aim, GG_NEAR_DESTINATION_START);
+      if (e != CE_NONE) {
+        VF("MSG: Mount, goto refused, no route on from home, error "); VL(e);
+        stage = GG_NONE; state = GS_NONE; return e;
+      }
+    }
+
     e = planSegment();
     if (e != CE_NONE) { stage = GG_NONE; state = GS_NONE; return e; }
   #endif
@@ -569,7 +581,7 @@ void Goto::poll() {
       if (stage == GG_WAYPOINT_ROUTE) {
         VLF("MSG: Mount, goto route waypoint reached");
         if (!gotoPlanner.nextWaypoint(&destination)) { stage = routeStage; destination = routeDestination; }
-        startAutoSlew();
+        if (!startSegment()) goto skip;
       } else
     #endif
 
@@ -580,7 +592,7 @@ void Goto::poll() {
       #if GOTO_PLANNER == ON
         if (planSegment() != CE_NONE) { routeRefused = true; stage = GG_ABORT; goto skip; }
       #endif
-      startAutoSlew();
+      if (!startSegment()) goto skip;
     } else
 
     if (stage == GG_WAYPOINT_HOME) {
@@ -594,7 +606,7 @@ void Goto::poll() {
       #if GOTO_PLANNER == ON
         if (planSegment() != CE_NONE) { routeRefused = true; stage = GG_ABORT; goto skip; }
       #endif
-      startAutoSlew();
+      if (!startSegment()) goto skip;
     } else
 
     if (stage == GG_NEAR_DESTINATION_START) {
@@ -623,7 +635,7 @@ void Goto::poll() {
           slewDestinationDistHA = 0.0;
           slewDestinationDistDec = 0.0;
         }
-        startAutoSlew();
+        if (!startSegment()) goto skip;
       } else {
         stage = GG_DESTINATION;
         VLF("MSG: Mount, goto near destination skipped");
@@ -741,6 +753,22 @@ void Goto::poll() {
   }
 }
 
+// start the next segment of a goto in progress, a segment that fails to start aborts the goto
+bool Goto::startSegment() {
+  CommandError e = startAutoSlew();
+  if (e == CE_NONE) return true;
+  VF("MSG: Mount, goto segment failed to start with error "); VL(e);
+  axis1.autoSlewAbort();
+  axis2.autoSlewAbort();
+  #if GOTO_SYNCHRONOUS == ON
+    gotoSynchronous.cancel();
+  #endif
+  meridianFlipHome.paused = false;
+  meridianFlipHome.resume = false;
+  stage = GG_ABORT;
+  return false;
+}
+
 // start slews with approach correction and parking/homing support
 CommandError Goto::startAutoSlew() {
   CommandError e;
@@ -809,26 +837,33 @@ Coordinate Goto::aimPoint(Coordinate destination, GotoStage stage) {
   bool offset = stage == GG_NEAR_DESTINATION || stage == GG_DESTINATION;
   // while tracking the first leg to the target ends at the approach point, aimed there by startAutoSlew() or poll()
   if (stage == GG_NEAR_DESTINATION_START && mount.isTracking()) offset = true;
-  // past the pole the offset point isn't a position the planning engine can convert, plan to the destination itself
-  if (offset && fabs(destination.d - slewDestinationDistDec) <= Deg90) {
+  if (offset) {
     destination.h -= slewDestinationDistHA;
     destination.d -= slewDestinationDistDec;
   }
   return destination;
 }
 
+// refuse a target inside a goto zone; the GOTO_OFFSET approach point must keep clear of every zone and limit, with a
+// clear leg from it to the target, else the goto goes to the target without it (as it would with GOTO_OFFSET 0)
 CommandError Goto::checkApproach() {
-  CommandError e = gotoPlanner.checkTarget(&target);
+  CommandError e = gotoPlanner.checkTarget(&target, false);
   if (e != CE_NONE) return e;
   if (slewDestinationDistHA == 0.0 && slewDestinationDistDec == 0.0) return CE_NONE;
 
   Coordinate approach = target;
   approach.h -= slewDestinationDistHA;
   approach.d -= slewDestinationDistDec;
-  if (fabs(approach.d) > Deg90) return CE_NONE;
-  e = gotoPlanner.checkTarget(&approach);
-  if (e == CE_NONE) e = gotoPlanner.checkLeg(&approach, &target);
-  return e;
+  // past the pole the approach point isn't a position the planning engine can convert
+  bool clear = fabs(approach.d) <= Deg90;
+  if (clear) clear = gotoPlanner.checkTarget(&approach, true) == CE_NONE;
+  if (clear) clear = gotoPlanner.checkLeg(&approach, &target, true) == CE_NONE;
+  if (!clear) {
+    VLF("MSG: Mount, goto approach point isn't clear, going to the target without it");
+    slewDestinationDistHA = 0.0;
+    slewDestinationDistDec = 0.0;
+  }
+  return CE_NONE;
 }
 #endif
 #endif
