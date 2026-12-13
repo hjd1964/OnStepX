@@ -169,7 +169,7 @@ bool Convert::hmsToDouble(double *value, char *hms) {
 // DDD*MM          PM_LOW
 // sDD:MM:SS       PM_HIGH
 // DDD:MM:SS       PM_HIGH
-// sDD:MM:SS.SSS   PM_HIGHEST
+// sDD:MM:SS.S to sDD:MM:SS.SSSS  PM_HIGHEST
 bool Convert::dmsToDouble(double *value, char *dms, bool signPresent, PrecisionMode p) {
   char d[4], m[5];
   int16_t length;
@@ -182,7 +182,7 @@ bool Convert::dmsToDouble(double *value, char *dms, bool signPresent, PrecisionM
   length = strlen(dms);
 
   if (p == PM_HIGHEST) {
-    if (length != 13 && length != 14) return false;
+    if (length < 11 || length > 14) return false;
   } else
   if (p == PM_HIGH) {
     if (length != 9) return false;
@@ -215,14 +215,14 @@ bool Convert::dmsToDouble(double *value, char *dms, bool signPresent, PrecisionM
     const char* dot = strchr(dms, '.');
     if (p == PM_HIGH && dot != NULL) return false;
     if (p == PM_HIGHEST) {
-      if (dot == NULL) return false;
+      if (dot != dms + 2) return false;
       size_t fractionalDigits = strlen(dot + 1);
-      if (fractionalDigits != 3 && fractionalDigits != 4) return false;
+      if (fractionalDigits < 1 || fractionalDigits > 4) return false;
     }
   }
 
   if (signPresent) { lowLimit = -90; highLimit = 90; }
-  if (deg < lowLimit || deg > highLimit || minute < 0 || minute > 59 || second < 0 || second > 59.999) return false;
+  if (deg < lowLimit || deg > highLimit || minute < 0 || minute > 59 || second < 0 || second >= 60.0) return false;
   if (deg == highLimit && (minute != 0 || second != 0)) return false;
 
   *value = sign*(deg + minute/60.0 + second/3600.0);
@@ -236,7 +236,7 @@ bool Convert::dmsToDouble(double *value, char *dms, bool signPresent, PrecisionM
 // DDD*MM          PM_LOW
 // sDD:MM:SS       PM_HIGH
 // DDD:MM:SS       PM_HIGH
-// sDD:MM:SS.SSS   PM_HIGHEST
+// sDD:MM:SS.S to sDD:MM:SS.SSSS  PM_HIGHEST
 // automatically detects PrecisionMode
 bool Convert::dmsToDouble(double *value, char *dms, bool signPresent) {
   if (!dmsToDouble(value, dms, signPresent, PM_HIGHEST))

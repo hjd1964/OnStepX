@@ -45,7 +45,7 @@ class Convert {
     // DDD*MM          PM_LOW
     // sDD:MM:SS       PM_HIGH
     // DDD:MM:SS       PM_HIGH
-    // sDD:MM:SS.SSS   PM_HIGHEST
+    // sDD:MM:SS.S to sDD:MM:SS.SSSS  PM_HIGHEST
     // Rejects unsupported modes; leaves the input and result unchanged on failure.
     bool dmsToDouble(double *value, char *dms, bool signPresent, PrecisionMode p);
 
@@ -56,7 +56,7 @@ class Convert {
     // DDD*MM          PM_LOW
     // sDD:MM:SS       PM_HIGH
     // DDD:MM:SS       PM_HIGH
-    // sDD:MM:SS.SSS   PM_HIGHEST
+    // sDD:MM:SS.S to sDD:MM:SS.SSSS  PM_HIGHEST
     // automatically detects PrecisionMode
     bool dmsToDouble(double *value, char *dms, bool signPresent);
     
