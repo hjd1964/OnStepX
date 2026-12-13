@@ -43,7 +43,14 @@ class Environment {
     void init();
     // Applies to every source in this slot, including setters. Zero disables expiry.
     void setMaxAge(Slot slot, uint32_t milliseconds) {
-      if ((uint8_t)slot < (uint8_t)Slot::Count) maxAgeMs[(uint8_t)slot] = milliseconds;
+      if ((uint8_t)slot < (uint8_t)Slot::Count) {
+        maxAgeMs[(uint8_t)slot] = milliseconds;
+        externalMaxAgeMs[(uint8_t)slot] = milliseconds;
+      }
+    }
+    // Override the lifetime of setter-supplied values after setMaxAge().
+    void setExternalMaxAge(Slot slot, uint32_t milliseconds) {
+      if ((uint8_t)slot < (uint8_t)Slot::Count) externalMaxAgeMs[(uint8_t)slot] = milliseconds;
     }
     float getValue(Metric metric, Slot slot = Slot::Outdoor) const;
     // Returns false if a physical source owns this metric, or the value is invalid.
@@ -82,6 +89,7 @@ class Environment {
   private:
     Reading channels[(uint8_t)Slot::Count][METRIC_COUNT];
     uint32_t maxAgeMs[(uint8_t)Slot::Count] = {120000UL, 120000UL};
+    uint32_t externalMaxAgeMs[(uint8_t)Slot::Count] = {120000UL, 120000UL};
     bool initialized = false;
 };
 

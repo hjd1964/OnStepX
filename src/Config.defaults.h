@@ -182,6 +182,11 @@
 #define WEATHER                       OFF
 #endif
 
+// OnStepX weather sensor readings may be retained for up to 30 minutes.
+#ifndef WEATHER_SENSOR_TIMEOUT
+#define WEATHER_SENSOR_TIMEOUT        1800                        // seconds; shared library default remains 120
+#endif
+
 // step signal
 #ifndef STEP_WAVE_FORM
 #define STEP_WAVE_FORM                PULSE

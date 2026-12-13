@@ -140,6 +140,12 @@ That matters because some command names are reused by different subsystems, espe
 | `:SX9B,n.n#` | `0/1` | Set pressure |
 | `:SX9C,n.n#` | `0/1` | Set humidity |
 
+Client-set weather values remain valid for 24 hours after each metric's last
+successful update, or until restart. Resend them to refresh that interval.
+Physical weather sensor readings have a separate 30-minute default timeout in
+OnStepX (`WEATHER_SENSOR_TIMEOUT`, in seconds). Setters cannot override a metric
+owned by a physical sensor.
+
 ## Time / Date / Site
 
 | Command | Reply | Description |

@@ -40,9 +40,15 @@ other metrics, with an optional `Slot::Indoor` argument.
 
 All getters return `NAN` when there is no valid reading or its maximum age has
 elapsed. `WEATHER_SENSOR_TIMEOUT` and `THERMOSTAT_SENSOR_TIMEOUT` configure
-maximum ages in seconds (120 by default), including externally supplied values.
+maximum ages in seconds (120 by default in the shared library), including
+externally supplied values.
 A value of zero disables expiry. Runtime code can also call
-`environment.setMaxAge(Slot::Outdoor, 120000UL)` (milliseconds). Invalid hardware
+`environment.setMaxAge(Slot::Outdoor, 120000UL)` (milliseconds). After that call,
+`environment.setExternalMaxAge(Slot::Outdoor, 86400000UL)` can give setter-supplied
+values a separate lifetime; zero disables their expiry. OnStepX defaults outdoor
+sensor readings to 1800 seconds (30 minutes) and client weather commands
+`:SX9A/9B/9C` to 24 hours, timed separately from each metric's last update.
+These OnStepX policies do not change other projects' defaults. Invalid hardware
 samples invalidate their metrics immediately without refreshing the last-valid
 timestamp. A valid sample automatically restores availability. `has()` reports
 source capability even during a failure; `age()` reports seconds since the last

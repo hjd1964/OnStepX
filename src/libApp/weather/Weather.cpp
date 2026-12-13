@@ -8,6 +8,8 @@ using onstep::environment::environment;
 void weatherPollWrapper() { weather.poll(); }
 bool Weather::init() {
   environment.init();
+  // Client weather commands refresh individual metrics; retain them for one day.
+  environment.setExternalMaxAge(Slot::Outdoor, 24UL*60UL*60UL*1000UL);
   // Physical sources own acquisition and timestamps. Only averaging belongs here.
   const auto *channel = environment.reading(Slot::Outdoor, Metric::Temperature);
   if (!active && channel && channel->source && channel->source != &environment) {

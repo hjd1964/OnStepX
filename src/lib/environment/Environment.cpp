@@ -98,8 +98,8 @@ Environment &readings = environment;
 float Environment::getValue(Metric metric, Slot slot) const {
   const Reading *channel = reading(slot, metric);
   if (!channel) return NAN;
-  // All sources, including externally supplied values, obey the configured lifetime.
-  return value(slot, metric, millis(), maxAgeMs[(uint8_t)slot]);
+  const uint32_t maxAge = channel->source == this ? externalMaxAgeMs[(uint8_t)slot] : maxAgeMs[(uint8_t)slot];
+  return value(slot, metric, millis(), maxAge);
 }
 bool Environment::setValue(Metric metric, float next, Slot slot) {
   const Reading *channel = reading(slot, metric);
