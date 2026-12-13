@@ -6,6 +6,8 @@
 
 #ifdef MKS42D_MOTOR_PRESENT
 
+#include <limits.h>
+
 #if !defined(CAN_PLUS) || CAN_PLUS == OFF
   #error "No MKS motor CAN interface!"
 #endif

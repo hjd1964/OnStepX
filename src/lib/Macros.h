@@ -269,6 +269,13 @@
   #endif
 #endif
 
+// Native pin writes use an enum state on Arduino Renesas cores.
+#if defined(ARDUINO_ARCH_RENESAS)
+  #define digitalWriteNative(pin,value) ::digitalWrite(pin, (PinStatus)(value))
+#else
+  #define digitalWriteNative(pin,value) ::digitalWrite(pin,value)
+#endif
+
 // automatically use fast I/O if available
 #ifndef digitalReadF
   #ifdef HAL_HAS_DIGITAL_FAST
@@ -281,7 +288,7 @@
   #ifdef HAL_HAS_DIGITAL_FAST
     #define digitalWriteF(pin,value) { digitalWriteFast(pin,value); }
   #else
-    #define digitalWriteF(pin,value) { ::digitalWrite(pin,value); }
+    #define digitalWriteF(pin,value) { digitalWriteNative(pin,value); }
   #endif
 #endif
 

@@ -5,6 +5,8 @@
 
 #ifdef KTECH_MOTOR_PRESENT
 
+#include <limits.h>
+
 #include "../../../tasks/OnTask.h"
 #include "../../../canPlus/CanPlus.h"
 

@@ -43,6 +43,7 @@
 #include "motor/oDrive/ODriveNew.h"
 #include "motor/oDrive/ODrive.h"
 #include "motor/kTech/KTech.h"
+#include "motor/mksServo/MksServo.h"
 
 #pragma pack(1)
 

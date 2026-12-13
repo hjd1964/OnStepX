@@ -2309,7 +2309,7 @@
 #endif
 
 // flag to indicate if any motor is present
-#if defined(SERVO_MOTOR_PRESENT) || defined(STEP_DIR_MOTOR_PRESENT) || defined(ODRIVE_MOTOR_PRESENT) || defined(KTECH_MOTOR_PRESENT)
+#if defined(SERVO_MOTOR_PRESENT) || defined(STEP_DIR_MOTOR_PRESENT) || defined(ODRIVE_MOTOR_PRESENT) || defined(KTECH_MOTOR_PRESENT) || defined(MKS42D_MOTOR_PRESENT)
   #define MOTOR_PRESENT
 #endif
 

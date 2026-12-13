@@ -36,7 +36,7 @@
     #define digitalWriteEx(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0x100) ::analogWrite(pin-0x100,value); else if (pin >= 0) digitalWriteF(CLEAN_PIN(pin),value); }
     // special case(s) allowing digitalWriteF() to work with GPIOs
     #if GPIO_DEVICE == SSR74HC595
-      #define digitalWriteF(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0x100) ::analogWrite(pin-0x100,value); else if (pin >= 0) ::digitalWrite(CLEAN_PIN(pin),value); }
+      #define digitalWriteF(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0x100) ::analogWrite(pin-0x100,value); else if (pin >= 0) digitalWriteNative(CLEAN_PIN(pin),value); }
     #endif
   #else
     // external GPIO but no DAC as digital
@@ -44,7 +44,7 @@
     #define digitalWriteEx(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0) digitalWriteF(CLEAN_PIN(pin),value); }
     // special case(s) allowing digitalWriteF() to work with GPIOs
     #if GPIO_DEVICE == SSR74HC595
-      #define digitalWriteF(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0) ::digitalWrite(CLEAN_PIN(pin),value); }
+      #define digitalWriteF(pin,value) { if (pin >= 0x200) gpio.digitalWrite(pin-0x200,value); else if (pin >= 0) digitalWriteNative(CLEAN_PIN(pin),value); }
     #endif
   #endif
   // no support for DAC input
