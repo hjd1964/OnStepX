@@ -632,7 +632,12 @@ void Axis::poll() {
           float f = fabs(slewFreq)/6.0F;
           if (f < 0.0003F) f = 0.0003F;
           setFrequencySlew(f);
-          autoSlewHome(SLEW_HOME_REFINE_TIME_LIMIT * 1000);
+          CommandError e = autoSlewHome(SLEW_HOME_REFINE_TIME_LIMIT * 1000);
+          if (e != CE_NONE) {
+            homingStage = HOME_NONE;
+            motionComplete = false;
+            VF("WRN:"); V(axisPrefix); VF("autoSlewHome refinement failed (code "); V(e); VLF(")");
+          }
         } else {
           VF("MSG:"); V(axisPrefix); VLF("slew stopped");
         }

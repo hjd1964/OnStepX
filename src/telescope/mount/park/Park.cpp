@@ -378,7 +378,10 @@ void Park::reset() {
 void Park::signal() {
   #if PARK_SIGNAL != OFF && PARK_SIGNAL_PIN != OFF
     if (sense.isOn(parkSignalHandle) && state == PS_UNPARKED && !mount.isSlewing()) {
-      request();
+      CommandError e = request();
+      if (e != CE_NONE) {
+        DF("WRN: Mount, park signal request failed (code "); D(e); DLF(")");
+      }
     }
   #endif
 }

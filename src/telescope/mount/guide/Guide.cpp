@@ -498,6 +498,15 @@ void Guide::poll() {
     if (guideActionAxis1 > GA_BREAK || guideActionAxis2 > GA_BREAK) stop();
   }
 
+  // A stopped home search must have completed normally before we accept home.
+  if (state == GU_HOME_GUIDE) {
+    bool failed = axis2.hasHomeSense() && !axis2.isSlewing() && !axis2.motionCompleted();
+    #if AXIS1_SECTOR_GEAR == ON || AXIS2_TANGENT_ARM == OFF
+      failed = failed || (axis1.hasHomeSense() && !axis1.isSlewing() && !axis1.motionCompleted());
+    #endif
+    if (failed) abort();
+  }
+
   // handle end of home guiding
   if ((state == GU_HOME_GUIDE || state == GU_HOME_GUIDE_ABORT) && !mount.isSlewing()) {
     guideActionAxis1 = GA_NONE;

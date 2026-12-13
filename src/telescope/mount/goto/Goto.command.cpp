@@ -60,7 +60,8 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
     if (command[1] >= '1' && command[1] <= ALIGN_MAX_NUM_STARS + '0' && parameter[0] == 0) {
       // set current time and date before calling this routine
       #if ALIGN_AUTO_HOME == ON && GOTO_FEATURE == ON
-        home.requestWithReset();
+        *commandError = home.requestWithReset();
+        if (*commandError != CE_NONE) return true;
       #else
         home.reset();
       #endif
