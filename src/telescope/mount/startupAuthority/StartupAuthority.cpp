@@ -23,6 +23,7 @@ void StartupAuthority::begin() {
 }
 
 void StartupAuthority::setTrusted(bool state, Reason reason) {
+  if (state && mount.hasAbsoluteEncoders() && !absoluteCoordinateOriginsEstablishedValue) return;
   #if NV_INIT_ERROR_REVOKES_AUTHORITY == ON
     if (state && initError.nv) {
       if (!trustedValue) untrustedReason = Reason::NvFault;
@@ -36,7 +37,10 @@ void StartupAuthority::setTrusted(bool state, Reason reason) {
   if (state) {
     trustEstablishedValue = true;
     commissioningAllowed = false;
-  } else limits.enabled(false);
+  } else {
+    if (reason != Reason::NotEstablished) commissioningAllowed = false;
+    limits.enabled(false);
+  }
 
   // If we have a trusted coordinate basis and date/time is ready, limits can
   // be enforced immediately without waiting for a later goto/reset/unpark path.
@@ -96,9 +100,10 @@ CommandError StartupAuthority::validateManualMotion() const {
   // coordinate memory or encoder origin yet.  Allow manual motion so the user
   // can place the mount and establish the one-time origin.
   if (!trustedValue) {
-    #if MOUNT_COORDS_MEMORY == ON
-      if (commissioningAllowed) return CE_NONE;
-    #else
+    if (untrustedReason != Reason::NotEstablished) return CE_SLEW_ERR_UNSPECIFIED;
+    if (commissioningAllowed) return CE_NONE;
+    if (mount.hasAbsoluteEncoders() && !absoluteCoordinateOriginsEstablishedValue) return CE_SLEW_ERR_UNSPECIFIED;
+    #if MOUNT_COORDS_MEMORY == OFF
       if (!trustEstablishedValue) return CE_NONE;
     #endif
     return CE_SLEW_ERR_UNSPECIFIED;

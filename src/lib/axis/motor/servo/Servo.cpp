@@ -296,15 +296,14 @@ bool ServoMotor::encoderSetOrigin(int32_t origin) {
 uint32_t ServoMotor::encoderZero() {
   if (!ready) return ENCODER_ORIGIN_UNSET;
 
-  encoder->origin = 0;
-  encoder->index = 0;
-
-  const int32_t position = encoder->read();
-  if (position == ENCODER_POSITION_INVALID) return ENCODER_ORIGIN_UNSET;
-  const uint32_t zero = (uint32_t)(-position);
-  encoder->origin = zero;
-
-  return zero;
+  // The encoder calibrates from a fresh native frame, before resolution division.
+  if (!encoder->zeroAtCurrentPosition()) {
+    enable(false);
+    safetyShutdown = true;
+    driver->setMotorVelocity(0.0F, 0.0F);
+    return ENCODER_ORIGIN_UNSET;
+  }
+  return encoder->origin;
 }
 
 int32_t ServoMotor::encoderRead() {

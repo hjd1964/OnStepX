@@ -85,6 +85,9 @@
       // set encoder origin
       void setOrigin(int32_t counts);
 
+      // calibrate the origin in native counts from a fresh valid frame
+      bool zeroAtCurrentPosition() override;
+
       // read encoder position
       int32_t read();
 
@@ -98,6 +101,9 @@
 
       // read encoder count
       bool getCount(uint32_t &count);
+
+      // read and validate a fresh frame in native counts, without coordinate changes
+      bool getNativeCount(uint32_t &count);
 
       // low level bitbang read encoder count
       IRAM_ATTR void getCountBitBang(uint32_t &count);
@@ -118,6 +124,7 @@
       int32_t lastCountSingleTurn = 0;
       int32_t countTurns = 0;
       bool firstCall = true;
+      bool autoWrap = false; // An unset origin permits continuous commissioning feedback.
 
       // this design allows for 8 to 31 bit encoders
       char encoderName[16] = {0};

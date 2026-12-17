@@ -24,6 +24,16 @@ its own origins; OnStepX does not require local origin records for those axes.
 Local origins saved with Set Origin are used after restart. Coordinate-memory origin
 initialization can establish trust immediately.
 
+SerialBridge Set Origin forwards `:SO#` to the bridge, changing its reference
+immediately. This path does not latch the local-origin drive inhibition. If
+OnStepX has no automatic reset support or the restart is cancelled by a serial
+flush failure, the servos can remain enabled or be reenabled with targets from
+the previous reference. This is an accepted commissioning limitation: affected
+installations should leave SmartWebServer's `DISPLAY_COORDINATE_ORIGIN OFF` and
+set the bridge origins manually with servo drives disabled. Restart OnStepX and
+verify the recovered position before enabling motion. Origin setup is normally
+a one-time installation operation.
+
 Coordinate memory restores saved coordinates rather than observing the axes.
 Alternating A/B records and CRC checks protect the data; restoration also
 requires the record to be marked trusted. Independent movement of the axes

@@ -88,6 +88,8 @@ void Mount::init() {
 
 void Mount::begin() {
   startupAuthority.begin();
+  startupAuthority.setCommissioningAllowed(!startupAuthority.absoluteCoordinateOriginsEstablished() &&
+    axis1.motor->hasAbsoluteEncoder() && axis2.motor->hasAbsoluteEncoder() && !initError.nv && !motorFault());
   if (trackerFailed) return;
 
   axis1.calibrateDriver();
@@ -376,6 +378,7 @@ void Mount::autostartPostponed() {
 
 // enables or disables tracking, enabling tracking powers on the motors if necessary
 void Mount::tracking(bool state) {
+  if (hasAbsoluteEncoders() && !startupAuthority.absoluteCoordinateOriginsEstablished()) state = false;
   if (state == true) {
     enable(state);
     if (isEnabled()) {
@@ -393,7 +396,7 @@ void Mount::tracking(bool state) {
 
 // enables or disables power to the mount motors
 void Mount::enable(bool state) {
-  if (trackerFailed) state = false;
+  if (trackerFailed || encoderOriginRestartRequired) state = false;
   #if MOUNT_BRAKE == ON
     // Brake release is a startup-only operation. A fault or explicit disable requires a reboot.
     if (state && brakeMonitoring && (!brakeReleased || brakeFaultLatched)) state = false;
@@ -465,18 +468,18 @@ void Mount::update() {
 
 void Mount::poll() {
   #if NV_INIT_ERROR_REVOKES_AUTHORITY == ON
-    if (initError.nv && startupAuthority.trusted()) {
+    if (initError.nv) {
+      if (startupAuthority.trusted()) DLF("WRN: Mount, startup authority trust cleared due to NV fault");
       startupAuthority.setTrusted(false, StartupAuthority::Reason::NvFault);
-      DLF("WRN: Mount, startup authority trust cleared due to NV fault");
     }
   #endif
 
   // stop any movement then disable on motor hardware fault
   if (mount.motorFault()) {
     if (startupAuthority.trusted()) {
-      startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
       DLF("WRN: Mount, startup authority trust cleared due to motor/encoder fault");
     }
+    startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
     if (goTo.state > GS_NONE) goTo.abort(); else
     if (guide.state > GU_NONE) guide.abort(); else
     if (axis1.isEnabled() || axis2.isEnabled()) enable(false);

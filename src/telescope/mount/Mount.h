@@ -141,6 +141,8 @@ class Mount {
       bool trackerMode = false;
     #endif
     bool trackerFailed = false;
+    // Origin calibration changes the encoder frame; old servo targets require a restart.
+    bool encoderOriginRestartRequired = false;
 
     #if MOUNT_BRAKE == ON
       void initBrake();
