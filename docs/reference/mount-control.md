@@ -240,6 +240,15 @@ destination stays unchanged. Older records retain the previous restoration
 behavior until a successful park records landed coordinates. `PARK_SETTINGS`
 keeps its existing format.
 
+Successful parking retains servo power and suspends servo idle power-down.
+Step/dir axes follow `MOUNT_ENABLE_IN_STANDBY`. Same-session Unpark retains the
+live counters, feedback and coordinate basis, including on mixed servo/stepper
+mounts. Servo idle power-down settings resume after Unpark, abort or failed
+parking. Cold-start restoration continues to use the saved park records.
+
+If either held servo unexpectedly powers down, Unpark requires a reboot.
+Clearing park state does not clear that session's reboot requirement.
+
 For a successfully parked mount whose coordinate authority is already trusted,
 the internal home reset used during restoration bypasses sync-distance thresholds.
 It prepares the coordinate basis before restoring the saved park position; it

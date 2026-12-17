@@ -65,6 +65,14 @@ class Park {
     ParkSettings settings = {{0, 0, PIER_SIDE_NONE}, false, PS_UNPARKED, 0};
 
   private:
+    // Keep servo power and feedback active throughout parking and while parked.
+    void holdServos(bool hold);
+    bool servosHeldForPark = false;
+
+    // A servo disabled after parking needs startup initialization before unpark.
+    bool unparkRequiresRestart();
+    bool unparkRestartRequired = false;
+
     // Fold backlash into the pulse count during parking without changing coordinates.
     void backlashEnable(bool enable);
     bool backlashDisabled = false;
