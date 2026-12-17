@@ -232,7 +232,6 @@ void Park::requestDone() {
     holdServos(false);
     mount.enable(MOUNT_ENABLE_IN_STANDBY == ON);
   }
-  unparkRequiresRestart();
 }
 
 void Park::holdServos(bool hold) {
@@ -270,21 +269,8 @@ void Park::backlashEnable(bool enable) {
   backlashDisabled = !enable;
 }
 
-bool Park::unparkRequiresRestart() {
-  if (servosHeldForPark && state == PS_PARKED &&
-      ((axis1.motor->driverType == SERVO && !axis1.motor->enabled) ||
-       (axis2.motor->driverType == SERVO && !axis2.motor->enabled))) {
-    unparkRestartRequired = true;
-  }
-  return unparkRestartRequired;
-}
-
 // returns a parked telescope to operation
 CommandError Park::restore(bool withTrackingOn) {
-  if (unparkRequiresRestart()) {
-    DLF("WRN: Mount, unpark requires reboot after servo park power-down");
-    return CE_PARKED;
-  }
   if (!settings.saved) return CE_NO_PARK_POSITION_SET;
   if (!startupAuthority.trusted()) {
     DLF("WRN: Mount, unpark rejected because startup authority is not trusted");
@@ -412,8 +398,6 @@ CommandError Park::restore(bool withTrackingOn) {
 }
 
 void Park::reset() {
-  // Capture an unexpected power loss before clearing the parked state.
-  unparkRequiresRestart();
   holdServos(false);
   state = PS_UNPARKED;
   settings.state = state;

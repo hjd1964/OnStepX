@@ -69,10 +69,6 @@ class Park {
     void holdServos(bool hold);
     bool servosHeldForPark = false;
 
-    // A servo disabled after parking needs startup initialization before unpark.
-    bool unparkRequiresRestart();
-    bool unparkRestartRequired = false;
-
     // Fold backlash into the pulse count during parking without changing coordinates.
     void backlashEnable(bool enable);
     bool backlashDisabled = false;

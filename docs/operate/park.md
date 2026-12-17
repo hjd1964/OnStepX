@@ -28,8 +28,6 @@ Successful parking keeps mount servos powered so they hold their position.
 Servo idle power-down is suspended while parking and parked, then restored
 when Unpark resumes operation or parking is aborted. Same-session Unpark keeps
 the live coordinate reference. Step/dir axes follow the normal standby policy.
-If a parked servo unexpectedly loses power, reboot before Unpark. A mount
-loaded as parked after reboot can restore normally.
 
 ## Resume after power-off
 
