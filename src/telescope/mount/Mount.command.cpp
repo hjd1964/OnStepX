@@ -50,7 +50,11 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
           d = transform.mountToNative(&homePosition).d;
         }
       #endif
-      convert.doubleToDms(reply, radToDeg(d), false, true, precisionMode);
+      // Stored float coordinates can round slightly beyond either celestial pole.
+      double dDeg = radToDeg(d);
+      if (dDeg > 90.0) dDeg = 90.0;
+      else if (dDeg < -90.0) dDeg = -90.0;
+      convert.doubleToDms(reply, dDeg, false, true, precisionMode);
       *numericReply = false;
     } else
 
