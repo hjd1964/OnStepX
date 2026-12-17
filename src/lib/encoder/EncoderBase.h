@@ -4,6 +4,7 @@
 #include "../../Common.h"
 
 #include <stdint.h>
+#include "EncoderConstants.h"
 
 // --------------------------------------------------------------------------------------------------------
 
@@ -142,8 +143,8 @@ class Encoder {
     // set encoder origin
     virtual void setOrigin(int32_t counts) { origin = counts; }
 
-    // get current position
-    virtual int32_t read() { return 0; }
+    // get current position; ENCODER_POSITION_INVALID means unavailable
+    virtual int32_t read() { return ENCODER_POSITION_INVALID; }
 
     // set current position
     virtual void write(int32_t position) { UNUSED(position); }

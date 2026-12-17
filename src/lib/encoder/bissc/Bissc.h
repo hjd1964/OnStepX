@@ -93,7 +93,7 @@
 
     protected:
       // read encoder count with 1 second error recovery
-      // returns encoder count or INT32_MAX on error
+      // returns encoder count or ENCODER_POSITION_INVALID on error
       int32_t getCountWithErrorRecovery(bool immediate = false);
 
       // read encoder count
@@ -143,7 +143,7 @@
       int16_t sloPin;
 
       uint32_t lastValidTime = 0;
-      int32_t lastValidCount = 0;
+      int32_t lastValidCount = ENCODER_POSITION_INVALID;
   };
 
 #endif

@@ -98,26 +98,30 @@ void Bissc::setOrigin(int32_t counts) {
 
 // read encoder position
 int32_t Bissc::read() {
-  if (!ready) return 0;
+  if (!ready) return ENCODER_POSITION_INVALID;
 
   int32_t newCount = getCountWithErrorRecovery();
   
-  if (newCount != INT32_MAX) return newCount + index; else return INT32_MAX;
+  if (newCount == ENCODER_POSITION_INVALID) return ENCODER_POSITION_INVALID;
+  const int64_t position = (int64_t)newCount + index;
+  return position <= INT32_MIN || position > INT32_MAX ? ENCODER_POSITION_INVALID : (int32_t)position;
 }
 
 // write encoder position
 void Bissc::write(int32_t position) {
   if (!ready) return;
 
-  if (position != INT32_MAX) {
+  if (position != ENCODER_POSITION_INVALID) {
     int32_t newCount;
     newCount = getCountWithErrorRecovery(true);
-    if (newCount == INT32_MAX) {
+    if (newCount == ENCODER_POSITION_INVALID) {
       error = ENCODER_ERROR_COUNT_THRESHOLD + 1;
       return;
     }
     
-    index = position - newCount;
+    const int64_t offset = (int64_t)position - newCount;
+    if (offset <= INT32_MIN || offset > INT32_MAX) return;
+    index = (int32_t)offset;
   }
 }
 
@@ -146,7 +150,12 @@ int32_t Bissc::getCountWithErrorRecovery(bool immediate) {
         firstCall = false;
 
         lastCountSingleTurn = countSingleTurn;
-        newCount = (uint32_t)countSingleTurn + (uint32_t)countTurns*encoderCountsPerTurn;
+        const int64_t position = (int64_t)countSingleTurn + (int64_t)countTurns*encoderCountsPerTurn;
+        if (position <= INT32_MIN || position > INT32_MAX) {
+          error = ENCODER_ERROR_COUNT_THRESHOLD + 1;
+          return ENCODER_POSITION_INVALID;
+        }
+        newCount = (uint32_t)(int32_t)position;
 
         #if BISSC_SINGLE_TURN_STRICT == ON
           // flag error if encoder is outside absolute range
@@ -164,7 +173,7 @@ int32_t Bissc::getCountWithErrorRecovery(bool immediate) {
       #endif
 
     } else {
-      if (now - lastValidTime > 1000U) lastValidCount = INT32_MAX;
+      if (now - lastValidTime > 1000U) lastValidCount = ENCODER_POSITION_INVALID;
     }
   }
 

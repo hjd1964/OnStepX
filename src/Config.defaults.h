@@ -2,6 +2,8 @@
 // controller settings
 #pragma once
 
+#include "lib/encoder/EncoderConstants.h"
+
 // host name for this microcontroller, by default used for the following if enabled/supported:
 // PRODUCT_DESCRIPTION    the user friendly name for this device, appears on websites etc.
 // HOST_NAME              the name ESP WiFi provides to any DHCP server (Ethernet doesn't support this)
@@ -377,7 +379,11 @@
   #define AXIS1_ENCODER                 AB                        // type of encoder: AB, CW_CCW, PULSE_DIR, PULSE_ONLY, SERIAL_BRIDGE
   #endif
   #ifndef AXIS1_ENCODER_ORIGIN
-  #define AXIS1_ENCODER_ORIGIN          0                         // +/- offset so encoder count is 0 at home (for absolute encoders)
+  #define AXIS1_ENCODER_ORIGIN          ENCODER_ORIGIN_UNSET       // signed home offset; unset uses NV and permits commissioning
+  #elif AXIS1_ENCODER_ORIGIN == 0
+    // Configured zero retains its legacy meaning; zero loaded from NV is valid.
+    #undef AXIS1_ENCODER_ORIGIN
+    #define AXIS1_ENCODER_ORIGIN        ENCODER_ORIGIN_UNSET
   #endif
   #ifndef AXIS1_ENCODER_REVERSE
   #define AXIS1_ENCODER_REVERSE         OFF                       // reverse count direction of encoder
@@ -553,7 +559,10 @@
   #define AXIS2_ENCODER                 AB
   #endif
   #ifndef AXIS2_ENCODER_ORIGIN
-  #define AXIS2_ENCODER_ORIGIN          0
+  #define AXIS2_ENCODER_ORIGIN          ENCODER_ORIGIN_UNSET
+  #elif AXIS2_ENCODER_ORIGIN == 0
+    #undef AXIS2_ENCODER_ORIGIN
+    #define AXIS2_ENCODER_ORIGIN        ENCODER_ORIGIN_UNSET
   #endif
   #ifndef AXIS2_ENCODER_REVERSE
   #define AXIS2_ENCODER_REVERSE         OFF

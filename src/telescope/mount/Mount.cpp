@@ -55,11 +55,15 @@ void Mount::init() {
     axis1.setBacklash(settings.backlash.axis1);
     axis1.setMotionLimitsCheck(false);
     if (AXIS1_POWER_DOWN == ON) axis1.setPowerDownTime(AXIS1_POWER_DOWN_TIME);
-    #ifdef AXIS1_ENCODER_ORIGIN
-      uint32_t origin = UINT32_MAX;
-      if (AXIS1_ENCODER_ORIGIN == 0) {
-        nv().kv().getOrInit("AXIS1_ENCODER_ORIGIN", origin);
-        if (origin != UINT32_MAX) axis1.motor->encoderSetOrigin(origin); else startupAuthority.clearAbsoluteCoordinateOriginsEstablished();
+    // SerialBridge owns its reference and storage; only local encoders use these records.
+    #if defined(AXIS1_ENCODER_ORIGIN) && AXIS1_ENCODER != SERIAL_BRIDGE
+      if (axis1.motor->hasAbsoluteEncoder()) {
+        int32_t origin = AXIS1_ENCODER_ORIGIN;
+        if (origin == ENCODER_ORIGIN_UNSET) {
+          if (!nv().kv().getOrInit("AXIS1_ENCODER_ORIGIN_V2", origin)) initError.nv = true;
+        }
+        const bool originAccepted = axis1.motor->encoderSetOrigin(origin);
+        if (!originAccepted || origin == ENCODER_ORIGIN_UNSET) startupAuthority.clearAbsoluteCoordinateOriginsEstablished();
       }
     #endif
   }
@@ -69,11 +73,14 @@ void Mount::init() {
     axis2.setBacklash(settings.backlash.axis2);
     axis2.setMotionLimitsCheck(false);
     if (AXIS2_POWER_DOWN == ON) axis2.setPowerDownTime(AXIS2_POWER_DOWN_TIME);
-    #ifdef AXIS2_ENCODER_ORIGIN
-      uint32_t origin = UINT32_MAX;
-      if (AXIS2_ENCODER_ORIGIN == 0) {
-        nv().kv().getOrInit("AXIS2_ENCODER_ORIGIN", origin);
-        if (origin != UINT32_MAX) axis2.motor->encoderSetOrigin(origin); else startupAuthority.clearAbsoluteCoordinateOriginsEstablished();
+    #if defined(AXIS2_ENCODER_ORIGIN) && AXIS2_ENCODER != SERIAL_BRIDGE
+      if (axis2.motor->hasAbsoluteEncoder()) {
+        int32_t origin = AXIS2_ENCODER_ORIGIN;
+        if (origin == ENCODER_ORIGIN_UNSET) {
+          if (!nv().kv().getOrInit("AXIS2_ENCODER_ORIGIN_V2", origin)) initError.nv = true;
+        }
+        const bool originAccepted = axis2.motor->encoderSetOrigin(origin);
+        if (!originAccepted || origin == ENCODER_ORIGIN_UNSET) startupAuthority.clearAbsoluteCoordinateOriginsEstablished();
       }
     #endif
   }

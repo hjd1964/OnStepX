@@ -86,6 +86,11 @@ automatically. Coordinate-memory origin setup can establish the reference
 immediately. Detailed requirements are in the
 [position-source reference](../reference/mount-control.md#position-sources-and-trust).
 
+Directly connected encoder origins are saved as `int32_t` under `AXIS1_ENCODER_ORIGIN_V2` and
+`AXIS2_ENCODER_ORIGIN_V2`, with `INT32_MAX` meaning unset. Older origin records
+are ignored; use Set Origin to establish the V2 references. SerialBridge manages
+its own origins and does not use these local records.
+
 ## Motion safety whenever soft limits are disabled
 
 During initial setup, direction buttons may be available before a position

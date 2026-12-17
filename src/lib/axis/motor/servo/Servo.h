@@ -111,8 +111,8 @@ class ServoMotor : public Motor {
     // set zero of absolute encoders
     uint32_t encoderZero();
 
-    // set origin of absolute encoders
-    void encoderSetOrigin(uint32_t origin) { if (ready) encoder->setOrigin(origin); }
+    // set origin of absolute encoders; true if the reference was accepted
+    bool encoderSetOrigin(int32_t origin) override;
 
     bool hasAbsoluteEncoder() const override { return encoder != nullptr && encoder->isAbsolute(); }
 

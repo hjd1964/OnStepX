@@ -15,9 +15,13 @@ sensed homing has a recovery path that can establish it.
 
 Absolute mount position sources must cover both axes. Supported pairs use
 servo absolute encoders or ODrive configured for absolute positioning.
-Runtime/NV encoder origins use `UINT32_MAX` for unset; nonzero compile-time
-`AXIS*_ENCODER_ORIGIN` values establish the corresponding origins. Origins
-saved with Set Origin are used after restart. Coordinate-memory origin
+The mount-axis `AXIS*_ENCODER_ORIGIN` settings default to `ENCODER_ORIGIN_UNSET`
+(`INT32_MAX`), which loads the signed V2 origin from NV. An explicit configured
+`0` is translated to unset for compatibility; a `0` stored in NV is a valid
+origin. Other configured offsets establish the corresponding origins directly.
+Rejected local origins cannot establish trust. SerialBridge calibrates and stores
+its own origins; OnStepX does not require local origin records for those axes.
+Local origins saved with Set Origin are used after restart. Coordinate-memory origin
 initialization can establish trust immediately.
 
 Coordinate memory restores saved coordinates rather than observing the axes.
