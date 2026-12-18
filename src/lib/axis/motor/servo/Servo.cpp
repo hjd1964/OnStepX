@@ -121,11 +121,15 @@ bool ServoMotor::init() {
   return true;
 }
 
-void ServoMotor::setReverse(int8_t state) {
-  if (!ready) return;
+void ServoMotor::setReverse(bool state) {
+  if (!ready || reversed == state) return;
 
-  feedback->setControlDirection(state);
-  if (state == ON) encoderReverse = encoderReverseDefault; else encoderReverse = !encoderReverseDefault;
+  Motor::setReverse(state);
+  encoderReverse = encoderReverseDefault != state;
+  // PID input/output stay in the same axis frame. Reverse the combined motor
+  // command at the driver boundary, including its feed-forward component.
+  feedback->setControlDirection(OFF);
+  controlResetPending = true;
 }
 
 void ServoMotor::enable(bool state) {
@@ -182,6 +186,7 @@ void ServoMotor::resetPositionSteps(long value) {
   } else {
     VF("MSG:"); V(axisPrefix); VL("absolute encoder ignored reset position");
   }
+  controlResetPending = true;
 }
 
 // get instrument coordinate, in steps
@@ -336,6 +341,7 @@ void ServoMotor::poll() {
       backlashSteps = 0;
       interrupts();
       motorStepsInitDone = true;
+      controlResetPending = true;
     }
   }
 
@@ -350,6 +356,11 @@ void ServoMotor::poll() {
 
   long unfilteredEncoderCounts = encoderCounts;
   UNUSED(unfilteredEncoderCounts);
+
+  if (controlResetPending) {
+    filter->reset();
+    velocitySampleValid = false;
+  }
 
   // find encoder velocity
   float encoderVelocity = encoder->readVelocityCps();
@@ -382,6 +393,16 @@ void ServoMotor::poll() {
 
   control->set = motorCounts;
   control->in = encoderCounts;
+  if (controlResetPending) {
+    // Seed derivative and safety history only after the new feedback is known.
+    feedback->reset();
+    lastEncoderCounts = encoderCounts;
+    lastDelta = (long)((int64_t)motorCounts - encoderCounts);
+    lastCheckTime = millis();
+    movingAwaySeconds = 0;
+    wasAbove33 = wasBelow33 = false;
+    controlResetPending = false;
+  }
   float velocity;
   if (enabled) {
     // A selected calibration axis stays outside position control, including after exit.
@@ -401,17 +422,21 @@ void ServoMotor::poll() {
 
   } else velocity = 0.0F;
 
+  // Convert both command and measured velocity back to the driver's frame.
+  const float motorVelocity = reversed ? -velocity : velocity;
+  const float motorEncoderVelocity = reversed ? -encoderVelocity : encoderVelocity;
+
   // for virtual encoders set the velocity and direction
   if (encoder->isVirtual) {
-    encoderDirection = velocity < 0.0F ? -1 : 1;
-    encoder->setVelocity(abs(velocity));
+    encoderDirection = motorVelocity < 0.0F ? -1 : 1;
+    encoder->setVelocity(abs(motorVelocity));
     encoder->setDirection(&encoderDirection);
   }
 
 //  const float vmax = velocityMax;
 //  v_eff = driver->setMotorVelocity(velocity, encoderVelocity)*100.0F;
 //  velocityPercent = (vmax > 0.0F) ? (v_eff/vmax)*100.0F : 0.0F;
-  velocityPercent = (driver->setMotorVelocity(velocity, encoderVelocity)/velocityMax)*100.0F;
+  velocityPercent = (driver->setMotorVelocity(motorVelocity, motorEncoderVelocity)/velocityMax)*100.0F;
   if (driver->getMotorDirection() == DIR_FORWARD) control->directionHint = 1; else control->directionHint = -1;
 
   const unsigned long now = millis();

@@ -37,7 +37,7 @@ class LearningFilter : public Filter {
     // Train/apply only during stable tracking; otherwise pass encoder counts through.
     long update(long encoderCounts, long motorCounts, bool learningActive) override;
     void analyze();
-    void reset();
+    void reset() override;
 
     struct Status {
       bool active;

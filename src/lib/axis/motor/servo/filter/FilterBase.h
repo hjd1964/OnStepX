@@ -117,6 +117,8 @@
 
 class Filter {
   public:
+    // Discard history when the feedback coordinate frame changes.
+    virtual void reset() {}
     virtual long update(long encoderCounts, long motorCounts, bool isTracking) { UNUSED(motorCounts); UNUSED(isTracking); return encoderCounts; }
 
   private:

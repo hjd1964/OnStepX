@@ -8,7 +8,16 @@
     AXIS7_SERVO_FLTR == KALMAN || AXIS8_SERVO_FLTR == KALMAN || AXIS9_SERVO_FLTR == KALMAN
 
 KalmanFilter::KalmanFilter(float measurementUncertainty, float variance) {
+  this->measurementUncertainty = measurementUncertainty;
+  this->variance = variance;
   kalmanFilter = new SimpleKalmanFilter(measurementUncertainty, measurementUncertainty, variance);
+}
+
+void KalmanFilter::reset() {
+  initialized = false;
+  if (kalmanFilter != nullptr) {
+    *kalmanFilter = SimpleKalmanFilter(measurementUncertainty, measurementUncertainty, variance);
+  }
 }
 
 long KalmanFilter::update(long encoderCounts, long motorCounts, bool isTracking) {

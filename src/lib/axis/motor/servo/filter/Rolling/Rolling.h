@@ -13,6 +13,7 @@ class RollingFilter : public Filter {
     // Nonpositive sizes use a one-sample window (no smoothing).
     RollingFilter(int size);
 
+    void reset() override { initialized = false; fraction = 0.0F; }
     long update(long encoderCounts, long motorCounts, bool isTracking);
 
   private:

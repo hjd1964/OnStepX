@@ -14,12 +14,15 @@ class KalmanFilter : public Filter {
   public:
     KalmanFilter(float measurementUncertainty, float variance);
 
+    void reset() override;
     long update(long encoderCounts, long motorCounts, bool isTracking);
 
   private:
     bool initialized = false;
     long long initialDelta;
     long long result;
+    float measurementUncertainty;
+    float variance;
  
     SimpleKalmanFilter *kalmanFilter;
 };
