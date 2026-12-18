@@ -393,13 +393,8 @@ void GeoAlign::observedPlaceToMount(Coordinate *coord) {
   if (coord->pierSide == PIER_SIDE_WEST) p = -1.0F;
   
   float ax1, ax2;
-  if (mountType == ALTAZM) {
-    ax1 = coord->z;
-    ax2 = coord->a;
-  } else {
-    ax1 = coord->h;
-    ax2 = coord->d;
-  }
+  if (mountType == ALTAZM) { ax1 = coord->z; ax2 = coord->a; } else
+  if (mountType == ALTALT) { ax1 = coord->aa1; ax2 = coord->aa2; } else { ax1 = coord->h; ax2 = coord->d; }
   
   if (ax2 >  Deg90) ax2 =  Deg90;
   if (ax2 < -Deg90) ax2 = -Deg90;
@@ -456,7 +451,7 @@ void GeoAlign::observedPlaceToMount(Coordinate *coord) {
   ax1 = a1 - model.ax1Cor;
   ax2 = a2 - model.ax2Cor*-p;
 
-  if (mountType == ALTAZM) { coord->z = ax1; coord->a = ax2; } else {
+  if (mountType == ALTAZM) { coord->z = ax1; coord->a = ax2; } else
   if (mountType == ALTALT) { coord->aa1 = ax1; coord->aa2 = ax2; } else { coord->h = ax1; coord->d = ax2; }
 }
 
@@ -467,13 +462,8 @@ void GeoAlign::mountToObservedPlace(Coordinate *coord) {
   if (coord->pierSide == PIER_SIDE_WEST) p = -1.0F;
 
   float ax1, ax2;
-  if (mountType == ALTAZM) {
-    ax1 = coord->z;
-    ax2 = coord->a;
-  } else {
-    ax1 = coord->h;
-    ax2 = coord->d;
-  }
+  if (mountType == ALTAZM) { ax1 = coord->z; ax2 = coord->a; } else
+  if (mountType == ALTALT) { ax1 = coord->aa1; ax2 = coord->aa2; } else { ax1 = coord->h; ax2 = coord->d; }
   
   ax1 = ax1 + model.ax1Cor;
   ax2 = ax2 + model.ax2Cor*-p;
