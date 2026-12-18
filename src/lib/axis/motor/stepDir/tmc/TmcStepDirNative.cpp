@@ -104,6 +104,13 @@ void TmcStepDirDriver::listenNative() {
     if (nativeUart) nativeSerial.listen();
   #endif
 }
+// [改动 2026-12-17 14:05] 读取原生 TMC 芯片输入引脚状态（IOIN 原始值）。
+// 未完成初始化或 UART 回读失败时返回 false，交由调用方判定 FAIL。
+bool TmcStepDirDriver::readInputs(uint32_t &value) {
+  if (!nativeInitialized || !nativeChip) return false;
+  listenNative();
+  return nativeChip->readInputs(value);
+}
 void TmcStepDirDriver::readStatus() {
   listenNative();
   onstep::tmc::Status next;

@@ -26,6 +26,9 @@ class TmcStepDirDriver : public StepDirDriver {
     bool enable(bool state) override;
     void calibrateDriver() override;
 
+    // [改动 2026-12-17 14:05] 回读原生 TMC 芯片 IOIN（TMC2209 用于 STEP/DIR 走线自检）
+    bool readInputs(uint32_t &value) override;
+
   protected:
     void setNativeDriver(onstep::tmc::Driver &chip, bool uart, bool addressable);
     bool initNative();

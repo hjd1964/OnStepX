@@ -71,6 +71,10 @@ class StepDirDriver {
     // get status info.
     inline DriverStatus getStatus() { return status; }
 
+    // [改动 2026-12-17 14:05] 读取驱动芯片输入引脚状态（IOIN），供上电接线自检使用；
+    // 非原生 TMC 驱动或读取失败时返回 false。
+    virtual bool readInputs(uint32_t &value) { UNUSED(value); return false; }
+
     // secondary way to power down not using the enable pin
     // default assume the driver is always enabled, i.e. no control
     virtual bool enable(bool state) { UNUSED(state); return true; }

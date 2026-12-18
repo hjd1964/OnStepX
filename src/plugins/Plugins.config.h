@@ -16,12 +16,19 @@
 //#define PLUGIN1                    sample //    OFF, Specify the class instance (same as plugin directory name) to enable.    Option
 //#include "sample/Sample.h"                //         Specify the header file to include the class.
 
-#define PLUGIN1                       OFF //    OFF, Specify the class instance (same as plugin directory name) to enable.    Option
+// #define PLUGIN1                       OFF //    OFF, Specify the class instance (same as plugin directory name) to enable.    Option
 //#include "website/Website.h"            //         Specify the header file to include the class.
 #define PLUGIN1_COMMAND_PROCESSING    OFF //    OFF, Set to ON for plugins that allow command processing
 
-#define PLUGIN2                       OFF //    OFF, Specify the class instance (same as plugin directory name) to enable.    Option
-//#include "power/Power.h"                //         Specify the header file to include the class.
+// [改动 2026-12-17 13:39] 启用 I2C OLED 运行状态显示插件（U8g2 / SSD1306 128x64，目录 src/plugins/oled）
+#define PLUGIN1                       oled //    OFF, Specify the class instance (same as plugin directory name) to enable.    Option
+#include "oled/Oled.h"                     //         显示 RA/DEC、跟踪/回转/使能状态与两轴驱动故障标志
+
+// [改动 2026-12-17 13:53] 启用上电接线自检插件（目录 src/plugins/wiring）：
+// 每次上电在驱动/轴初始化之后执行一次，检查 TMC2209 UART 状态、ENN 电平、CN4 输入与 I2C 扫描，
+// 结果从串口（SERIAL_DEBUG=Serial，9600）以 MSG: Wiring, ... 输出
+#define PLUGIN2                       wiring //    OFF, Specify the class instance (same as plugin directory name) to enable.    Option
+#include "wiring/Wiring.h"                  //         Specify the header file to include the class.
 #define PLUGIN2_COMMAND_PROCESSING    OFF //    OFF, Set to ON for plugins that allow command processing
 
 #define PLUGIN3                       OFF //    OFF, Specify the class instance (same as plugin directory name) to enable.    Option

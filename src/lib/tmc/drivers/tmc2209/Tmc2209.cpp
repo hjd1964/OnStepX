@@ -99,6 +99,13 @@ bool Tmc2209::readStatus(Status &status) {
   return true;
 }
 
+// [改动 2026-12-17 14:05] 回读 IOIN 寄存器：先校验版本号 0x21，再返回原始位值。
+// 数据手册 Rev1.08：bit7=STEP 输入、bit9=DIR 输入电平。
+bool Tmc2209::readInputs(uint32_t &value) {
+  if (!read(REG_IOIN, value) || (value >> 24) != 0x21) return false;
+  return true;
+}
+
 void Tmc2209::setPwmAutoscale(bool state) {
   pwm = (pwm & ~(1UL << 18)) | (state ? 1UL << 18 : 0);
   write(REG_PWMCONF, pwm);

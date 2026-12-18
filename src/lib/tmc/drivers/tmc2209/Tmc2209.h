@@ -12,6 +12,8 @@ class Tmc2209 : public Driver {
     void setStealthChop(bool enabled) override;
     void setEnabled(bool enabled) override;
     bool readStatus(Status &status) override;
+    // [改动 2026-12-17 14:05] 回读 IOIN 原始值（bit7=STEP、bit9=DIR），供接线自检使用
+    bool readInputs(uint32_t &value) override;
     void setPwmAutoscale(bool enabled) override;
     void setPwmAutograd(bool enabled) override;
     void setPwmOffset(uint8_t offset) override;

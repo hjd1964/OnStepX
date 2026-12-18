@@ -277,14 +277,24 @@ void Telescope::init(const char *fwName, int fwMajor, int fwMinor, const char *f
 
   delay(1000);
 
-  #ifdef SHARED_ENABLE_PIN
-    digitalWriteEx(SHARED_ENABLE_PIN, SHARED_ENABLE_STATE);
-  #endif
-  #ifdef SHARED_ENABLE_PIN2
-    digitalWriteEx(SHARED_ENABLE_PIN2, SHARED2_ENABLE_STATE);
-  #endif
-  #ifdef SHARED_ENABLE_PIN3
-    digitalWriteEx(SHARED_ENABLE_PIN3, SHARED3_ENABLE_STATE);
+  // [改动 2026-12-17 13:17] 原先这里无条件把共享使能脚拉低（使能驱动）。
+  // 现在改为仅当驱动初始化未失败（initError.driver 为假）时才拉低；若轴驱动初始化失败
+  // （例如 TMC2209 无应答、MOTOR_DRIVER_DETECT 回读校验不通过），使能脚保持高电平禁用电平，
+  // 避免芯片仍处于复位默认寄存器（默认 TOFF=3、外部 VREF 基准）时被拉低 ENN 而直接励磁。
+  #if defined(SHARED_ENABLE_PIN) || defined(SHARED_ENABLE_PIN2) || defined(SHARED_ENABLE_PIN3)
+    if (!initError.driver) {
+      #ifdef SHARED_ENABLE_PIN
+        digitalWriteEx(SHARED_ENABLE_PIN, SHARED_ENABLE_STATE);
+      #endif
+      #ifdef SHARED_ENABLE_PIN2
+        digitalWriteEx(SHARED_ENABLE_PIN2, SHARED2_ENABLE_STATE);
+      #endif
+      #ifdef SHARED_ENABLE_PIN3
+        digitalWriteEx(SHARED_ENABLE_PIN3, SHARED3_ENABLE_STATE);
+      #endif
+    } else {
+      DLF("WRN: Telescope, driver init failed; shared enable pin left disabled");
+    }
   #endif
 
   #ifdef MOUNT_PRESENT

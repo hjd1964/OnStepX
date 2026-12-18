@@ -22,6 +22,9 @@ class Driver {
     virtual void setStealthChop(bool enabled) = 0;
     virtual void setEnabled(bool enabled) = 0;
     virtual bool readStatus(Status &status) = 0;
+    // [改动 2026-12-17 14:05] 读取芯片输入引脚状态（TMC2209 为 IOIN 寄存器），
+    // 供上电接线自检确认 STEP/DIR 等信号是否真正到达芯片；不支持或读取失败返回 false。
+    virtual bool readInputs(uint32_t &value) { (void)value; return false; }
     virtual bool hasStallGuard() const { return false; }
     virtual bool stallGuardUsesStealthChop() const { return false; }
     virtual void setStallThreshold(uint8_t percent) { (void)percent; }
