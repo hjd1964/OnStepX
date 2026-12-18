@@ -29,7 +29,7 @@
     #define SPARE_RX_PIN        OFF              // Set _RX above to 0 (GPIO0) and use 3 here
   #else
     #ifndef SERIAL_TMC_RX
-      #define SERIAL_TMC_RX     0                // Recieving data (GPIO0 unused except for flashing)
+      #define SERIAL_TMC_RX     OFF              // Receiving data (not wired, write-only)
     #endif
     #define SERIAL_TMC_TX       15               // Transmit data (Z-MIN)
     #define SPARE_RX_PIN        OFF              // Not supported in this case
