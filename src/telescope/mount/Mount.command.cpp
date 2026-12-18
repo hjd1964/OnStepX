@@ -390,6 +390,7 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
         if (f < -1800.0F) f = -1800.0F;
         if (f > 1800.0F) f = 1800.0F;
         trackingRateOffsetDec = f/15.0F;
+        update();
       } else
 
       // :SXTR,n.n# Set tracking rate offset RA in arc-seconds/sidereal second
@@ -399,6 +400,7 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
         if (f < -1800.0F) f = -1800.0F;
         if (f > 1800.0F) f = 1800.0F;
         trackingRateOffsetRA = f/15.0F;
+        update();
       } else return false;
 
     } else return false;

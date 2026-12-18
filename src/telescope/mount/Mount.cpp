@@ -508,12 +508,14 @@ void Mount::calculateTrackingRates() {
     if (trackingState == TS_NONE) {
       trackingRateAxis1 = 0.0F;
       trackingRateAxis2 = 0.0F;
+      lastTrackingOffsetHA = lastTrackingOffsetDec = NAN;
       return;
     }
 
     if (transform.isEquatorial() && settings.rc == RC_NONE && trackingRateOffsetRA == 0.0F && trackingRateOffsetDec == 0.0F) {
       trackingRateAxis1 = trackingRate;
       trackingRateAxis2 = 0.0F;
+      lastTrackingOffsetHA = lastTrackingOffsetDec = 0.0F;
       return;
     }
 
@@ -620,15 +622,17 @@ void Mount::calculateTrackingRates() {
     }
 
     // calculate the Axis1 tracking rate
+    // Client offsets and transformed pulse-guide corrections apply without easing.
+    const bool offsetsChanged = rateOffsetRadsHA != lastTrackingOffsetHA || rateOffsetRadsDec != lastTrackingOffsetDec;
     if (aheadAxis1 < -Deg90 && behindAxis1 > Deg90) aheadAxis1 += Deg360;
     if (behindAxis1 < -Deg90 && aheadAxis1 > Deg90) behindAxis1 += Deg360;
     float rate1 = (aheadAxis1 - behindAxis1)/DiffRange2;
-    if (fabs(trackingRateAxis1 - rate1) <= 0.005F) trackingRateAxis1 = (trackingRateAxis1*9.0F + rate1)/10.0F; else trackingRateAxis1 = rate1;
+    if (!offsetsChanged && fabs(trackingRateAxis1 - rate1) <= 0.005F) trackingRateAxis1 = (trackingRateAxis1*9.0F + rate1)/10.0F; else trackingRateAxis1 = rate1;
 
     // calculate the Axis2 Dec/Alt tracking rate
     float rate2 = (aheadAxis2 - behindAxis2)/DiffRange2;
     if (pierSide == PIER_SIDE_WEST) rate2 = -rate2;
-    if (fabs(trackingRateAxis2 - rate2) <= 0.005F) trackingRateAxis2 = (trackingRateAxis2*9.0F + rate2)/10.0F; else trackingRateAxis2 = rate2;
+    if (!offsetsChanged && fabs(trackingRateAxis2 - rate2) <= 0.005F) trackingRateAxis2 = (trackingRateAxis2*9.0F + rate2)/10.0F; else trackingRateAxis2 = rate2;
 
     // override for special case of near a celestial pole
     if (fabs(declination) > Deg90 - DegenerateRange) {
@@ -648,6 +652,8 @@ void Mount::calculateTrackingRates() {
 
     // override for both rates for special case near the aa1 axis of rotation
     if (transform.mountType == ALTALT && fabs(altitude2) > Deg90 - DegenerateRange) { trackingRateAxis1 = 0.0F; }
+    lastTrackingOffsetHA = rateOffsetRadsHA;
+    lastTrackingOffsetDec = rateOffsetRadsDec;
     return;
   }
 }
