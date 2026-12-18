@@ -26,7 +26,20 @@
   #error "Configuration (Config.h): Setting MOUNT_COORDS_MEMORY requires a NV storage device with very high write endurance (FRAM)"
 #endif
 
-inline void mountWrapper() { mount.poll(); }
+#ifdef HAL_SLOW_PROCESSOR
+  constexpr uint32_t MountTrackingPeriodMs = 1000;
+#else
+  constexpr uint32_t MountTrackingPeriodMs = 250;
+#endif
+
+inline void mountWrapper() {
+  // Keep fault monitoring and coordinate-memory writes at their 1 Hz cadence.
+  static uint8_t trackingTicks = 0;
+  if (++trackingTicks >= 1000/MountTrackingPeriodMs) {
+    trackingTicks = 0;
+    mount.poll();
+  } else mount.update();
+}
 inline void autostartWrapper() { mount.autostartPostponed(); }
 
 void Mount::init() {
@@ -247,8 +260,8 @@ void Mount::begin() {
     beginBrake();
   #endif
 
-  VF("MSG: Mount, start tracking monitor task (rate 1000ms priority 6)... ");
-  if (tasks.add(1000, 0, true, 6, mountWrapper, "MtTrack")) { VLF("success"); } else { VLF("FAILED!"); }
+  VF("MSG: Mount, start tracking monitor task (rate "); V(MountTrackingPeriodMs); VF("ms priority 6)... ");
+  if (tasks.add(MountTrackingPeriodMs, 0, true, 6, mountWrapper, "MtTrack")) { VLF("success"); } else { VLF("FAILED!"); }
 
   update();
   autostart();
@@ -413,7 +426,7 @@ void Mount::enable(bool state) {
 }
 
 // updates the tracking rates, etc. as appropriate for the mount state
-// called once a second by poll() but available here for immediate action
+// called by the tracking task but available here for immediate action
 void Mount::update() {
   calculateTrackingRates();
 
