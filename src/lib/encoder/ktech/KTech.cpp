@@ -133,7 +133,13 @@ int32_t KTechIME::read() {
 void KTechIME::write(int32_t position) {
   if (!ready || position == ENCODER_POSITION_INVALID) return;
 
-  index = position - ATOMIC_LOAD(count);
+  noInterrupts();
+  index = position - count;
+  // The saved motor position belongs to the previous coordinate frame. Use
+  // the live motor position until a new reply captures an aligned sample.
+  hasMotorStepsAtLastUpdate = false;
+  hasMotorStepsAtLastReadValue = false;
+  interrupts();
 }
 
 void KTechIME::requestPosition() {
