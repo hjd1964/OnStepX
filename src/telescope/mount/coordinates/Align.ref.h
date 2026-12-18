@@ -99,9 +99,10 @@ class GeoAlign
     void createModel(int numberStars);
     
     // convert equatorial (h,d) or horizon (a,z) coordinate from observed place to mount
-    void observedPlaceToMount(Coordinate *coord);
+    // Optional status reports when geometric corrections fall back to index offsets only.
+    void observedPlaceToMount(Coordinate *coord, bool *modelFallback = nullptr);
     // convert equatorial (h,d) or horizon (a,z) coordinate from mount to observed place
-    void mountToObservedPlace(Coordinate *coord);
+    void mountToObservedPlace(Coordinate *coord, bool *modelFallback = nullptr);
 
     void autoModel(int n);
 

@@ -14,6 +14,11 @@ whether the hardware can provide position after boot. It does not by itself
 establish the mount's physical reference or authorize rewriting its origin.
 `isVirtual` identifies a synthesized encoder with no physical feedback.
 
+`zeroAtCurrentPosition()` calibrates supported absolute encoders from a fresh
+valid frame. BiSS-C calculates the origin in native counts before resolution
+division, then clears the index and cached coordinates. A failed calibration
+preserves the previous reference; unsupported drivers return false.
+
 The base status monitor accumulates warnings/errors and compares errors over
 a minute against `ENCODER_ERROR_COUNT_THRESHOLD` (default 20). Derived paths
 can add device-specific failure checks. Initialization retains the status task

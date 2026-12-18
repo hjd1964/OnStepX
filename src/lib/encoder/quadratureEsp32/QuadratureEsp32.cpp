@@ -43,7 +43,7 @@ bool QuadratureEsp32::init() {
 }
 
 int32_t QuadratureEsp32::read() {
-  if (!ready) return 0;
+  if (!ready) return ENCODER_POSITION_INVALID;
 
   count = (int32_t)ab->getCount();
   
@@ -55,7 +55,7 @@ int32_t QuadratureEsp32::read() {
 }
 
 void QuadratureEsp32::write(int32_t position) {
-  if (!ready) return;
+  if (!ready || position == ENCODER_POSITION_INVALID) return;
 
   index = position - (int32_t)ab->getCount();
 }

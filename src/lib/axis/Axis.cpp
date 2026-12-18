@@ -320,7 +320,8 @@ void Axis::setInstrumentCoordinate(double value) {
 }
 
 double Axis::getInstrumentCoordinate() {
-  return wrap(motor->getInstrumentCoordinateSteps()/stepsPerMeasureValue);
+  const long position = motor->getInstrumentCoordinateSteps();
+  return position == ENCODER_POSITION_INVALID ? NAN : wrap(position/stepsPerMeasureValue);
 }
 
 void Axis::setInstrumentCoordinatePark(double value) {
@@ -341,15 +342,18 @@ double Axis::getTargetCoordinate() {
 }
 
 bool Axis::atTarget() {
-  return labs(motor->getTargetDistanceSteps()) <= targetTolerance*stepsPerMeasureValue;
+  const long distance = motor->getTargetDistanceSteps();
+  return distance != ENCODER_POSITION_INVALID && labs(distance) <= targetTolerance*stepsPerMeasureValue;
 }
 
 bool Axis::nearTarget() {
-  return labs(motor->getTargetDistanceSteps()) < backlashFreq*stepsPerMeasureValue;
+  const long distance = motor->getTargetDistanceSteps();
+  return distance != ENCODER_POSITION_INVALID && labs(distance) < backlashFreq*stepsPerMeasureValue;
 }
 
 double Axis::getTargetDistance() {
-  return labs(motor->getTargetDistanceSteps())/stepsPerMeasureValue;
+  const long distance = motor->getTargetDistanceSteps();
+  return distance == ENCODER_POSITION_INVALID ? NAN : labs(distance)/stepsPerMeasureValue;
 }
 
 double Axis::getOriginOrTargetDistance() {

@@ -77,14 +77,36 @@ For OnStepX absolute-encoder servos or mount coordinate memory, a supporting
 SmartWebServer/Website can show **Set Origin** on the Mount page when its
 `DISPLAY_COORDINATE_ORIGIN` option is enabled.
 
+For SerialBridge servos, if OnStepX cannot reliably complete the automatic
+restart after **Set Origin**, leave `DISPLAY_COORDINATE_ORIGIN OFF` in
+SmartWebServer. The bridge changes its encoder reference immediately, and this
+path does not keep the servos inhibited until restart. Perform the one-time
+origin setup manually on the bridge with the servo drives disabled, then restart
+OnStepX and verify the recovered position before enabling motion.
+
 For encoders hosted by SmartWebServer, use **Set Origin** on its Encoders page.
 That uses OnStepX's current axis coordinates, so first make those coordinates
 match the physical position using the installation's origin procedure.
 
-Absolute-encoder origins take effect after restart; supported platforms restart
-automatically. Coordinate-memory origin setup can establish the reference
+Local absolute-encoder origins take effect after restart; supported platforms restart
+automatically. Once local encoder calibration starts, the drives stay disabled
+until restart, including if calibration or saving fails. Correct any reported
+failure before restarting. Coordinate-memory origin setup can establish the reference
 immediately. Detailed requirements are in the
 [position-source reference](../reference/mount-control.md#position-sources-and-trust).
+
+With an unset BiSS-C origin, the encoder uses origin zero and continuously counts
+wrap crossings for manual commissioning. The servo uses those readings for
+feedback, including across multiple encoder revolutions. This temporary turn
+count is lost at restart and does not establish coordinate trust; goto and
+tracking remain blocked until Set Origin saves the physical home reference and
+the controller restarts. Movement between valid readings must stay below half
+an encoder revolution. Normal strict single-turn checks resume with a saved origin.
+
+Directly connected encoder origins are saved as `int32_t` under `AXIS1_ENCODER_ORIGIN_V2` and
+`AXIS2_ENCODER_ORIGIN_V2`, with `INT32_MAX` meaning unset. Older origin records
+are ignored; use Set Origin to establish the V2 references. SerialBridge manages
+its own origins and does not use these local records.
 
 ## Motion safety whenever soft limits are disabled
 

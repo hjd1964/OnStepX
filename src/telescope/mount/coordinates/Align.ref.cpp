@@ -386,20 +386,16 @@ void GeoAlign::autoModel(int n) {
   autoModelTask = 0;
 }
 
-void GeoAlign::observedPlaceToMount(Coordinate *coord) {
+void GeoAlign::observedPlaceToMount(Coordinate *coord, bool *modelFallback) {
+  if (modelFallback != nullptr) *modelFallback = false;
   if (!modelIsReady) return;
 
   float p = 1.0F;
   if (coord->pierSide == PIER_SIDE_WEST) p = -1.0F;
   
   float ax1, ax2;
-  if (mountType == ALTAZM) {
-    ax1 = coord->z;
-    ax2 = coord->a;
-  } else {
-    ax1 = coord->h;
-    ax2 = coord->d;
-  }
+  if (mountType == ALTAZM) { ax1 = coord->z; ax2 = coord->a; } else
+  if (mountType == ALTALT) { ax1 = coord->aa1; ax2 = coord->aa2; } else { ax1 = coord->h; ax2 = coord->d; }
   
   if (ax2 >  Deg90) ax2 =  Deg90;
   if (ax2 < -Deg90) ax2 = -Deg90;
@@ -450,30 +446,31 @@ void GeoAlign::observedPlaceToMount(Coordinate *coord) {
       a1 = ax1 + (ax1c + PDh + DOh + TFh + COSh);
       a2 = ax2 + (ax2c + DFd + TFd + COSd);
     }
-  }
+    if (!isfinite(a1) || !isfinite(a2) || !(fabs(a2) < degToRadF(89.98333333F))) {
+      a1 = ax1;
+      a2 = ax2;
+      if (modelFallback != nullptr) *modelFallback = true;
+    }
+  } else if (modelFallback != nullptr) *modelFallback = true;
 
   // finally, apply the index offsets
   ax1 = a1 - model.ax1Cor;
   ax2 = a2 - model.ax2Cor*-p;
 
-  if (mountType == ALTAZM) { coord->z = ax1; coord->a = ax2; } else {
+  if (mountType == ALTAZM) { coord->z = ax1; coord->a = ax2; } else
   if (mountType == ALTALT) { coord->aa1 = ax1; coord->aa2 = ax2; } else { coord->h = ax1; coord->d = ax2; }
 }
 
-void GeoAlign::mountToObservedPlace(Coordinate *coord) {
+void GeoAlign::mountToObservedPlace(Coordinate *coord, bool *modelFallback) {
+  if (modelFallback != nullptr) *modelFallback = false;
   if (!modelIsReady) return;
 
   float p = 1.0F;
   if (coord->pierSide == PIER_SIDE_WEST) p = -1.0F;
 
   float ax1, ax2;
-  if (mountType == ALTAZM) {
-    ax1 = coord->z;
-    ax2 = coord->a;
-  } else {
-    ax1 = coord->h;
-    ax2 = coord->d;
-  }
+  if (mountType == ALTAZM) { ax1 = coord->z; ax2 = coord->a; } else
+  if (mountType == ALTALT) { ax1 = coord->aa1; ax2 = coord->aa2; } else { ax1 = coord->h; ax2 = coord->d; }
   
   ax1 = ax1 + model.ax1Cor;
   ax2 = ax2 + model.ax2Cor*-p;
@@ -518,9 +515,13 @@ void GeoAlign::mountToObservedPlace(Coordinate *coord) {
     float ax1c = -model.azmCor*cosAx1*(sinAx2/cosAx2) + model.altCor*sinAx1*(sinAx2/cosAx2);
     float ax2c = +model.azmCor*sinAx1                 + model.altCor*cosAx1;
 
-    ax1 = ax1 - (ax1c + PDh + DOh + TFh + COSh);
-    ax2 = ax2 - (ax2c + DFd + TFd + COSd);
-  }
+    const float correctedA1 = ax1 - (ax1c + PDh + DOh + TFh + COSh);
+    const float correctedA2 = ax2 - (ax2c + DFd + TFd + COSd);
+    if (isfinite(correctedA1) && isfinite(correctedA2)) {
+      ax1 = correctedA1;
+      ax2 = correctedA2;
+    } else if (modelFallback != nullptr) *modelFallback = true;
+  } else if (modelFallback != nullptr) *modelFallback = true;
 
   if (ax2 >  Deg90) ax2 =  Deg90;
   if (ax2 < -Deg90) ax2 = -Deg90;

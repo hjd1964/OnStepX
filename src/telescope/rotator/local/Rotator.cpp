@@ -41,7 +41,7 @@ bool Rotator::init() {
 
   settings.backlash = constrain(settings.backlash, 0, 10000);
   settings.gotoRate = constrain(settings.gotoRate, 0.125, 20);
-  settings.parkState = constrain(settings.parkState, PS_PARK_FAILED, PS_UNPARKING);
+  settings.parkState = constrain(settings.parkState, PS_UNPARKED, PS_UNPARKING);
   settings.position = constrain(settings.position, AXIS3_LIMIT_MIN, AXIS3_LIMIT_MAX);
 
   VLF("MSG: Rotator, init (Axis3)");

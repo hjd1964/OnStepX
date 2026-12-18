@@ -41,14 +41,15 @@ class Transform {
     void nativeToMount(Coordinate *coord, double *a1 = NULL, double *a2 = NULL);
 
     // converts from Mount to Topocentric coordinates (removes pointing model and refraction from equatorial coordinates)
-    void mountToTopocentric(Coordinate *coord);
+    // Optional modelFallback reports an index-only model transform to the tracking calculation.
+    void mountToTopocentric(Coordinate *coord, bool *modelFallback = nullptr);
     // converts from Topocentric to Mount coordinates (adds pointing model and refraction to equatorial coordinates)
     void topocentricToMount(Coordinate *coord);
 
     // converts from Mount to Observed coordinates (removes pointing model from coordinates)
-    void mountToObservedPlace(Coordinate *coord);
+    void mountToObservedPlace(Coordinate *coord, bool *modelFallback = nullptr);
     // converts from Observed to Mount coordinates (adds pointing model to coordinates)
-    void observedPlaceToMount(Coordinate *coord);
+    void observedPlaceToMount(Coordinate *coord, bool *modelFallback = nullptr);
 
     // converts from Instrument (angular) to Mount (equatorial or horizon) coordinates
     // Retain lastPierSide within poleTolerance radians of the orientation pole.

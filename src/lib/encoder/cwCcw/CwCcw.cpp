@@ -142,13 +142,13 @@ bool CwCcw::init() {
 }
 
 int32_t CwCcw::read() {
-  if (!ready) return 0;
+  if (!ready) return ENCODER_POSITION_INVALID;
   
   return ATOMIC_LOAD(count) + index;
 }
 
 void CwCcw::write(int32_t position) {
-  if (!ready) return;
+  if (!ready || position == ENCODER_POSITION_INVALID) return;
 
   index = position - ATOMIC_LOAD(count);
 }

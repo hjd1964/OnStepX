@@ -26,7 +26,20 @@
   #error "Configuration (Config.h): Setting MOUNT_COORDS_MEMORY requires a NV storage device with very high write endurance (FRAM)"
 #endif
 
-inline void mountWrapper() { mount.poll(); }
+#ifdef HAL_SLOW_PROCESSOR
+  constexpr uint32_t MountTrackingPeriodMs = 1000;
+#else
+  constexpr uint32_t MountTrackingPeriodMs = 250;
+#endif
+
+inline void mountWrapper() {
+  // Keep fault monitoring and coordinate-memory writes at their 1 Hz cadence.
+  static uint8_t trackingTicks = 0;
+  if (++trackingTicks >= 1000/MountTrackingPeriodMs) {
+    trackingTicks = 0;
+    mount.poll();
+  } else mount.update();
+}
 inline void autostartWrapper() { mount.autostartPostponed(); }
 
 void Mount::init() {
@@ -55,11 +68,15 @@ void Mount::init() {
     axis1.setBacklash(settings.backlash.axis1);
     axis1.setMotionLimitsCheck(false);
     if (AXIS1_POWER_DOWN == ON) axis1.setPowerDownTime(AXIS1_POWER_DOWN_TIME);
-    #ifdef AXIS1_ENCODER_ORIGIN
-      uint32_t origin = UINT32_MAX;
-      if (AXIS1_ENCODER_ORIGIN == 0) {
-        nv().kv().getOrInit("AXIS1_ENCODER_ORIGIN", origin);
-        if (origin != UINT32_MAX) axis1.motor->encoderSetOrigin(origin); else startupAuthority.clearAbsoluteCoordinateOriginsEstablished();
+    // SerialBridge owns its reference and storage; only local encoders use these records.
+    #if defined(AXIS1_ENCODER_ORIGIN) && AXIS1_ENCODER != SERIAL_BRIDGE
+      if (axis1.motor->hasAbsoluteEncoder()) {
+        int32_t origin = AXIS1_ENCODER_ORIGIN;
+        if (origin == ENCODER_ORIGIN_UNSET) {
+          if (!nv().kv().getOrInit("AXIS1_ENCODER_ORIGIN_V2", origin)) initError.nv = true;
+        }
+        const bool originAccepted = axis1.motor->encoderSetOrigin(origin);
+        if (!originAccepted || origin == ENCODER_ORIGIN_UNSET) startupAuthority.clearAbsoluteCoordinateOriginsEstablished();
       }
     #endif
   }
@@ -69,11 +86,14 @@ void Mount::init() {
     axis2.setBacklash(settings.backlash.axis2);
     axis2.setMotionLimitsCheck(false);
     if (AXIS2_POWER_DOWN == ON) axis2.setPowerDownTime(AXIS2_POWER_DOWN_TIME);
-    #ifdef AXIS2_ENCODER_ORIGIN
-      uint32_t origin = UINT32_MAX;
-      if (AXIS2_ENCODER_ORIGIN == 0) {
-        nv().kv().getOrInit("AXIS2_ENCODER_ORIGIN", origin);
-        if (origin != UINT32_MAX) axis2.motor->encoderSetOrigin(origin); else startupAuthority.clearAbsoluteCoordinateOriginsEstablished();
+    #if defined(AXIS2_ENCODER_ORIGIN) && AXIS2_ENCODER != SERIAL_BRIDGE
+      if (axis2.motor->hasAbsoluteEncoder()) {
+        int32_t origin = AXIS2_ENCODER_ORIGIN;
+        if (origin == ENCODER_ORIGIN_UNSET) {
+          if (!nv().kv().getOrInit("AXIS2_ENCODER_ORIGIN_V2", origin)) initError.nv = true;
+        }
+        const bool originAccepted = axis2.motor->encoderSetOrigin(origin);
+        if (!originAccepted || origin == ENCODER_ORIGIN_UNSET) startupAuthority.clearAbsoluteCoordinateOriginsEstablished();
       }
     #endif
   }
@@ -81,6 +101,8 @@ void Mount::init() {
 
 void Mount::begin() {
   startupAuthority.begin();
+  startupAuthority.setCommissioningAllowed(!startupAuthority.absoluteCoordinateOriginsEstablished() &&
+    axis1.motor->hasAbsoluteEncoder() && axis2.motor->hasAbsoluteEncoder() && !initError.nv && !motorFault());
   if (trackerFailed) return;
 
   axis1.calibrateDriver();
@@ -238,8 +260,8 @@ void Mount::begin() {
     beginBrake();
   #endif
 
-  VF("MSG: Mount, start tracking monitor task (rate 1000ms priority 6)... ");
-  if (tasks.add(1000, 0, true, 6, mountWrapper, "MtTrack")) { VLF("success"); } else { VLF("FAILED!"); }
+  VF("MSG: Mount, start tracking monitor task (rate "); V(MountTrackingPeriodMs); VF("ms priority 6)... ");
+  if (tasks.add(MountTrackingPeriodMs, 0, true, 6, mountWrapper, "MtTrack")) { VLF("success"); } else { VLF("FAILED!"); }
 
   update();
   autostart();
@@ -369,6 +391,7 @@ void Mount::autostartPostponed() {
 
 // enables or disables tracking, enabling tracking powers on the motors if necessary
 void Mount::tracking(bool state) {
+  if (hasAbsoluteEncoders() && !startupAuthority.absoluteCoordinateOriginsEstablished()) state = false;
   if (state == true) {
     enable(state);
     if (isEnabled()) {
@@ -386,7 +409,7 @@ void Mount::tracking(bool state) {
 
 // enables or disables power to the mount motors
 void Mount::enable(bool state) {
-  if (trackerFailed) state = false;
+  if (trackerFailed || encoderOriginRestartRequired) state = false;
   #if MOUNT_BRAKE == ON
     // Brake release is a startup-only operation. A fault or explicit disable requires a reboot.
     if (state && brakeMonitoring && (!brakeReleased || brakeFaultLatched)) state = false;
@@ -403,7 +426,7 @@ void Mount::enable(bool state) {
 }
 
 // updates the tracking rates, etc. as appropriate for the mount state
-// called once a second by poll() but available here for immediate action
+// called by the tracking task but available here for immediate action
 void Mount::update() {
   calculateTrackingRates();
 
@@ -458,18 +481,18 @@ void Mount::update() {
 
 void Mount::poll() {
   #if NV_INIT_ERROR_REVOKES_AUTHORITY == ON
-    if (initError.nv && startupAuthority.trusted()) {
+    if (initError.nv) {
+      if (startupAuthority.trusted()) DLF("WRN: Mount, startup authority trust cleared due to NV fault");
       startupAuthority.setTrusted(false, StartupAuthority::Reason::NvFault);
-      DLF("WRN: Mount, startup authority trust cleared due to NV fault");
     }
   #endif
 
   // stop any movement then disable on motor hardware fault
   if (mount.motorFault()) {
     if (startupAuthority.trusted()) {
-      startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
       DLF("WRN: Mount, startup authority trust cleared due to motor/encoder fault");
     }
+    startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
     if (goTo.state > GS_NONE) goTo.abort(); else
     if (guide.state > GU_NONE) guide.abort(); else
     if (axis1.isEnabled() || axis2.isEnabled()) enable(false);
@@ -494,16 +517,19 @@ void Mount::calculateTrackingRates() {
   #endif
   #define DegenerateRange (DiffRange*1.5)    // we were using Deg85
 
+  bool useCorrections = true;
   while (true) {
     if (trackingState == TS_NONE) {
       trackingRateAxis1 = 0.0F;
       trackingRateAxis2 = 0.0F;
+      lastTrackingOffsetHA = lastTrackingOffsetDec = NAN;
       return;
     }
 
     if (transform.isEquatorial() && settings.rc == RC_NONE && trackingRateOffsetRA == 0.0F && trackingRateOffsetDec == 0.0F) {
       trackingRateAxis1 = trackingRate;
       trackingRateAxis2 = 0.0F;
+      lastTrackingOffsetHA = lastTrackingOffsetDec = 0.0F;
       return;
     }
 
@@ -518,6 +544,8 @@ void Mount::calculateTrackingRates() {
 
     // get positions 1 (or 30) arc-min ahead and behind the current
     updatePosition(CR_MOUNT_ALL);
+    // Instrument coordinates include the axis index; no backlash counter is added.
+    // Guard this mount frame before pointing-model or refraction corrections.
     double altitude = current.a;
     double declination = current.d;
     double altitude2 = current.aa2;
@@ -525,9 +553,13 @@ void Mount::calculateTrackingRates() {
 
     // on fast processors calculate true coordinate for a little more accuracy
     #ifndef HAL_SLOW_PROCESSOR
-      transform.mountToTopocentric(&current);
-      if (transform.mountType == ALTAZM) transform.horToEqu(&current); else
-      if (transform.mountType == ALTALT) transform.aaToEqu(&current);
+      if (useCorrections) {
+        bool modelFallback;
+        transform.mountToTopocentric(&current, &modelFallback);
+        if (modelFallback) { useCorrections = false; continue; }
+        if (transform.mountType == ALTAZM) transform.horToEqu(&current); else
+        if (transform.mountType == ALTALT) transform.aaToEqu(&current);
+      }
     #endif
 
     Coordinate ahead = current;
@@ -556,8 +588,8 @@ void Mount::calculateTrackingRates() {
     if (transform.mountType == ALTAZM) { transform.equToHor(&ahead); transform.equToHor(&behind); Y; }
 
     // apply (optional) refraction to both endpoints
-    if (compensationSnapshot == RC_MODEL || compensationSnapshot == RC_MODEL_DUAL ||
-        compensationSnapshot == RC_REFRACTION || compensationSnapshot == RC_REFRACTION_DUAL) {
+    if (useCorrections && (compensationSnapshot == RC_MODEL || compensationSnapshot == RC_MODEL_DUAL ||
+        compensationSnapshot == RC_REFRACTION || compensationSnapshot == RC_REFRACTION_DUAL)) {
       transform.topocentricToObservedPlace(&ahead); Y;
       transform.topocentricToObservedPlace(&behind); Y;
     }
@@ -566,9 +598,14 @@ void Mount::calculateTrackingRates() {
     if (transform.mountType == ALTALT) { transform.equToAa(&ahead); transform.equToAa(&behind); Y; }
 
     // apply (optional) pointing model without overwriting the resulting mount coordinates
-    if (compensationSnapshot == RC_MODEL || compensationSnapshot == RC_MODEL_DUAL) {
-      transform.observedPlaceToMount(&ahead); Y;
-      transform.observedPlaceToMount(&behind); Y;
+    bool modelFallback = false;
+    if (useCorrections && (compensationSnapshot == RC_MODEL || compensationSnapshot == RC_MODEL_DUAL)) {
+      bool aheadFallback;
+      transform.observedPlaceToMount(&ahead, &aheadFallback); Y;
+      modelFallback = aheadFallback;
+      if (!modelFallback) {
+        transform.observedPlaceToMount(&behind, &modelFallback); Y;
+      }
     }
 
     // retry before publishing rates if any input changed during a yield
@@ -577,7 +614,14 @@ void Mount::calculateTrackingRates() {
         trackingRateOffsetDec != trackingRateOffsetDecSnapshot || settings.rc != compensationSnapshot ||
         (!transform.isEquatorial() &&
          (guideRateAxis1 != (guide.state == GU_PULSE_GUIDE ? guide.rateAxis1 : 0.0F) ||
-          guideRateAxis2 != (guide.state == GU_PULSE_GUIDE ? guide.rateAxis2 : 0.0F)))) continue;
+          guideRateAxis2 != (guide.state == GU_PULSE_GUIDE ? guide.rateAxis2 : 0.0F)))) {
+      useCorrections = true;
+      continue;
+    }
+
+    // Never difference a full-model endpoint against an index-only endpoint.
+    // Rebuild the entire window in the instrument frame if any model step falls back.
+    if (modelFallback) { useCorrections = false; continue; }
 
     // preserve equatorial compensation and tracking-offset ordering
     if (transform.isEquatorial()) {
@@ -610,15 +654,18 @@ void Mount::calculateTrackingRates() {
     }
 
     // calculate the Axis1 tracking rate
+    // Client offsets and transformed pulse-guide corrections apply without easing.
+    // Blend 25% of each small computed change to suppress numerical jitter with less lag.
+    const bool offsetsChanged = rateOffsetRadsHA != lastTrackingOffsetHA || rateOffsetRadsDec != lastTrackingOffsetDec;
     if (aheadAxis1 < -Deg90 && behindAxis1 > Deg90) aheadAxis1 += Deg360;
     if (behindAxis1 < -Deg90 && aheadAxis1 > Deg90) behindAxis1 += Deg360;
     float rate1 = (aheadAxis1 - behindAxis1)/DiffRange2;
-    if (fabs(trackingRateAxis1 - rate1) <= 0.005F) trackingRateAxis1 = (trackingRateAxis1*9.0F + rate1)/10.0F; else trackingRateAxis1 = rate1;
+    if (!offsetsChanged && fabs(trackingRateAxis1 - rate1) <= 0.005F) trackingRateAxis1 = (trackingRateAxis1*3.0F + rate1)/4.0F; else trackingRateAxis1 = rate1;
 
     // calculate the Axis2 Dec/Alt tracking rate
     float rate2 = (aheadAxis2 - behindAxis2)/DiffRange2;
     if (pierSide == PIER_SIDE_WEST) rate2 = -rate2;
-    if (fabs(trackingRateAxis2 - rate2) <= 0.005F) trackingRateAxis2 = (trackingRateAxis2*9.0F + rate2)/10.0F; else trackingRateAxis2 = rate2;
+    if (!offsetsChanged && fabs(trackingRateAxis2 - rate2) <= 0.005F) trackingRateAxis2 = (trackingRateAxis2*3.0F + rate2)/4.0F; else trackingRateAxis2 = rate2;
 
     // override for special case of near a celestial pole
     if (fabs(declination) > Deg90 - DegenerateRange) {
@@ -638,6 +685,8 @@ void Mount::calculateTrackingRates() {
 
     // override for both rates for special case near the aa1 axis of rotation
     if (transform.mountType == ALTALT && fabs(altitude2) > Deg90 - DegenerateRange) { trackingRateAxis1 = 0.0F; }
+    lastTrackingOffsetHA = rateOffsetRadsHA;
+    lastTrackingOffsetDec = rateOffsetRadsDec;
     return;
   }
 }

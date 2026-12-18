@@ -4,6 +4,7 @@
 
 #include <Arduino.h>
 #include "../../../Common.h"
+#include "../../encoder/EncoderConstants.h"
 #include "Drivers.h"
 
 #ifdef MOTOR_PRESENT
@@ -165,8 +166,8 @@ class Motor {
     // return the encoder count, if present
     virtual int32_t getEncoderCount() { return 0; }
 
-    // set origin of absolute encoders
-    virtual void encoderSetOrigin(uint32_t origin) { UNUSED(origin); }
+    // set origin of absolute encoders; true if the reference was accepted
+    virtual bool encoderSetOrigin(int32_t origin) { UNUSED(origin); return false; }
 
     // true when this motor has an absolute position source after boot
     virtual bool hasAbsoluteEncoder() const { return false; }

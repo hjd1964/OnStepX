@@ -50,7 +50,11 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
           d = transform.mountToNative(&homePosition).d;
         }
       #endif
-      convert.doubleToDms(reply, radToDeg(d), false, true, precisionMode);
+      // Stored float coordinates can round slightly beyond either celestial pole.
+      double dDeg = radToDeg(d);
+      if (dDeg > 90.0) dDeg = 90.0;
+      else if (dDeg < -90.0) dDeg = -90.0;
+      convert.doubleToDms(reply, dDeg, false, true, precisionMode);
       *numericReply = false;
     } else
 
@@ -199,21 +203,26 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
           #if AXIS1_ENCODER == SERIAL_BRIDGE && AXIS2_ENCODER == SERIAL_BRIDGE && defined(SERIAL_ENCODER)
             SERIAL_ENCODER.print(":SO#");
           #else
-            uint32_t zero = (uint32_t)axis1.motor->encoderZero();
-            KvPartition::Status axis1Status = nv().kv().put("AXIS1_ENCODER_ORIGIN", zero);
+            // Keep the drives off until restart, including if calibration or storage fails.
+            encoderOriginRestartRequired = true;
+            enable(false);
+            int32_t zero = (int32_t)axis1.motor->encoderZero();
+            if (zero == ENCODER_ORIGIN_UNSET) { *commandError = CE_0; return true; }
+            KvPartition::Status axis1Status = nv().kv().put("AXIS1_ENCODER_ORIGIN_V2", zero);
             if (axis1Status == KvPartition::Status::Ok) {
-              V("MSG: Mount, absolute encoder saved AXIS1_ENCODER_ORIGIN "); V(uint32_t(zero)); VLF(" to NV/EEPROM");
+              V("MSG: Mount, absolute encoder saved AXIS1_ENCODER_ORIGIN_V2 "); V(zero); VLF(" to NV/EEPROM");
             } else {
-              DLF("WRN: Mount, absolute encoder failed saving AXIS1_ENCODER_ORIGIN to NV/EEPROM");
+              DLF("WRN: Mount, absolute encoder failed saving AXIS1_ENCODER_ORIGIN_V2 to NV/EEPROM");
               *commandError = CE_0;
             }
 
-            zero = (uint32_t)axis2.motor->encoderZero();
-            KvPartition::Status axis2Status = nv().kv().put("AXIS2_ENCODER_ORIGIN", zero);
+            zero = (int32_t)axis2.motor->encoderZero();
+            if (zero == ENCODER_ORIGIN_UNSET) { *commandError = CE_0; return true; }
+            KvPartition::Status axis2Status = nv().kv().put("AXIS2_ENCODER_ORIGIN_V2", zero);
             if (axis2Status == KvPartition::Status::Ok) {
-              V("MSG: Mount, absolute encoder saved AXIS2_ENCODER_ORIGIN "); V(uint32_t(zero)); VLF(" to NV/EEPROM");
+              V("MSG: Mount, absolute encoder saved AXIS2_ENCODER_ORIGIN_V2 "); V(zero); VLF(" to NV/EEPROM");
             } else {
-              DLF("WRN: Mount, absolute encoder failed saving AXIS2_ENCODER_ORIGIN to NV/EEPROM");
+              DLF("WRN: Mount, absolute encoder failed saving AXIS2_ENCODER_ORIGIN_V2 to NV/EEPROM");
               *commandError = CE_0;
             }
           #endif
@@ -381,6 +390,7 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
         if (f < -1800.0F) f = -1800.0F;
         if (f > 1800.0F) f = 1800.0F;
         trackingRateOffsetDec = f/15.0F;
+        update();
       } else
 
       // :SXTR,n.n# Set tracking rate offset RA in arc-seconds/sidereal second
@@ -390,6 +400,7 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
         if (f < -1800.0F) f = -1800.0F;
         if (f > 1800.0F) f = 1800.0F;
         trackingRateOffsetRA = f/15.0F;
+        update();
       } else return false;
 
     } else return false;

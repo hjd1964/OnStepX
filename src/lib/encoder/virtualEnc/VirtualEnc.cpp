@@ -126,7 +126,7 @@ bool VirtualEnc::init() {
 }
 
 int32_t VirtualEnc::read() {
-  if (!ready) return 0;
+  if (!ready) return ENCODER_POSITION_INVALID;
 
   noInterrupts();
   count = _virtual_count[axis_index];
@@ -136,7 +136,7 @@ int32_t VirtualEnc::read() {
 }
 
 void VirtualEnc::write(int32_t position) {
-  if (!ready) return;
+  if (!ready || position == ENCODER_POSITION_INVALID) return;
   
   noInterrupts();
   index = position - (int32_t)_virtual_count[axis_index];

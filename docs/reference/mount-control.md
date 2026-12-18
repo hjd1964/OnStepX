@@ -15,10 +15,24 @@ sensed homing has a recovery path that can establish it.
 
 Absolute mount position sources must cover both axes. Supported pairs use
 servo absolute encoders or ODrive configured for absolute positioning.
-Runtime/NV encoder origins use `UINT32_MAX` for unset; nonzero compile-time
-`AXIS*_ENCODER_ORIGIN` values establish the corresponding origins. Origins
-saved with Set Origin are used after restart. Coordinate-memory origin
+The mount-axis `AXIS*_ENCODER_ORIGIN` settings default to `ENCODER_ORIGIN_UNSET`
+(`INT32_MAX`), which loads the signed V2 origin from NV. An explicit configured
+`0` is translated to unset for compatibility; a `0` stored in NV is a valid
+origin. Other configured offsets establish the corresponding origins directly.
+Rejected local origins cannot establish trust. SerialBridge calibrates and stores
+its own origins; OnStepX does not require local origin records for those axes.
+Local origins saved with Set Origin are used after restart. Coordinate-memory origin
 initialization can establish trust immediately.
+
+SerialBridge Set Origin forwards `:SO#` to the bridge, changing its reference
+immediately. This path does not latch the local-origin drive inhibition. If
+OnStepX has no automatic reset support or the restart is cancelled by a serial
+flush failure, the servos can remain enabled or be reenabled with targets from
+the previous reference. This is an accepted commissioning limitation: affected
+installations should leave SmartWebServer's `DISPLAY_COORDINATE_ORIGIN OFF` and
+set the bridge origins manually with servo drives disabled. Restart OnStepX and
+verify the recovered position before enabling motion. Origin setup is normally
+a one-time installation operation.
 
 Coordinate memory restores saved coordinates rather than observing the axes.
 Alternating A/B records and CRC checks protect the data; restoration also
@@ -225,6 +239,12 @@ Unpark restores those directly, without rounding again; the configured park
 destination stays unchanged. Older records retain the previous restoration
 behavior until a successful park records landed coordinates. `PARK_SETTINGS`
 keeps its existing format.
+
+Successful parking retains servo power and suspends servo idle power-down.
+Step/dir axes follow `MOUNT_ENABLE_IN_STANDBY`. Same-session Unpark retains the
+live counters, feedback and coordinate basis, including on mixed servo/stepper
+mounts. Servo idle power-down settings resume after Unpark, abort or failed
+parking. Cold-start restoration continues to use the saved park records.
 
 For a successfully parked mount whose coordinate authority is already trusted,
 the internal home reset used during restoration bypasses sync-distance thresholds.

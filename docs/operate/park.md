@@ -24,6 +24,11 @@ They require a trusted coordinate reference; park state does not create one.
 A new goto does not cancel an active park: it is rejected while parking
 continues. Use Stop explicitly, then wait for the axes to stop.
 
+Successful parking keeps mount servos powered so they hold their position.
+Servo idle power-down is suspended while parking and parked, then restored
+when Unpark resumes operation or parking is aborted. Same-session Unpark keeps
+the live coordinate reference. Step/dir axes follow the normal standby policy.
+
 ## Resume after power-off
 
 1. Leave the axes at the saved physical park position while powered off when

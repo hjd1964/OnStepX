@@ -34,7 +34,7 @@ bool SerialBridge::init() {
 }
 
 int32_t SerialBridge::read() {
-  if (!ready) return 0;
+  if (!ready) return ENCODER_POSITION_INVALID;
 
   const unsigned long now = millis();
   if (now - lastReadMillis > 10U) {
@@ -50,16 +50,20 @@ int32_t SerialBridge::read() {
     lastReadMillis = now;
   }
 
-  return count + index;
+  if (count == ENCODER_POSITION_INVALID) return ENCODER_POSITION_INVALID;
+  const int64_t position = (int64_t)count + index;
+  return position <= INT32_MIN || position > INT32_MAX ? ENCODER_POSITION_INVALID : (int32_t)position;
 }
 
 void SerialBridge::write(int32_t position) {
-  if (!ready) return;
+  if (!ready || position == ENCODER_POSITION_INVALID) return;
 
   int32_t newCount;
-  if (getCount(newCount)) {
+  if (getCount(newCount) && newCount != ENCODER_POSITION_INVALID) {
+    const int64_t offset = (int64_t)position - newCount;
+    if (offset <= INT32_MIN || offset > INT32_MAX) return;
     count = newCount;
-    index = position - newCount;
+    index = (int32_t)offset;
     lastReadMillis = millis();
   }
 }
@@ -99,7 +103,8 @@ bool SerialBridge::getCount(int32_t &position) {
     char *end;
     errno = 0;
     long value = strtol(result, &end, 10);
-    if (end != result && *end == 0 && errno != ERANGE && value >= INT32_MIN && value <= INT32_MAX) {
+    if (end != result && *end == 0 && errno != ERANGE && value >= INT32_MIN && value <= INT32_MAX &&
+        (int32_t)value != ENCODER_POSITION_INVALID) {
       position = (int32_t)value;
       errorDetected = false;
       return true;

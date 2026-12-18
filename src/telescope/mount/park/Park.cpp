@@ -110,6 +110,7 @@ CommandError Park::request() {
     
     // stop tracking
     wasTracking = mount.isTracking();
+    holdServos(true);
     mount.tracking(false);
     mount.enable(true);
     goTo.firstGoto = false;
@@ -139,6 +140,7 @@ CommandError Park::request() {
     if (e != CE_NONE) {
       backlashEnable(true);
       mount.tracking(wasTracking);
+      holdServos(false);
 
       state = priorParkState;
       settings.state = state;
@@ -158,6 +160,7 @@ void Park::requestAborted() {
   
   // restore backlash settings
   backlashEnable(true);
+  holdServos(false);
   
 }
 
@@ -218,7 +221,31 @@ void Park::requestDone() {
   } else { DLF("ERR: Mount::parkFinish(), Parking failed"); }
 
   backlashEnable(true);
-  mount.enable(MOUNT_ENABLE_IN_STANDBY == ON);
+  if (state == PS_PARKED && servosHeldForPark) {
+    // Retain the live servo reference; step/dir axes still follow standby policy.
+    mount.enable(true);
+    if (MOUNT_ENABLE_IN_STANDBY != ON) {
+      if (axis1.motor->driverType != SERVO) axis1.enable(false);
+      if (axis2.motor->driverType != SERVO) axis2.enable(false);
+    }
+  } else {
+    holdServos(false);
+    mount.enable(MOUNT_ENABLE_IN_STANDBY == ON);
+  }
+}
+
+void Park::holdServos(bool hold) {
+  if (hold == servosHeldForPark) return;
+  bool hasServo = false;
+  if (axis1.motor->driverType == SERVO) {
+    axis1.setPowerDownTime(hold || AXIS1_POWER_DOWN != ON ? 0 : AXIS1_POWER_DOWN_TIME);
+    hasServo = true;
+  }
+  if (axis2.motor->driverType == SERVO) {
+    axis2.setPowerDownTime(hold || AXIS2_POWER_DOWN != ON ? 0 : AXIS2_POWER_DOWN_TIME);
+    hasServo = true;
+  }
+  servosHeldForPark = hold && hasServo;
 }
 
 void Park::backlashEnable(bool enable) {
@@ -277,7 +304,8 @@ CommandError Park::restore(bool withTrackingOn) {
     VLF("MSG: Mount, recovering unpark position");
   }
 
-  if (!mount.hasAbsoluteEncoders()) {
+  // Same-session servo parks retain their live counters, feedback and coordinate basis.
+  if (!mount.hasAbsoluteEncoders() && !servosHeldForPark) {
 
     ParkAxisPosition position = {};
     KvPartition::Status positionStatus = KvPartition::Status::NotFound;
@@ -360,6 +388,7 @@ CommandError Park::restore(bool withTrackingOn) {
     settings.state = state;
     nv().kv().put(nvKey, settings);
     mount.tracking(true);
+    holdServos(false);
     VLF("MSG: Mount, unparking done");
   } else {
     VLF("MSG: Mount, recovering unpark position done");
@@ -369,6 +398,7 @@ CommandError Park::restore(bool withTrackingOn) {
 }
 
 void Park::reset() {
+  holdServos(false);
   state = PS_UNPARKED;
   settings.state = state;
   nv().kv().put(nvKey, settings);

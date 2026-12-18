@@ -157,7 +157,11 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
     //            Returns: HH:MM:SS.SSS# (high precision)
     if (command[1] == 'd' && (parameter[0] == 0 || parameter[1] == 0)) {
       if (parameter[0] == 'H' || parameter[0] == 'e') precisionMode = PM_HIGHEST; else if (parameter[0] != 0) { *commandError = CE_PARAM_FORM; return true; }
-      convert.doubleToDms(reply, radToDeg(gotoTarget.d), false, true, precisionMode);
+      // Stored float coordinates can round slightly beyond either celestial pole.
+      double dDeg = radToDeg(gotoTarget.d);
+      if (dDeg > 90.0) dDeg = 90.0;
+      else if (dDeg < -90.0) dDeg = -90.0;
+      convert.doubleToDms(reply, dDeg, false, true, precisionMode);
       *numericReply = false;
     } else
 

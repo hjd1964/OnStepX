@@ -122,13 +122,13 @@ bool PulseOnly::init() {
 }
 
 int32_t PulseOnly::read() {
-  if (!ready) return 0;
+  if (!ready) return ENCODER_POSITION_INVALID;
 
   return ATOMIC_LOAD(count) + index;
 }
 
 void PulseOnly::write(int32_t position) {
-  if (!ready) return;
+  if (!ready || position == ENCODER_POSITION_INVALID) return;
 
   noInterrupts();
   index = position - count;

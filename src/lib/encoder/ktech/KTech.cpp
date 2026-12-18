@@ -112,7 +112,7 @@ bool KTechIME::init() {
 }
 
 int32_t KTechIME::read() {
-  if (!ready) return 0;
+  if (!ready) return ENCODER_POSITION_INVALID;
 
   // Latch one reply's count and motor position together before an ISR can
   // deliver another reply. Keep velocity tied to this same raw sample.
@@ -131,7 +131,7 @@ int32_t KTechIME::read() {
 }
 
 void KTechIME::write(int32_t position) {
-  if (!ready) return;
+  if (!ready || position == ENCODER_POSITION_INVALID) return;
 
   index = position - ATOMIC_LOAD(count);
 }

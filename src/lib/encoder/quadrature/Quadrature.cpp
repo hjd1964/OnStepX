@@ -149,13 +149,13 @@ bool Quadrature::init() {
 }
 
 int32_t Quadrature::read() {
-  if (!ready) return 0;
+  if (!ready) return ENCODER_POSITION_INVALID;
 
   return ATOMIC_LOAD(count) + index;
 }
 
 void Quadrature::write(int32_t position) {
-  if (!ready) return;
+  if (!ready || position == ENCODER_POSITION_INVALID) return;
 
   index = position - ATOMIC_LOAD(count);
 }
