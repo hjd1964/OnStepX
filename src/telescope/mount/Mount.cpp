@@ -517,6 +517,7 @@ void Mount::calculateTrackingRates() {
   #endif
   #define DegenerateRange (DiffRange*1.5)    // we were using Deg85
 
+  bool useCorrections = true;
   while (true) {
     if (trackingState == TS_NONE) {
       trackingRateAxis1 = 0.0F;
@@ -543,6 +544,8 @@ void Mount::calculateTrackingRates() {
 
     // get positions 1 (or 30) arc-min ahead and behind the current
     updatePosition(CR_MOUNT_ALL);
+    // Instrument coordinates include the axis index; no backlash counter is added.
+    // Guard this mount frame before pointing-model or refraction corrections.
     double altitude = current.a;
     double declination = current.d;
     double altitude2 = current.aa2;
@@ -550,9 +553,13 @@ void Mount::calculateTrackingRates() {
 
     // on fast processors calculate true coordinate for a little more accuracy
     #ifndef HAL_SLOW_PROCESSOR
-      transform.mountToTopocentric(&current);
-      if (transform.mountType == ALTAZM) transform.horToEqu(&current); else
-      if (transform.mountType == ALTALT) transform.aaToEqu(&current);
+      if (useCorrections) {
+        bool modelFallback;
+        transform.mountToTopocentric(&current, &modelFallback);
+        if (modelFallback) { useCorrections = false; continue; }
+        if (transform.mountType == ALTAZM) transform.horToEqu(&current); else
+        if (transform.mountType == ALTALT) transform.aaToEqu(&current);
+      }
     #endif
 
     Coordinate ahead = current;
@@ -581,8 +588,8 @@ void Mount::calculateTrackingRates() {
     if (transform.mountType == ALTAZM) { transform.equToHor(&ahead); transform.equToHor(&behind); Y; }
 
     // apply (optional) refraction to both endpoints
-    if (compensationSnapshot == RC_MODEL || compensationSnapshot == RC_MODEL_DUAL ||
-        compensationSnapshot == RC_REFRACTION || compensationSnapshot == RC_REFRACTION_DUAL) {
+    if (useCorrections && (compensationSnapshot == RC_MODEL || compensationSnapshot == RC_MODEL_DUAL ||
+        compensationSnapshot == RC_REFRACTION || compensationSnapshot == RC_REFRACTION_DUAL)) {
       transform.topocentricToObservedPlace(&ahead); Y;
       transform.topocentricToObservedPlace(&behind); Y;
     }
@@ -591,9 +598,14 @@ void Mount::calculateTrackingRates() {
     if (transform.mountType == ALTALT) { transform.equToAa(&ahead); transform.equToAa(&behind); Y; }
 
     // apply (optional) pointing model without overwriting the resulting mount coordinates
-    if (compensationSnapshot == RC_MODEL || compensationSnapshot == RC_MODEL_DUAL) {
-      transform.observedPlaceToMount(&ahead); Y;
-      transform.observedPlaceToMount(&behind); Y;
+    bool modelFallback = false;
+    if (useCorrections && (compensationSnapshot == RC_MODEL || compensationSnapshot == RC_MODEL_DUAL)) {
+      bool aheadFallback;
+      transform.observedPlaceToMount(&ahead, &aheadFallback); Y;
+      modelFallback = aheadFallback;
+      if (!modelFallback) {
+        transform.observedPlaceToMount(&behind, &modelFallback); Y;
+      }
     }
 
     // retry before publishing rates if any input changed during a yield
@@ -602,7 +614,14 @@ void Mount::calculateTrackingRates() {
         trackingRateOffsetDec != trackingRateOffsetDecSnapshot || settings.rc != compensationSnapshot ||
         (!transform.isEquatorial() &&
          (guideRateAxis1 != (guide.state == GU_PULSE_GUIDE ? guide.rateAxis1 : 0.0F) ||
-          guideRateAxis2 != (guide.state == GU_PULSE_GUIDE ? guide.rateAxis2 : 0.0F)))) continue;
+          guideRateAxis2 != (guide.state == GU_PULSE_GUIDE ? guide.rateAxis2 : 0.0F)))) {
+      useCorrections = true;
+      continue;
+    }
+
+    // Never difference a full-model endpoint against an index-only endpoint.
+    // Rebuild the entire window in the instrument frame if any model step falls back.
+    if (modelFallback) { useCorrections = false; continue; }
 
     // preserve equatorial compensation and tracking-offset ordering
     if (transform.isEquatorial()) {

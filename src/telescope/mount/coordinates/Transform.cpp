@@ -81,8 +81,8 @@ void Transform::nativeToMount(Coordinate *coord, double *a1, double *a2) {
   }
 }
 
-void Transform::mountToTopocentric(Coordinate *coord) {
-  mountToObservedPlace(coord);
+void Transform::mountToTopocentric(Coordinate *coord, bool *modelFallback) {
+  mountToObservedPlace(coord, modelFallback);
   // Alt/Alt model corrections update aa1/aa2; refraction operates on h/d.
   if (mountType == ALTALT) aaToEqu(coord);
 
@@ -91,9 +91,10 @@ void Transform::mountToTopocentric(Coordinate *coord) {
   if (mountType == ALTALT) equToAa(coord);
 }
 
-void Transform::mountToObservedPlace(Coordinate *coord) {
+void Transform::mountToObservedPlace(Coordinate *coord, bool *modelFallback) {
+  if (modelFallback != nullptr) *modelFallback = false;
   #if ALIGN_MAX_NUM_STARS > 1
-    if (coord->pierSide != PIER_SIDE_NONE) align.mountToObservedPlace(coord);
+    if (coord->pierSide != PIER_SIDE_NONE) align.mountToObservedPlace(coord, modelFallback);
   #else
     (void)(*coord);
   #endif
@@ -124,9 +125,10 @@ void Transform::topocentricToMount(Coordinate *coord) {
   observedPlaceToMount(coord);
 }
 
-void Transform::observedPlaceToMount(Coordinate *coord) {
+void Transform::observedPlaceToMount(Coordinate *coord, bool *modelFallback) {
+  if (modelFallback != nullptr) *modelFallback = false;
   #if ALIGN_MAX_NUM_STARS > 1
-    if (coord->pierSide != PIER_SIDE_NONE) align.observedPlaceToMount(coord);
+    if (coord->pierSide != PIER_SIDE_NONE) align.observedPlaceToMount(coord, modelFallback);
   #else
     (void)(*coord);
   #endif
