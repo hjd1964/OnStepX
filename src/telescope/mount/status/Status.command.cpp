@@ -59,10 +59,11 @@ bool Status::command(char *reply, char *command, char *parameter, bool *suppress
       if (mount.settings.rc == RC_MODEL)      { reply[i++]='t'; reply[i++]='s'; }  // On[t]rack enabled [s]ingle axis
       if (mount.settings.rc == RC_MODEL_DUAL) { reply[i++]='t'; }                  // On[t]rack enabled
       if (mount.settings.rc == RC_NONE) {
-        float r = siderealToHz(mount.trackingRate);
-        if (fequal(r, 57.900F))                reply[i++]='('; else                // Lunar rate selected
-        if (fequal(r, 60.000F))                reply[i++]='O'; else                // SOlar rate selected
-        if (fequal(r, 60.136F))                reply[i++]='k';                     // King rate selected
+        // Compare in sidereal units to preserve precision for fequal.
+        float r = mount.trackingRate;
+        if (fequal(r, hzToSidereal(LUNAR_RATE_HZ))) reply[i++]='('; else           // Lunar rate selected
+        if (fequal(r, hzToSidereal(SOLAR_RATE_HZ))) reply[i++]='O'; else           // Solar rate selected
+        if (fequal(r, hzToSidereal(KING_RATE_HZ)))  reply[i++]='k';                // King rate selected
       }
 
       if (goTo.isHomePaused())                 reply[i++]='w';                     // [w]aiting at home 
@@ -111,10 +112,11 @@ bool Status::command(char *reply, char *command, char *parameter, bool *suppress
       if (mount.settings.rc == RC_MODEL)           reply[0]|=0b11100000;           // OnTrack enabled Single axis
       if (mount.settings.rc == RC_MODEL_DUAL)      reply[0]|=0b10100000;           // OnTrack enabled
       if (mount.settings.rc == RC_NONE) {
-        float r = siderealToHz(mount.trackingRate);
-        if (fequal(r, 57.900F))                    reply[1]|=0b10000001; else      // Lunar rate selected
-        if (fequal(r, 60.000F))                    reply[1]|=0b10000010; else      // Solar rate selected
-        if (fequal(r, 60.136F))                    reply[1]|=0b10000011;           // King rate selected
+        // Compare in sidereal units to preserve precision for fequal.
+        float r = mount.trackingRate;
+        if (fequal(r, hzToSidereal(LUNAR_RATE_HZ))) reply[1]|=0b10000001; else     // Lunar rate selected
+        if (fequal(r, hzToSidereal(SOLAR_RATE_HZ))) reply[1]|=0b10000010; else     // Solar rate selected
+        if (fequal(r, hzToSidereal(KING_RATE_HZ)))  reply[1]|=0b10000011;          // King rate selected
       }
 
       if (mount.syncFromOnStepToEncoders)          reply[1]|=0b10000100;           // Sync to encoders only
