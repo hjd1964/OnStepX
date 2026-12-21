@@ -91,8 +91,9 @@ CommandError Home::request() {
         if (abs(a1) > degToRad(AXIS1_SENSE_HOME_DIST_LIMIT) - abs(arcsecToRad(settings.axis1.senseOffset))) return CE_SLEW_ERR_OUTSIDE_LIMITS;
         if (abs(a2) > degToRad(AXIS2_SENSE_HOME_DIST_LIMIT) - abs(arcsecToRad(settings.axis2.senseOffset))) return CE_SLEW_ERR_OUTSIDE_LIMITS;
 
-        e = reset(false);
-        if (e != CE_NONE) return e;
+        // keep the coordinates, they are still good if the search doesn't finish
+        init();
+        goTo.firstGoto = true;
       #endif
 
       VLF("MSG: Mount, guiding to home");
@@ -153,7 +154,10 @@ CommandError Home::requestWithReset() {
   }
   if (hasSense) {
     CommandError result = request();
-    if (result == CE_NONE) isRequestWithReset = true;
+    if (result == CE_NONE) {
+      goTo.alignReset();
+      isRequestWithReset = true;
+    }
     return result;
   } else return reset();
 }
@@ -167,56 +171,36 @@ void Home::requestAborted() {
 // after finding home switches displace the mount axes as specified
 void Home::guideDone(bool success) {
   if (!success) {
-    state = HS_NONE;
-    failed = true;
-    CommandError e = reset(isRequestWithReset);
-    if (e != CE_NONE) {
-      DF("WRN: Home::guideDone(), reset after sensed home failure failed (code "); D(e); DLF(")");
-    } else {
-      DLF("WRN: Home::guideDone(), sensed home failed");
-    }
+    DLF("WRN: Home::guideDone(), sensed home failed");
+    finish(false);
     return;
   }
 
   #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
-    if (useOffset()) {
-      CommandError e = reset(isRequestWithReset, true);
-      if (e != CE_NONE) {
-        state = HS_NONE;
-        failed = true;
-        DF("WRN: Home::guideDone(), reset after sensed home failed (code "); D(e); DLF(")");
-        return;
-      }
+    CommandError e = reset(false, true);
+    if (e != CE_NONE) {
+      DF("WRN: Home::guideDone(), reset after sensed home failed (code "); D(e); DLF(")");
+      finish(false);
+      return;
+    }
+    mount.syncFromOnStepToEncoders = true;
 
-      #if MOUNT_HOME_AT_OFFSETS == OFF
+    #if MOUNT_HOME_AT_OFFSETS == OFF
+      if (useOffset()) {
         VF("MSG: Mount, finishing move to home with goto to (");
         double a1 = axis1.getInstrumentCoordinate() - arcsecToRad(site.locationEx.latitude.sign*settings.axis1.senseOffset);
         double a2 = axis2.getInstrumentCoordinate() - arcsecToRad(settings.axis2.senseOffset);
         V(radToDeg(a1)); VF(","); V(radToDeg(a2)); VLF(")");
         axis1.setTargetCoordinate(a1);
-        axis1.autoGoto(goTo.getRadsPerSecond());
         axis2.setTargetCoordinate(a2);
-        axis2.autoGoto(goTo.getRadsPerSecond());
-      #endif
-      mount.syncFromOnStepToEncoders = true;
-
-      state = HS_NONE;
-      failed = false;
-    } else {
-      state = HS_NONE;
-      CommandError e = reset(isRequestWithReset, true);
-      if (e != CE_NONE) {
-        failed = true;
-        DF("WRN: Home::guideDone(), reset after sensed home failed (code "); D(e); DLF(")");
-      } else {
-        failed = false;
-        mount.syncFromOnStepToEncoders = true;
+        CommandError e1 = axis1.autoGoto(goTo.getRadsPerSecond());
+        CommandError e2 = axis2.autoGoto(goTo.getRadsPerSecond());
+        offsetMoveStarted = e1 == CE_NONE && e2 == CE_NONE;
+        offsetMove = true;
+        return;
       }
-    }
+    #endif
   #else
-    state = HS_NONE;
-    failed = false;
-
     #if AXIS1_SECTOR_GEAR == ON 
       VLF("MSG: Mount, sector gear set origin");
       double h = axis1.getInstrumentCoordinate();
@@ -241,6 +225,25 @@ void Home::guideDone(bool success) {
 
     mount.captureNominalIndexPositions();
   #endif
+
+  finish(true);
+}
+
+// watch for the end of the move from the home switches to home
+void Home::poll() {
+  if (!offsetMove || mount.isSlewing()) return;
+  offsetMove = false;
+  finish(offsetMoveStarted && axis1.motionCompleted() && axis2.motionCompleted());
+}
+
+// set the result of a sensed home, and start or cancel the align that requested it
+void Home::finish(bool success) {
+  state = HS_NONE;
+  failed = !success;
+  if (isRequestWithReset) {
+    isRequestWithReset = false;
+    if (success) mount.tracking(true); else goTo.alignReset();
+  }
 }
 
 // once homed mark as done
