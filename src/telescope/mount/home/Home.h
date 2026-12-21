@@ -43,6 +43,9 @@ class Home {
     // after finding home switches displace the mount axes as specified
     void guideDone(bool success);
 
+    // watch for the end of the move from the home switches to home
+    void poll();
+
     // once homed mark as done
     void requestDone();
 
@@ -70,7 +73,12 @@ class Home {
     HomeState state;
 
   private:
+    // set the result of a sensed home, and start or cancel the align that requested it
+    void finish(bool success);
+
     bool wasTracking = false;
+    bool offsetMove = false;
+    bool offsetMoveStarted = false;
     Coordinate position;
 
     uint32_t nvKey;

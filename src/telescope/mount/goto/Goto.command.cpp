@@ -65,7 +65,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
       #else
         home.reset();
       #endif
-      mount.tracking(true);
+      if (home.state != HS_HOMING) mount.tracking(true);
 
       // start align...
       alignState.lastStar = command[1] - '0';

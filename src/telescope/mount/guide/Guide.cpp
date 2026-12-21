@@ -21,7 +21,7 @@
 #include "../startupAuthority/StartupAuthority.h"
 #include "../status/Status.h"
 
-inline void guideWrapper() { guide.poll(); }
+inline void guideWrapper() { guide.poll(); home.poll(); }
 
 void Guide::finalizeTimeLimit(unsigned long &guideTimeLimit) {
   if (!limits.isMotionAllowed()) guideTimeLimit = GUIDE_TIME_NO_LIMITS*1000UL;

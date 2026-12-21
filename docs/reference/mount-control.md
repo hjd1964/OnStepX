@@ -185,7 +185,7 @@ pass leaves the input in the wrong state.
 If no explicit timeout is supplied, home travel bounds and slew rate determine
 it. Timeout, motion errors, motor faults, or conflicting common min/max sense
 can abort the search. `home.guideDone(true)` performs an authoritative reset;
-failure attempts non-authoritative recovery and marks home failed. Coordinate
+failure keeps the existing coordinates and marks home failed. Coordinate
 memory is marked untrusted during the search, including if power is lost.
 
 A home reset stops tracking, clears rate offsets and goto first-use state,
