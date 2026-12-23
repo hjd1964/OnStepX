@@ -116,18 +116,23 @@ CommandError GeoAlign::addStar(int thisStar, int numberStars, Coordinate *actual
 
   // two or more stars and finished
   if (thisStar >= 2 && thisStar == numberStars) {
-    createModel(numberStars);
+    return createModel(numberStars);
   }
 
   return CE_NONE;
 }
 
-void GeoAlign::createModel(int numberStars) {
-  if (autoModelTask != 0) return;
+CommandError GeoAlign::createModel(int numberStars) {
+  if (autoModelTask != 0 || numberStars < 2 || numberStars > ALIGN_MAX_NUM_STARS) return CE_ALIGN_FAIL;
 
   // start a task to solve for the model
   modelNumberStars = numberStars;
   autoModelTask = tasks.add(1, 0, false, 6, autoModelWrapper, "Align");
+  if (autoModelTask == 0) {
+    modelNumberStars = 0;
+    return CE_ALIGN_FAIL;
+  }
+  return CE_NONE;
 }
 
 // returns the correction to be added to the requested RA,Dec to yield the actual RA,Dec that we will arrive at

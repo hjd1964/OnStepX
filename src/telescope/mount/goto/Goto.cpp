@@ -83,6 +83,9 @@ CommandError Goto::request() {
 
 // goto equatorial position (Native or Mount coordinate system)
 CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, bool native) {
+  #if ALIGN_MAX_NUM_STARS > 1
+    if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
+  #endif
   if (!startupAuthority.trusted()) {
     DLF("WRN: Mount, goto rejected because startup authority is not trusted");
     startupAuthority.logStatus();
@@ -232,6 +235,9 @@ CommandError Goto::requestSync() {
 
 // sync to equatorial position (Native or Mount coordinate system)
 CommandError Goto::requestSync(Coordinate coords, PierSideSelect pierSideSelect, bool native) {
+  #if ALIGN_MAX_NUM_STARS > 1
+    if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
+  #endif
   if (!startupAuthority.trusted()) {
     DLF("WRN: Mount, sync rejected because startup authority is not trusted");
     startupAuthority.logStatus();
@@ -418,6 +424,9 @@ void Goto::rebaseSiderealTime(double radians) {
 
 // general status checks ahead of sync or goto
 CommandError Goto::validate() {
+  #if ALIGN_MAX_NUM_STARS > 1
+    if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
+  #endif
   if (!axis1.isEnabled())      return CE_SLEW_ERR_IN_STANDBY;
   if (!axis2.isEnabled())      return CE_SLEW_ERR_IN_STANDBY;
   // Parking starts its own goto with PS_PARKING set and no active goto yet.
@@ -439,6 +448,11 @@ CommandError Goto::alignAddStar(bool sync) {
 
   CommandError e = limits.validateSyncPole(alignState.currentStar == 1 || sync ? gotoTarget.d : lastAlignTarget.d);
   if (e != CE_NONE) return e;
+  #if ALIGN_MAX_NUM_STARS > 1
+    if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
+  #endif
+  if (park.state == PS_PARKED || park.state == PS_PARKING) return CE_SLEW_ERR_IN_PARK;
+  if (home.state == HS_HOMING || state != GS_NONE || mount.isSlewing()) return CE_SLEW_IN_MOTION;
 
   // first star, get ready for a new pointing model, init/sync then call gta.addStar 
   if (alignState.currentStar == 1) {

@@ -89,6 +89,8 @@ class GeoAlign
     void modelClear();
     // reports if ready for operation
     bool modelReady();
+    // True while a pointing model calculation is queued or running.
+    bool modelCalculating() const { return autoModelTask != 0; }
 
     // add a star to an alignment model
     // thisStar: 1 for 1st star, 2 for 2nd star, etc. up to numberStars (at which point the mount model is calculated)
@@ -97,7 +99,7 @@ class GeoAlign
     // mount:  equatorial or horizon coordinate (depending on the mount type) for where the star is (in mount coordinates)
     CommandError addStar(int thisStar, int numberStars, Coordinate *actual, Coordinate *mount);
 
-    void createModel(int numberStars);
+    CommandError createModel(int numberStars);
     
     // convert equatorial (h,d) or horizon (a,z) coordinate from observed place to mount
     // Optional status reports when geometric corrections fall back to index offsets only.

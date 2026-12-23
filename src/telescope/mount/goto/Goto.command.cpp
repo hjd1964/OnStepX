@@ -12,6 +12,7 @@
 #include "../Mount.h"
 #include "../guide/Guide.h"
 #include "../home/Home.h"
+#include "../park/Park.h"
 #include "../limits/Limits.h"
 #include "../status/Status.h"
 
@@ -27,6 +28,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
     //            Returns: 1 on success
     if (command[1] == 'W' && parameter[0] == 0) {
       #if ALIGN_MAX_NUM_STARS > 1  
+        if (transform.align.modelCalculating()) { *commandError = CE_SLEW_ERR_UNSPECIFIED; return true; }
         transform.align.modelWrite();
       #endif
     } else
@@ -80,8 +82,10 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
       if (alignActive()) {
         CommandError e = alignAddStar();
         if (e != CE_NONE) {
-          alignState.lastStar = 0;
-          alignState.currentStar = 0;
+          if (e != CE_SLEW_IN_MOTION && e != CE_SLEW_ERR_IN_PARK) {
+            alignState.lastStar = 0;
+            alignState.currentStar = 0;
+          }
           *commandError = e;
           DLF("ERR: Mount, failed to add align point");
         } else { VLF("MSG: Mount, align point added"); }
@@ -95,16 +99,27 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
   // :CM#       Synchonize the telescope with the current database object (as above)
   //            Returns: "N/A#" on success, "En#" on failure where n is the error code per the :MS# command
   if (command[0] == 'C' && (command[1] == 'S' || command[1] == 'M') && parameter[0] == 0) {
+        #if ALIGN_MAX_NUM_STARS > 1
+          if (transform.align.modelCalculating()) { *commandError = CE_SLEW_ERR_UNSPECIFIED; return true; }
+        #endif
     CommandError e;
 
     if (alignActive()) {
-      e = alignAddStar(true);
-      if (e != CE_NONE) {
-        alignState.lastStar = 0;
-        alignState.currentStar = 0;
-        *commandError = e;
-        DLF("ERR: Mount, failed to add align point");
-      } else { VLF("MSG: Mount, align point added"); }
+      #if ALIGN_MAX_NUM_STARS > 1
+        if (transform.align.modelCalculating()) {
+          e = CE_SLEW_ERR_UNSPECIFIED;
+        } else
+      #endif
+      {
+        e = alignAddStar(true);
+        if (e != CE_NONE) {
+          if (e != CE_SLEW_IN_MOTION && e != CE_SLEW_ERR_IN_PARK) {
+            alignState.lastStar = 0;
+            alignState.currentStar = 0;
+          }
+          DLF("ERR: Mount, failed to add align point");
+        } else { VLF("MSG: Mount, align point added"); }
+      }
     } else {
       Coordinate before = mount.getMountPosition(CR_MOUNT);
       PierSideSelect pps = settings.preferredPierSide;
@@ -130,6 +145,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
   //  D - Distance Bars
   // :D#        Return: "\0x7f#" if the mount is moving, otherwise "#".
   if (command[0] == 'D' && command[1] == 0) {
+    if (e != CE_NONE) *commandError = e;
     if (goTo.state == GS_GOTO) {
       reply[0] = (char)127;
       reply[1] = 0;
@@ -209,6 +225,11 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
             case 'a': sprintf(reply, "%ld",(long)(round(radToDeg(transform.align.model.hcp)))); break;       // hcp
             case 'b': sprintf(reply, "%ld",(long)(round(radToArcsec(transform.align.model.hca)))); break;    // hca
             case 'c': sprintf(reply, "%ld",(long)(round(radToDeg(transform.align.model.dcp)))); break;       // dcp
+          if (parameter[1] >= 'A' && parameter[1] <= 'E' && star >= ALIGN_MAX_NUM_STARS) {
+            *numericReply = true;
+            *commandError = CE_PARAM_RANGE;
+            return true;
+          }
             case 'd': sprintf(reply, "%ld",(long)(round(radToArcsec(transform.align.model.dca)))); break;    // dca
             // number of stars, reset to first star
             case '9': { int n = 0; if (alignState.currentStar > alignState.lastStar) n = alignState.lastStar; sprintf(reply, "%ld",(long)(n)); star = 0; } break;
@@ -420,7 +441,16 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
             break;
             case '7':
               if (transform.mountType != FORK && transform.mountType != ALTAZM) // fdCor or ffCor
+          if (state != GS_NONE || park.state == PS_PARKING || home.state == HS_HOMING || mount.isSlewing()) {
+            *commandError = CE_SLEW_IN_MOTION;
+            return true;
+          }
+          if (transform.align.modelCalculating()) { *commandError = CE_SLEW_ERR_UNSPECIFIED; return true; }
                 *commandError = align.setCoefficient(align.model.dfCor, value, AlignBounds::axisFlex);
+          if (parameter[1] >= 'A' && parameter[1] <= 'E' && star >= ALIGN_MAX_NUM_STARS) {
+            *commandError = CE_PARAM_RANGE;
+            return true;
+          }
             break;
             case '8': *commandError = align.setCoefficient(align.model.tfCor, value, AlignBounds::tubeFlex); break;  // tfCor
             case 'a': *commandError = align.setCoefficient(align.model.hcp, value, AlignBounds::phase, true); break; // hcp
@@ -435,11 +465,13 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
                   alignReset();
                 } else
                 if (n == 1) {
-                  if (star >= 1) {
-                    alignState.lastStar = star;
-                    alignState.currentStar = star + 1;
-                    transform.align.createModel(star);
-                  }
+                  if (star >= 2) {
+                    *commandError = transform.align.createModel(star);
+                    if (*commandError == CE_NONE) {
+                      alignState.lastStar = star;
+                      alignState.currentStar = star + 1;
+                    }
+                  } else *commandError = CE_PARAM_RANGE;
                 } else
                 if (n == 2) {
                   transform.align.modelIsReady = true;
@@ -455,8 +487,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
             // Mount Dec (n)
             case 'D': if (!convert.dmsToDouble(&d, &parameter[3], true, PM_HIGH)) *commandError = CE_PARAM_FORM; else transform.align.mount[star].d = degToRad(d); break;
             // Mount PierSide (and increment n)
-            case 'E':
-              if (star <= 8) {
+            case 'E': {
                 transform.align.actual[star].side = transform.align.mount[star].side = atol(&parameter[3]);
                 if (transform.mountType == ALTAZM) {
                   Coordinate temp;
