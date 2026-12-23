@@ -12,6 +12,7 @@
 #include "../Mount.h"
 #include "../guide/Guide.h"
 #include "../goto/Goto.h"
+#include "../home/Home.h"
 #include "../status/Status.h"
 
 #if ST4_INTERFACE == ON
@@ -255,11 +256,12 @@
           #if ST4_HAND_CONTROL == ON && GOTO_FEATURE == ON
             if (goTo.isHomePaused()) goTo.homeContinue(); else
             if (goTo.state == GS_GOTO) goTo.abort(); else
+            if (home.state == HS_HOMING) guide.abort(); else
           #endif
           pulseGuidingAxis1 = guide.startAxis1(st4GuideActionAxis1, rate, GUIDE_TIME_LIMIT*1000, pulseGuiding) == CE_NONE;
         } else {
           #if ST4_HAND_CONTROL == ON
-            guide.stopAxis1();
+            if (pulseGuidingAxis1 && goTo.state == GS_NONE) guide.stopAxis1();
           #else
             // A rejected or preempted ST4 pulse cannot stop another motion.
             if (pulseGuidingAxis1 && guide.activePulseGuide()) guide.stopAxis1();
@@ -283,11 +285,12 @@
           #if ST4_HAND_CONTROL == ON && GOTO_FEATURE == ON
             if (goTo.isHomePaused()) goTo.homeContinue(); else
             if (goTo.state == GS_GOTO) goTo.abort(); else
+            if (home.state == HS_HOMING) guide.abort(); else
           #endif
           pulseGuidingAxis2 = guide.startAxis2(st4GuideActionAxis2, rate, GUIDE_TIME_LIMIT*1000, pulseGuiding) == CE_NONE;
         } else {
           #if ST4_HAND_CONTROL == ON
-            guide.stopAxis2();
+            if (pulseGuidingAxis2 && goTo.state == GS_NONE) guide.stopAxis2();
           #else
             if (pulseGuidingAxis2 && guide.activePulseGuide()) guide.stopAxis2();
           #endif
@@ -305,6 +308,16 @@
   #if ST4_HAND_CONTROL == ON
   void St4::pollSerial() {
     char c = serialST4.poll();
+
+    #if GOTO_FEATURE == ON
+      // A hand-controller direction press stops a goto (including park).
+      // Release commands must not stop a goto started by another client.
+      if (c == ccMe || c == ccMw || c == ccMn || c == ccMs) {
+        if (goTo.isHomePaused()) { goTo.homeContinue(); return; }
+        if (goTo.state == GS_GOTO) { goTo.abort(); return; }
+        if (home.state == HS_HOMING) { guide.abort(); return; }
+      }
+    #endif
 
     // process any single byte guide commands
     switch (c) {
