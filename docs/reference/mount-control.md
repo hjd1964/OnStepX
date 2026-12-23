@@ -11,7 +11,7 @@ those operations and the position reference.
 Coordinate trust, date/time readiness, park state, and motor readiness are
 separate conditions. A stored parked flag cannot grant trust. Ordinary sync,
 set-park, park, unpark, and coordinate-based return home require trust;
-sensed homing has a recovery path that can establish it.
+ordinary two-axis sensed homing has a recovery path that can establish it.
 
 Absolute mount position sources must cover both axes. Supported pairs use
 servo absolute encoders or ODrive configured for absolute positioning.
@@ -56,11 +56,11 @@ See [storage behavior](../../src/lib/nv/README.md) for the distinct general-sett
 | Policy | Startup trust |
 | --- | --- |
 | `SA_AUTO` | Grants initial session trust on a basic mount. With absolute encoders or coordinate memory, requires a valid position from that source. |
-| `SA_STRICT` | Requires a valid absolute/memory position or successful sensed homing. |
+| `SA_STRICT` | Requires a valid absolute/memory position or successful ordinary two-axis sensed homing. |
 | `SA_PERMISSIVE` | Grants initial session trust regardless of configured position sources; runtime fault revocation still applies. |
 
 Ordinary sync and a plain home reset cannot establish missing or revoked trust.
-Sensed homing can establish it, subject to its date/time, parked-state, motion,
+Ordinary two-axis sensed homing can establish it, subject to its date/time, parked-state, motion,
 and hardware checks. Paired trusted absolute positions from SWS v2.10d or later
 can also establish trust when accepted by OnStepX.
 
@@ -94,7 +94,9 @@ when ST4 successfully started it and pulse guiding is still active.
 Goto, sync, home/reset, set-park, and park cancel active pulse guides before
 checking for competing guide motion. Manual slews already cancel pulse
 corrections when taking over. Other guide modes retain their motion checks.
-With `ST4_HAND_CONTROL ON`, button release retains its manual-stop behavior.
+With `ST4_HAND_CONTROL ON`, a hand-controller direction press aborts an active
+goto or park. At a meridian-flip home pause, it continues the goto instead.
+Button release retains its manual-stop behavior.
 
 ## Goto planning and refinement
 
@@ -175,6 +177,13 @@ handling still exist, but automatic goto/home motion is unavailable.
 
 ## Sensed homing and coordinate resets
 
+Tangent-arm mounts support only single-axis tracking compensation. A saved
+dual-axis mode is restored as its single-axis equivalent; dual-axis mode requests
+and nonzero Dec tracking-rate offsets are rejected.
+`MOUNT_COORDS_MEMORY` must be OFF on sector-gear and tangent-arm mounts.
+When both a sector gear and a tangent arm are configured, home switches must be
+configured for both axes or neither axis.
+
 Mount home requests enter guide-home coordination; each axis performs
 `Axis::autoSlewHome()`. An active home input initially selects forward travel
 off the switch; an inactive input selects reverse travel toward it. Expected
@@ -184,9 +193,14 @@ pass leaves the input in the wrong state.
 
 If no explicit timeout is supplied, home travel bounds and slew rate determine
 it. Timeout, motion errors, motor faults, or conflicting common min/max sense
-can abort the search. `home.guideDone(true)` performs an authoritative reset;
-failure attempts non-authoritative recovery and marks home failed. Coordinate
-memory is marked untrusted during the search, including if power is lost.
+can abort the search. For ordinary two-axis homing, `home.guideDone(true)`
+performs an authoritative reset; a failed search does not assign home coordinates.
+An ordinary stop or switch-search failure retains existing coordinate trust;
+a successful two-axis search can establish trust if missing. Sector-gear and
+tangent-arm searches center the mechanism and cannot establish missing trust.
+They retain both the pointing model and any alignment in progress.
+Motor or encoder faults and incomplete coordinate resets can revoke trust.
+Coordinate memory is marked untrusted during the search, including if power is lost.
 
 A home reset stops tracking, clears rate offsets and goto first-use state,
 and restores applicable backlash/slow-slew defaults. Coordinate and motor
@@ -197,7 +211,7 @@ counter changes depend on the position source and reset authority:
 | Authoritative home/origin workflow | Can establish trust and capture nominal indexes. |
 | Ordinary non-authoritative reset | Cannot grant missing/revoked trust. |
 | Absolute motor encoder or accepted external absolute position | Subsequent resets preserve motor counters and instrument coordinates; startup explicitly establishes the home mapping before encoder counter initialization. |
-| No absolute source, with sync limits active | Both axes must pass the sync-limit checks before home instrument coordinates change; motor positions and the nominal sync reference are retained. |
+| Non-authoritative reset, no absolute source, with sync limits active | Both axes must pass the sync-limit checks before home instrument coordinates change; motor positions and the nominal sync reference are retained. A successful sensed home establishes a new reference without these checks. |
 
 Automatic home at boot uses this same machinery. Failure does not silently
 establish home or allow startup to continue as though the search succeeded.

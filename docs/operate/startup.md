@@ -41,9 +41,11 @@ proper recovery procedure.
 
 ### From home switches
 
-Run **Find Home** and observe the search. A successful sensed home establishes
-the physical reference. A failed or interrupted search must be resolved before
-normal operation; see [Home checks](home.md).
+On an ordinary mount with switches on both axes, run **Find Home** and observe
+the search. A successful sensed home establishes the physical reference. Sector
+gear and tangent arm centering retains an existing reference but cannot establish
+one that is missing. An interrupted search retains the existing reference; check
+the result before continuing. See [Home checks](home.md).
 
 ### From absolute encoders or coordinate memory
 
@@ -54,6 +56,8 @@ use [First-time origin setup](#first-time-origin-setup).
 Saved coordinate memory does not measure physical movement. The mount must not
 move independently of its drive, including while switched off. Absolute encoders
 also need a valid origin for both axes.
+Coordinate memory must be OFF on sector-gear and tangent-arm mounts; the user
+is responsible for maintaining their position reference.
 
 ## Starting from park
 

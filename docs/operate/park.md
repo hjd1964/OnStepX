@@ -21,8 +21,8 @@ They require a trusted coordinate reference; park state does not create one.
 | `:hR#` | Restore/unpark and start tracking; this does not slew back to park. |
 | `:Q#` | Abort the active parking slew. |
 
-A new goto does not cancel an active park: it is rejected while parking
-continues. Use Stop explicitly, then wait for the axes to stop.
+A new goto, manual direction request, or Reset at Home does not cancel an
+active park. Use Stop explicitly, then wait for the axes to stop.
 
 Successful parking keeps mount servos powered so they hold their position.
 Servo idle power-down is suspended while parking and parked, then restored
