@@ -20,6 +20,9 @@ class GotoSynchronous {
     // start any axis whose start is delayed, returns CE_NONE or the error that axis failed to start with
     CommandError poll();
 
+    // A delayed axis has not started its part of the current segment yet.
+    inline bool pending() const { return delayedAxis != 0; }
+
     // cancel any delayed start
     inline void cancel() { delayedAxis = 0; }
 

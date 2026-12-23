@@ -591,14 +591,14 @@ void Goto::poll() {
     if (!axis1.nearTarget()) nearTargetTimeoutAxis1 = now;
     if (now - nearTargetTimeoutAxis1 > 15000U) {
       DLF("WRN: Mount, goto axis1 timed out aborting slew!");
-      axis1.autoSlewAbort();
+      abort();
     }
   }
   if (axis2.isSlewing()) {
     if (!axis2.nearTarget()) nearTargetTimeoutAxis2 = now;
     if (now - nearTargetTimeoutAxis2 > 15000U) {
       DLF("WRN: Mount, goto axis2 timed out aborting slew!");
-      axis2.autoSlewAbort();
+      abort();
     }
   }
 
@@ -626,6 +626,14 @@ void Goto::poll() {
     if (stage == GG_WAYPOINT_HOME) {
       if (settings.meridianFlipHomeMode == MFHM_PAUSE && !meridianFlipHome.resume) { meridianFlipHome.paused = true; goto skip; }
       meridianFlipHome.paused = false;
+    #if GOTO_SYNCHRONOUS == ON
+      if (stage != GG_ABORT && gotoSynchronous.pending()) return;
+    #endif
+    // Stopping is not necessarily arrival: an axis may have been interrupted.
+    if (stage > GG_READY_ABORT && (!axis1.motionCompleted() || !axis2.motionCompleted())) {
+      VLF("WRN: Mount, goto stopped before both axes completed");
+      stage = GG_ABORT;
+    }
       meridianFlipHome.resume = false;
 
       VLF("MSG: Mount, goto home reached");
