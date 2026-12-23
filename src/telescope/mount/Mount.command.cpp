@@ -28,12 +28,6 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
     if (command[1] == 'A' && (parameter[0] == 0 || parameter[1] == 0)) {
       if (parameter[0] == 'H') precisionMode = PM_HIGHEST; else if (parameter[0] != 0) { *commandError = CE_PARAM_FORM; return true; }
       double a = getPosition(CR_MOUNT_ALT).a;
-      #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
-        if (guide.state == GU_HOME_GUIDE || guide.state == GU_HOME_GUIDE_ABORT) {
-          Coordinate homePosition = home.getPosition(CR_MOUNT_ALT);
-          a = transform.mountToNative(&homePosition).a;
-        }
-      #endif
       convert.doubleToDms(reply, radToDeg(a), false, true, precisionMode);
       *numericReply = false;
     } else
@@ -44,12 +38,6 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
     if (command[1] == 'D' && (parameter[0] == 0 || parameter[1] == 0)) {
       if (parameter[0] == 'H' || parameter[0] == 'e') precisionMode = PM_HIGHEST; else if (parameter[0] != 0) { *commandError = CE_PARAM_FORM; return true; }
       double d = getPosition().d;
-      #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
-        if (guide.state == GU_HOME_GUIDE || guide.state == GU_HOME_GUIDE_ABORT) {
-          Coordinate homePosition = home.getPosition();
-          d = transform.mountToNative(&homePosition).d;
-        }
-      #endif
       // Stored float coordinates can round slightly beyond either celestial pole.
       double dDeg = radToDeg(d);
       if (dDeg > 90.0) dDeg = 90.0;
@@ -64,12 +52,6 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
     if (command[1] == 'R' && (parameter[0] == 0 || parameter[1] == 0)) {
       if (parameter[0] == 'H' || parameter[0] == 'a') precisionMode = PM_HIGHEST; else if (parameter[0] != 0) { *commandError = CE_PARAM_FORM; return true; }
       double r = getPosition().r;
-      #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
-        if (guide.state == GU_HOME_GUIDE || guide.state == GU_HOME_GUIDE_ABORT) {
-          Coordinate homePosition = home.getPosition();
-          r = transform.mountToNative(&homePosition).r;
-        }
-      #endif
       convert.doubleToHms(reply, radToHrs(r), false, precisionMode);
       *numericReply = false;
     } else
@@ -159,12 +141,6 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
     if (command[1] == 'Z' && (parameter[0] == 0 || parameter[1] == 0)) {
       if (parameter[0] == 'H') precisionMode = PM_HIGHEST; else if (parameter[0] != 0) { *commandError = CE_PARAM_FORM; return true; }
       double z = getPosition(CR_MOUNT_HOR).z;
-      #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
-        if (guide.state == GU_HOME_GUIDE || guide.state == GU_HOME_GUIDE_ABORT) {
-          Coordinate homePosition = home.getPosition(CR_MOUNT_ALT);
-          z = transform.mountToNative(&homePosition).z;
-        }
-      #endif
       convert.doubleToDms(reply, NormalizeAzimuth(radToDeg(z)), true, false, precisionMode);
       *numericReply = false;
     } else return false;
@@ -363,9 +339,6 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
 
           default: *commandError = CE_CMD_UNKNOWN; break;
         }
-        #if AXIS2_TANGENT_ARM == ON
-          if (f != 0.0F) { *commandError = CE_0; return true; }
-        #endif
       } else
 
       // :SXEM,[n]#   Set mount type (for next restart), 0 default or 5 Tracker
@@ -390,6 +363,9 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
       //                      1 on success
       if (parameter[0] == 'T' && parameter[1] == 'D') {
         float f = strtod(&parameter[3], &conv_end);
+        #if AXIS2_TANGENT_ARM == ON
+          if (f != 0.0F) { *commandError = CE_0; return true; }
+        #endif
         if (f < -1800.0F) f = -1800.0F;
         if (f > 1800.0F) f = 1800.0F;
         trackingRateOffsetDec = f/15.0F;

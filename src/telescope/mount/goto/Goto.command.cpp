@@ -60,12 +60,29 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
     //            Return: 0 on failure
     //                    1 on success
     if (command[1] >= '1' && command[1] <= ALIGN_MAX_NUM_STARS + '0' && parameter[0] == 0) {
+      if (park.state == PS_PARKED || park.state == PS_PARKING) {
+        *commandError = CE_SLEW_ERR_IN_PARK;
+        return true;
+      }
+      if (home.state == HS_HOMING) {
+        *commandError = CE_SLEW_IN_MOTION;
+        return true;
+      }
+      if (state != GS_NONE) {
+        *commandError = CE_SLEW_IN_MOTION;
+        return true;
+      }
       // set current time and date before calling this routine
       #if ALIGN_AUTO_HOME == ON && GOTO_FEATURE == ON
         *commandError = home.requestWithReset();
         if (*commandError != CE_NONE) return true;
+        if (home.state == HS_HOMING) {
+          pendingAlignmentStars = command[1] - '0';
+          return true;
+        }
       #else
-        home.reset();
+        *commandError = home.reset();
+        if (*commandError != CE_NONE) return true;
       #endif
       mount.tracking(true);
 
@@ -80,6 +97,9 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
     //                    1 on success
     if (command[1] == '+' && parameter[0] == 0) {
       if (alignActive()) {
+        #if ALIGN_MAX_NUM_STARS > 1
+          if (transform.align.modelCalculating()) { *commandError = CE_SLEW_ERR_UNSPECIFIED; return true; }
+        #endif
         CommandError e = alignAddStar();
         if (e != CE_NONE) {
           if (e != CE_SLEW_IN_MOTION && e != CE_SLEW_ERR_IN_PARK) {
@@ -99,9 +119,6 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
   // :CM#       Synchonize the telescope with the current database object (as above)
   //            Returns: "N/A#" on success, "En#" on failure where n is the error code per the :MS# command
   if (command[0] == 'C' && (command[1] == 'S' || command[1] == 'M') && parameter[0] == 0) {
-        #if ALIGN_MAX_NUM_STARS > 1
-          if (transform.align.modelCalculating()) { *commandError = CE_SLEW_ERR_UNSPECIFIED; return true; }
-        #endif
     CommandError e;
 
     if (alignActive()) {
@@ -128,6 +145,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
       Coordinate after = mount.getMountPosition(CR_MOUNT);
       if (before.pierSide != PIER_SIDE_NONE && before.pierSide != after.pierSide) mountStatus.soundAlert();
     }
+    if (e != CE_NONE) *commandError = e;
 
     if (command[1] == 'M') {
       if (e == CE_NONE) strcpy(reply, "N/A"); else
@@ -145,7 +163,6 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
   //  D - Distance Bars
   // :D#        Return: "\0x7f#" if the mount is moving, otherwise "#".
   if (command[0] == 'D' && command[1] == 0) {
-    if (e != CE_NONE) *commandError = e;
     if (goTo.state == GS_GOTO) {
       reply[0] = (char)127;
       reply[1] = 0;
@@ -208,6 +225,11 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
         if (parameter[0] == '0')  {
           static int star = 0;
           *numericReply = false;
+          if (parameter[1] >= 'A' && parameter[1] <= 'E' && star >= ALIGN_MAX_NUM_STARS) {
+            *numericReply = true;
+            *commandError = CE_PARAM_RANGE;
+            return true;
+          }
           switch (parameter[1]) {
             case '0': sprintf(reply, "%ld",(long)round((radToArcsec(transform.align.model.ax1Cor)))); break; // ax1Cor
             case '1': sprintf(reply, "%ld",(long)round((radToArcsec(transform.align.model.ax2Cor)))); break; // ax2Cor
@@ -225,11 +247,6 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
             case 'a': sprintf(reply, "%ld",(long)(round(radToDeg(transform.align.model.hcp)))); break;       // hcp
             case 'b': sprintf(reply, "%ld",(long)(round(radToArcsec(transform.align.model.hca)))); break;    // hca
             case 'c': sprintf(reply, "%ld",(long)(round(radToDeg(transform.align.model.dcp)))); break;       // dcp
-          if (parameter[1] >= 'A' && parameter[1] <= 'E' && star >= ALIGN_MAX_NUM_STARS) {
-            *numericReply = true;
-            *commandError = CE_PARAM_RANGE;
-            return true;
-          }
             case 'd': sprintf(reply, "%ld",(long)(round(radToArcsec(transform.align.model.dca)))); break;    // dca
             // number of stars, reset to first star
             case '9': { int n = 0; if (alignState.currentStar > alignState.lastStar) n = alignState.lastStar; sprintf(reply, "%ld",(long)(n)); star = 0; } break;
@@ -424,7 +441,16 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
         //                Return: 0 on failure
         //                        1 on success
         if (parameter[0] == '0') {
+          if (state != GS_NONE || park.state == PS_PARKING || home.state == HS_HOMING || mount.isSlewing()) {
+            *commandError = CE_SLEW_IN_MOTION;
+            return true;
+          }
+          if (transform.align.modelCalculating()) { *commandError = CE_SLEW_ERR_UNSPECIFIED; return true; }
           static int star;
+          if (parameter[1] >= 'A' && parameter[1] <= 'E' && star >= ALIGN_MAX_NUM_STARS) {
+            *commandError = CE_PARAM_RANGE;
+            return true;
+          }
           double d;
           GeoAlign &align = transform.align;
           const char *value = &parameter[3];
@@ -441,16 +467,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
             break;
             case '7':
               if (transform.mountType != FORK && transform.mountType != ALTAZM) // fdCor or ffCor
-          if (state != GS_NONE || park.state == PS_PARKING || home.state == HS_HOMING || mount.isSlewing()) {
-            *commandError = CE_SLEW_IN_MOTION;
-            return true;
-          }
-          if (transform.align.modelCalculating()) { *commandError = CE_SLEW_ERR_UNSPECIFIED; return true; }
                 *commandError = align.setCoefficient(align.model.dfCor, value, AlignBounds::axisFlex);
-          if (parameter[1] >= 'A' && parameter[1] <= 'E' && star >= ALIGN_MAX_NUM_STARS) {
-            *commandError = CE_PARAM_RANGE;
-            return true;
-          }
             break;
             case '8': *commandError = align.setCoefficient(align.model.tfCor, value, AlignBounds::tubeFlex); break;  // tfCor
             case 'a': *commandError = align.setCoefficient(align.model.hcp, value, AlignBounds::phase, true); break; // hcp

@@ -43,6 +43,9 @@ class Home {
     // after finding home switches displace the mount axes as specified
     void guideDone(bool success);
 
+    // monitor direct centering and the finishing move after switches are found
+    void poll();
+
     // once homed mark as done
     void requestDone();
 
@@ -64,13 +67,13 @@ class Home {
 
     Settings settings = {MOUNT_AUTO_HOME_DEFAULT == ON, {AXIS1_SENSE_HOME_OFFSET, false}, {AXIS2_SENSE_HOME_OFFSET, false}};
 
-    bool isRequestWithReset = false;
     bool failed = false;
 
     HomeState state;
 
   private:
     bool wasTracking = false;
+    bool finishingMove = false;
     Coordinate position;
 
     uint32_t nvKey;

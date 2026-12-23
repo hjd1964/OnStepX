@@ -21,7 +21,7 @@
 #include "../startupAuthority/StartupAuthority.h"
 #include "../status/Status.h"
 
-inline void guideWrapper() { guide.poll(); }
+inline void guideWrapper() { guide.poll(); home.poll(); }
 
 void Guide::finalizeTimeLimit(unsigned long &guideTimeLimit) {
   if (!limits.isMotionAllowed()) guideTimeLimit = GUIDE_TIME_NO_LIMITS*1000UL;
@@ -99,6 +99,9 @@ CommandError Guide::startAxis1(GuideAction guideAction, GuideRateSelect rateSele
 // stop guide on Axis1, use GA_BREAK to stop in either direction or specifiy the direction to be stopped GA_FORWARD or GA_REVERSE
 // set abort true to rapidly stop (broken limit, etc)
 void Guide::stopAxis1(GuideAction stopDirection, bool abort) {
+  #if GOTO_FEATURE == ON
+    if (!abort && goTo.state != GS_NONE) return;
+  #endif
   if (state == GU_HOME_GUIDE && !abort) { this->abort(); return; }
 
   if (guideActionAxis1 > GA_BREAK || axis1.isSlewing() || rateAxis1 != 0.0F) {
@@ -166,6 +169,9 @@ CommandError Guide::startAxis2(GuideAction guideAction, GuideRateSelect rateSele
 // stop guide on Axis2, use GA_BREAK to stop in either direction or specifiy the direction to be stopped GA_FORWARD or GA_REVERSE
 // set abort true to rapidly stop (broken limit, etc)
 void Guide::stopAxis2(GuideAction stopDirection, bool abort) {
+  #if GOTO_FEATURE == ON
+    if (!abort && goTo.state != GS_NONE) return;
+  #endif
   if (state == GU_HOME_GUIDE && !abort) { this->abort(); return; }
 
   if (guideActionAxis2 > GA_BREAK || axis2.isSlewing() || rateAxis2 != 0.0F) {
@@ -233,13 +239,17 @@ CommandError Guide::startHome() {
       guideFinishTimeAxis1 = millis() + (unsigned long)(GUIDE_HOME_TIME_LIMIT * 1000.0);
       guideActionAxis1 = GA_HOME;
       axis1.setFrequencySlew(goTo.rate);
-      axis1.autoSlewHome();
+      e = axis1.autoSlewHome();
+      if (e != CE_NONE) { abort(); return e; }
     #endif
 
-    guideFinishTimeAxis2 = millis() + (unsigned long)(GUIDE_HOME_TIME_LIMIT * 1000.0);
-    guideActionAxis2 = GA_HOME;
-    axis2.setFrequencySlew(goTo.rate*((float)(AXIS2_SLEW_RATE_PERCENT)/100.0F));
-    axis2.autoSlewHome();
+    #if AXIS1_SECTOR_GEAR == OFF || AXIS2_TANGENT_ARM == ON
+      guideFinishTimeAxis2 = millis() + (unsigned long)(GUIDE_HOME_TIME_LIMIT * 1000.0);
+      guideActionAxis2 = GA_HOME;
+      axis2.setFrequencySlew(goTo.rate*((float)(AXIS2_SLEW_RATE_PERCENT)/100.0F));
+      e = axis2.autoSlewHome();
+      if (e != CE_NONE) { abort(); return e; }
+    #endif
   #else
     DLF("WRN: Mount, sensed home rejected because goto is disabled");
     return CE_SLEW_ERR_UNSPECIFIED;
@@ -360,6 +370,7 @@ bool Guide::validAxis2(GuideAction guideAction) {
 
 // general validation of guide request
 CommandError Guide::validate(int axis, GuideAction guideAction, bool pulseGuide) {
+  if (guideAction != GA_HOME && home.state == HS_HOMING) return CE_SLEW_IN_MOTION;
   if (pulseGuide) {
     if (state >= GU_GUIDE || mount.isSlewing()) return CE_SLEW_IN_MOTION;
     #if GOTO_FEATURE == ON
@@ -372,7 +383,7 @@ CommandError Guide::validate(int axis, GuideAction guideAction, bool pulseGuide)
 
   #if GOTO_FEATURE == ON
     if (park.state == PS_PARKED) return CE_SLEW_ERR_IN_PARK;
-    if (goTo.state != GS_NONE) { goTo.abort(); return CE_SLEW_IN_MOTION; }
+    if (goTo.state != GS_NONE) return CE_SLEW_IN_MOTION;
   #endif
 
   if (guideAction != GA_HOME) {

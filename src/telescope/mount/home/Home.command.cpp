@@ -8,6 +8,8 @@
 #include "../../../lib/nv/Nv.h"
 
 #include "../limits/Limits.h"
+#include "../Mount.h"
+#include "../goto/Goto.h"
 #include "../park/Park.h"
 #include "../site/Site.h"
 #include "../startupAuthority/StartupAuthority.h"
@@ -46,6 +48,7 @@ bool Home::command(char *reply, char *command, char *parameter, bool *suppressFr
     // :hC1,n#    Set home sense direction and home offset for axis1 arcseconds
     //            Returns: Nothing
     if (command[1] == 'C' && parameter[0] == '1' && parameter[1] == ',') {
+      if (state == HS_HOMING) { *commandError = CE_SLEW_IN_MOTION; *numericReply = false; return true; }
       if (parameter[2] == 'R' && parameter[3] == 0) {
         settings.axis1.senseReverse = !settings.axis1.senseReverse;
         V("MSG: Set Axis1 home reverse "); VL(settings.axis1.senseReverse);
@@ -63,6 +66,7 @@ bool Home::command(char *reply, char *command, char *parameter, bool *suppressFr
     // :hC2,n#    Set home sense direction and home offset for axis2 arcseconds
     //            Returns: Nothing
     if (command[1] == 'C' && parameter[0] == '2' && parameter[1] == ',') {
+      if (state == HS_HOMING) { *commandError = CE_SLEW_IN_MOTION; *numericReply = false; return true; }
       if (parameter[2] == 'R' && parameter[3] == 0) {
         settings.axis2.senseReverse = !settings.axis2.senseReverse;
         V("MSG: Set Axis2 home reverse "); VL(settings.axis2.senseReverse);
@@ -81,9 +85,13 @@ bool Home::command(char *reply, char *command, char *parameter, bool *suppressFr
     //            Point to the celestial pole.  GEM w/counterweights pointing downwards (CWD position).  Equatorial fork mounts at HA = 0.
     //            Returns: Nothing
     if (command[1] == 'F' && parameter[0] == 0) {
-      *commandError = reset(true);
-      park.reset();
-      limits.enabled(site.isDateTimeReady() && startupAuthority.trusted());
+      if (state == HS_HOMING || park.state == PS_PARKING || goTo.state != GS_NONE || mount.isSlewing()) *commandError = CE_SLEW_IN_MOTION; else {
+        *commandError = reset(true);
+        if (*commandError == CE_NONE) {
+          park.reset();
+          limits.enabled(site.isDateTimeReady() && startupAuthority.trusted());
+        }
+      }
       *numericReply = false;
     } else return false;
 

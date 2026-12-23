@@ -10,15 +10,17 @@
 
 class StartupAuthority {
   public:
-    enum class Reason : uint8_t { NotEstablished, NvFault, MotorFault };
+    enum class Reason : uint8_t { NotEstablished, NvFault, MotorFault, HomeSearch };
 
     void init();
     void begin();
 
     inline bool trusted() const { return trustedValue; }
+    inline bool hasLatchedFault() const { return !trustedValue && (untrustedReason == Reason::NvFault || untrustedReason == Reason::MotorFault); }
     bool required() const;
     CommandError validateManualMotion() const;
     void setTrusted(bool state, Reason reason = Reason::NotEstablished);
+    void invalidateHomeReference();
     void logStatus() const;
 
     inline bool trustEstablished() const { return trustEstablishedValue; }

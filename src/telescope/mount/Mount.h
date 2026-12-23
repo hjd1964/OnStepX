@@ -10,6 +10,7 @@
 #include "../../libApp/commands/ProcessCmds.h"
 #include "coordinates/Transform.h"
 #include "home/Home.h"
+#include "startupAuthority/StartupAuthority.h"
 
 enum RateCompensation: uint8_t {RC_NONE, RC_REFRACTION, RC_REFRACTION_DUAL, RC_MODEL, RC_MODEL_DUAL};
 
@@ -82,7 +83,8 @@ class Mount {
 
     // returns true if the mount is at the home (startup) position
     inline bool isHome() {
-      return abs(axis1.getInstrumentCoordinate() - home.getPosition(CR_MOUNT).a1) <= arcsecToRad(AXIS1_HOME_TOLERANCE) &&
+      return startupAuthority.trusted() &&
+             abs(axis1.getInstrumentCoordinate() - home.getPosition(CR_MOUNT).a1) <= arcsecToRad(AXIS1_HOME_TOLERANCE) &&
              abs(axis2.getInstrumentCoordinate() - home.getPosition(CR_MOUNT).a2) <= arcsecToRad(AXIS2_HOME_TOLERANCE);
     }
 

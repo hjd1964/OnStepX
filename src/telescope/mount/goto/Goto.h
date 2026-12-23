@@ -80,6 +80,13 @@ class Goto {
     // reset the alignment model
     void alignReset();
 
+    // cancel an unfinished alignment without changing the current model
+    void alignCancel();
+
+    // Complete an alignment waiting for its prerequisite home.
+    void alignHomeDone(bool success);
+    void alignCancelPending() { pendingAlignmentStars = 0; }
+
     // check if an align is in progress
     inline bool alignActive() { return alignState.lastStar > 0 && alignState.currentStar <= alignState.lastStar; }
 
@@ -184,6 +191,7 @@ class Goto {
     MeridianFlipHome meridianFlipHome = {false, false};
 
     AlignState alignState = {0, 0};
+    uint8_t pendingAlignmentStars = 0;
 
     float      usPerStepBase        = 128.0F;
     float      radsPerSecondCurrent;

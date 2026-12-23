@@ -47,6 +47,11 @@ void StartupAuthority::setTrusted(bool state, Reason reason) {
   if (trustedValue && site.isDateTimeReady()) limits.enabled(true);
 }
 
+void StartupAuthority::invalidateHomeReference() {
+  // Do not replace a latched NV or motor fault with the home-reference reason.
+  if (trustedValue || untrustedReason == Reason::NotEstablished) setTrusted(false, Reason::HomeSearch);
+}
+
 void StartupAuthority::logStatus() const {
   #if DEBUG != OFF
     if (trustedValue) { DF("MSG: Mount, startup authority trusted"); } else {
@@ -54,6 +59,7 @@ void StartupAuthority::logStatus() const {
       switch (untrustedReason) {
         case Reason::NvFault:    DF("NV fault blocked or revoked trust (latched)"); break;
         case Reason::MotorFault: DF("motor/encoder fault revoked trust (latched)"); break;
+        case Reason::HomeSearch: DF("home coordinate reference was not established"); break;
         default: DF("no authoritative coordinate basis established"); break;
       }
     }

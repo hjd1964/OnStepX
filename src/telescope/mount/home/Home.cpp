@@ -56,7 +56,15 @@ CommandError Home::request() {
     #endif
 
     if (park.state == PS_PARKED || park.state == PS_PARKING) return CE_SLEW_ERR_IN_PARK;
-    if (state == HS_HOMING) return CE_SLEW_IN_MOTION;
+    #if ALIGN_MAX_NUM_STARS > 1
+      if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
+    #endif
+    if (state == HS_HOMING) {
+      #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
+        goTo.alignCancelPending();
+      #endif
+      return CE_SLEW_IN_MOTION;
+    }
     if (!startupAuthority.trusted() && !hasSense) {
       DLF("WRN: Mount, home rejected because startup authority is not trusted and no home switches are present");
       startupAuthority.logStatus();
@@ -66,7 +74,23 @@ CommandError Home::request() {
     if (goTo.state != GS_NONE) return CE_SLEW_IN_MOTION;
     guide.stopPulseGuides();
     if (guide.state != GU_NONE) return CE_SLEW_IN_MOTION;
+    if (mount.isSlewing()) return CE_SLEW_IN_MOTION;
 
+    Coordinate homePosition = getPosition(CR_MOUNT_EQU);
+    #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
+      if (hasSense && startupAuthority.trusted()) {
+        double a1 = axis1.getInstrumentCoordinate() - homePosition.a1;
+        double a2 = axis2.getInstrumentCoordinate() - homePosition.a2;
+        VF("MSG: Mount, homing from a1="); V(radToDeg(a1)); VF(" degrees a2="); V(radToDeg(a2)); VLF(" degrees");
+        if (abs(a1) > degToRad(AXIS1_SENSE_HOME_DIST_LIMIT) - abs(arcsecToRad(settings.axis1.senseOffset))) return CE_SLEW_ERR_OUTSIDE_LIMITS;
+        if (abs(a2) > degToRad(AXIS2_SENSE_HOME_DIST_LIMIT) - abs(arcsecToRad(settings.axis2.senseOffset))) return CE_SLEW_ERR_OUTSIDE_LIMITS;
+      }
+    #endif
+
+    // Mechanical centering retains both the sky reference and alignment state.
+    #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
+      goTo.alignReset();
+    #endif
     failed = false;
     wasTracking = mount.isTracking();
     #if AXIS1_SECTOR_GEAR == ON || AXIS2_TANGENT_ARM == OFF
@@ -77,33 +101,31 @@ CommandError Home::request() {
     mount.enable(true);
     goTo.firstGoto = false;
 
-    Coordinate homePosition = getPosition(CR_MOUNT_EQU);
-
     if (hasSense) {
       CommandError e;
 
       #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
-        double a1 = axis1.getInstrumentCoordinate() - homePosition.a1;
-        double a2 = axis2.getInstrumentCoordinate() - homePosition.a2;
-
-        // both -180 to 180
-        VF("MSG: Mount, homing from a1="); V(radToDeg(a1)); VF(" degrees a2="); V(radToDeg(a2)); VLF(" degrees");
-        if (abs(a1) > degToRad(AXIS1_SENSE_HOME_DIST_LIMIT) - abs(arcsecToRad(settings.axis1.senseOffset))) return CE_SLEW_ERR_OUTSIDE_LIMITS;
-        if (abs(a2) > degToRad(AXIS2_SENSE_HOME_DIST_LIMIT) - abs(arcsecToRad(settings.axis2.senseOffset))) return CE_SLEW_ERR_OUTSIDE_LIMITS;
-
-        e = reset(false);
-        if (e != CE_NONE) return e;
+        mount.trackingRate = hzToSidereal(TRACKING_RATE_DEFAULT_HZ);
+        mount.trackingRateOffsetRA = 0.0F;
+        mount.trackingRateOffsetDec = 0.0F;
+        goTo.firstGoto = true;
       #endif
 
       VLF("MSG: Mount, guiding to home");
       state = HS_HOMING;
-      isRequestWithReset = false;
       #if MOUNT_COORDS_MEMORY == ON
         mount.saveCoordinateMemory(false);
       #endif
       e = guide.startHome();
       if (e != CE_NONE) {
-        state = HS_NONE;
+        failed = true;
+        // A partially started search remains active until its axes stop.
+        if (guide.state == GU_NONE) {
+          state = HS_NONE;
+          #if AXIS1_SECTOR_GEAR == ON
+            if (!startupAuthority.hasLatchedFault() && !mount.motorFault()) mount.tracking(wasTracking);
+          #endif
+        }
         return e;
       }
     } else {
@@ -118,20 +140,35 @@ CommandError Home::request() {
         }
         return result;
       #else
+        CommandError result = CE_NONE;
         #if AXIS1_SECTOR_GEAR == ON
           VLF("MSG: Mount, moving SG to home");
           axis1.setFrequencySlew(goTo.rate);
           axis1.setTargetCoordinate(axis1.getIndexPosition());
           VLF("Mount, axis1 home target coordinates set");
-          axis1.autoGoto(degToRadF((float)(SLEW_ACCELERATION_DIST)));
+          result = axis1.autoGoto(degToRadF((float)(SLEW_ACCELERATION_DIST)));
         #endif
         #if AXIS2_TANGENT_ARM == ON
           VLF("MSG: Mount, moving TA to home");
-          axis2.setFrequencySlew(goTo.rate*((float)(AXIS2_SLEW_RATE_PERCENT)/100.0F));
-          axis2.setTargetCoordinate(axis2.getIndexPosition());
-          VLF("Mount, axis2 home target coordinates set");
-          axis2.autoGoto(degToRadF((float)(SLEW_ACCELERATION_DIST)));
+          if (result == CE_NONE) {
+            axis2.setFrequencySlew(goTo.rate*((float)(AXIS2_SLEW_RATE_PERCENT)/100.0F));
+            axis2.setTargetCoordinate(axis2.getIndexPosition());
+            VLF("Mount, axis2 home target coordinates set");
+            result = axis2.autoGoto(degToRadF((float)(SLEW_ACCELERATION_DIST)));
+          }
         #endif
+        if (result != CE_NONE) {
+          axis1.autoSlewAbort();
+          axis2.autoSlewAbort();
+          failed = true;
+          if (mount.isSlewing()) state = HS_HOMING; else {
+            #if AXIS1_SECTOR_GEAR == ON
+              if (!startupAuthority.hasLatchedFault() && !mount.motorFault()) mount.tracking(wasTracking);
+            #endif
+          }
+          return result;
+        }
+        state = HS_HOMING;
       #endif
     }
   return CE_NONE;
@@ -152,9 +189,7 @@ CommandError Home::requestWithReset() {
     return CE_SLEW_ERR_UNSPECIFIED;
   }
   if (hasSense) {
-    CommandError result = request();
-    if (result == CE_NONE) isRequestWithReset = true;
-    return result;
+    return request();
   } else return reset();
 }
 
@@ -166,25 +201,33 @@ void Home::requestAborted() {
 
 // after finding home switches displace the mount axes as specified
 void Home::guideDone(bool success) {
+  if (mount.motorFault()) {
+    startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
+    success = false;
+  }
   if (!success) {
     state = HS_NONE;
     failed = true;
-    CommandError e = reset(isRequestWithReset);
-    if (e != CE_NONE) {
-      DF("WRN: Home::guideDone(), reset after sensed home failure failed (code "); D(e); DLF(")");
-    } else {
-      DLF("WRN: Home::guideDone(), sensed home failed");
-    }
+    #if AXIS1_SECTOR_GEAR == ON
+      if (!startupAuthority.hasLatchedFault() && !mount.motorFault()) mount.tracking(wasTracking);
+    #endif
+    goTo.alignHomeDone(false);
+    DLF("WRN: Home::guideDone(), sensed home failed");
     return;
   }
 
   #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
+    // The switches establish a new reference; don't expose partially updated coordinates.
+    startupAuthority.invalidateHomeReference();
     if (useOffset()) {
-      CommandError e = reset(isRequestWithReset, true);
-      if (e != CE_NONE) {
+      CommandError e = reset(false, true);
+      if (mount.motorFault()) startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
+      if (e != CE_NONE || !startupAuthority.trusted()) {
         state = HS_NONE;
         failed = true;
-        DF("WRN: Home::guideDone(), reset after sensed home failed (code "); D(e); DLF(")");
+        goTo.alignHomeDone(false);
+        if (e != CE_NONE) { DF("WRN: Home::guideDone(), reset after sensed home failed (code "); D(e); DLF(")"); }
+        else DLF("WRN: Home::guideDone(), sensed home did not establish coordinate trust");
         return;
       }
 
@@ -194,28 +237,42 @@ void Home::guideDone(bool success) {
         double a2 = axis2.getInstrumentCoordinate() - arcsecToRad(settings.axis2.senseOffset);
         V(radToDeg(a1)); VF(","); V(radToDeg(a2)); VLF(")");
         axis1.setTargetCoordinate(a1);
-        axis1.autoGoto(goTo.getRadsPerSecond());
+        e = axis1.autoGoto(goTo.getRadsPerSecond());
         axis2.setTargetCoordinate(a2);
-        axis2.autoGoto(goTo.getRadsPerSecond());
+        if (e == CE_NONE) e = axis2.autoGoto(goTo.getRadsPerSecond());
+        finishingMove = true;
+        if (e != CE_NONE) {
+          axis1.autoSlewAbort();
+          axis2.autoSlewAbort();
+        }
       #endif
       mount.syncFromOnStepToEncoders = true;
 
-      state = HS_NONE;
-      failed = false;
+      #if MOUNT_HOME_AT_OFFSETS == OFF
+        return;
+      #else
+        state = HS_NONE;
+        failed = false;
+        goTo.alignHomeDone(true);
+      #endif
     } else {
-      state = HS_NONE;
-      CommandError e = reset(isRequestWithReset, true);
-      if (e != CE_NONE) {
+      CommandError e = reset(false, true);
+      if (mount.motorFault()) startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
+      if (e != CE_NONE || !startupAuthority.trusted()) {
+        state = HS_NONE;
         failed = true;
-        DF("WRN: Home::guideDone(), reset after sensed home failed (code "); D(e); DLF(")");
+        goTo.alignHomeDone(false);
+        if (e != CE_NONE) { DF("WRN: Home::guideDone(), reset after sensed home failed (code "); D(e); DLF(")"); }
+        else DLF("WRN: Home::guideDone(), sensed home did not establish coordinate trust");
       } else {
+        state = HS_NONE;
         failed = false;
         mount.syncFromOnStepToEncoders = true;
+        goTo.alignHomeDone(true);
       }
     }
   #else
-    state = HS_NONE;
-    failed = false;
+    CommandError e = CE_NONE;
 
     #if AXIS1_SECTOR_GEAR == ON 
       VLF("MSG: Mount, sector gear set origin");
@@ -223,24 +280,80 @@ void Home::guideDone(bool success) {
       #if AXIS1_PEC == ON
         long wormPosition = pec.getWormPosition();
       #endif
-      if (axis1.resetPosition(0.0L) != 0) { DLF("WRN: Home::guideDone(), failed to resetPosition Axis1"); exit; }
+      e = axis1.resetPosition(0.0L);
+      if (e != CE_NONE) DLF("WRN: Home::guideDone(), failed to resetPosition Axis1");
       // the motor hasn't moved, so keep the PEC index where it was on the worm
       #if AXIS1_PEC == ON
-        pec.setWormPosition(wormPosition);
+        if (e == CE_NONE) pec.setWormPosition(wormPosition);
       #endif
-      if (limits.setInstrumentCoordinate(1, h, true) != CE_NONE) { DLF("WRN: Home::guideDone(), failed to setInstrumentCoordinate Axis1"); exit; }
-      mount.tracking(wasTracking);
+      if (e == CE_NONE) {
+        e = limits.setInstrumentCoordinate(1, h, true);
+        if (e != CE_NONE) DLF("WRN: Home::guideDone(), failed to setInstrumentCoordinate Axis1");
+      }
     #endif
 
     #if AXIS2_TANGENT_ARM == ON 
       VLF("MSG: Mount, tangent arm set origin");
       double d = axis2.getInstrumentCoordinate();
-      if (axis2.resetPosition(0.0L) != 0) { DLF("WRN: Home::guideDone(), failed to resetPosition Axis2"); exit; }
-      if (limits.setInstrumentCoordinate(2, d, true) != CE_NONE) { DLF("WRN: Home::guideDone(), failed to setInstrumentCoordinate Axis2"); exit; }
+      if (e == CE_NONE) {
+        e = axis2.resetPosition(0.0L);
+        if (e != CE_NONE) DLF("WRN: Home::guideDone(), failed to resetPosition Axis2");
+      }
+      if (e == CE_NONE) {
+        e = limits.setInstrumentCoordinate(2, d, true);
+        if (e != CE_NONE) DLF("WRN: Home::guideDone(), failed to setInstrumentCoordinate Axis2");
+      }
     #endif
 
+    if (e != CE_NONE) {
+      state = HS_NONE;
+      if (mount.motorFault()) startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
+      else startupAuthority.invalidateHomeReference();
+      mount.tracking(false);
+      failed = true;
+      goTo.alignHomeDone(false);
+      return;
+    }
+
+    failed = false;
     mount.captureNominalIndexPositions();
+    state = HS_NONE;
+    #if AXIS1_SECTOR_GEAR == ON
+      if (!startupAuthority.hasLatchedFault() && !mount.motorFault()) mount.tracking(wasTracking);
+    #endif
+    goTo.alignHomeDone(true);
   #endif
+}
+
+void Home::poll() {
+  #if AXIS1_SECTOR_GEAR == ON || AXIS2_TANGENT_ARM == ON
+    // Unsensed mechanical centering moves directly, without a goto state.
+    if (state == HS_HOMING && !hasSense) {
+      if (mount.isSlewing()) return;
+      bool fault = mount.motorFault();
+      failed = failed || fault;
+      if (fault) startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
+      #if AXIS1_SECTOR_GEAR == ON
+        failed = failed || !axis1.motionCompleted();
+      #endif
+      #if AXIS2_TANGENT_ARM == ON
+        failed = failed || !axis2.motionCompleted();
+      #endif
+      state = HS_NONE;
+      #if AXIS1_SECTOR_GEAR == ON
+        if (!startupAuthority.hasLatchedFault() && !fault) mount.tracking(wasTracking);
+      #endif
+      return;
+    }
+  #endif
+  if (!finishingMove || mount.isSlewing()) return;
+  finishingMove = false;
+  bool fault = mount.motorFault();
+  if (fault) startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
+  // A stopped move has reached home if its trusted coordinates are within tolerance.
+  failed = fault || !startupAuthority.trusted() || !mount.isHome();
+  state = HS_NONE;
+  goTo.alignHomeDone(!failed);
 }
 
 // once homed mark as done
@@ -252,6 +365,9 @@ void Home::requestDone() {
 
 // reset mount at home
 CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoordinates) {
+  #if ALIGN_MAX_NUM_STARS > 1
+    if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
+  #endif
   #if GOTO_FEATURE == ON
     if (goTo.state != GS_NONE) {
       axis1.autoSlewAbort();
@@ -264,6 +380,7 @@ CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoor
     if (guide.state == GU_HOME_GUIDE) guide.stop();
     return CE_SLEW_IN_MOTION;
   }
+  if (mount.isSlewing()) return CE_SLEW_IN_MOTION;
 
   // refresh the home position
   init();
@@ -321,6 +438,7 @@ CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoor
       #endif
       if (axis2.resetPosition(0.0L) != 0) {
         DLF("WRN: Home::reset(), failed to resetPosition Axis2");
+        startupAuthority.invalidateHomeReference();
         if (fullReset) mount.enable(MOUNT_ENABLE_IN_STANDBY == ON);
         return CE_SLEW_IN_MOTION;
       }
@@ -329,6 +447,7 @@ CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoor
     e = limits.setInstrumentCoordinate(1, homePosition.a1, true);
     if (e == CE_NONE) e = limits.setInstrumentCoordinate(2, homePosition.a2, true);
     if (e != CE_NONE) {
+      startupAuthority.invalidateHomeReference();
       if (fullReset) mount.enable(MOUNT_ENABLE_IN_STANDBY == ON);
       return e;
     }
