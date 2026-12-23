@@ -363,6 +363,9 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
 
           default: *commandError = CE_CMD_UNKNOWN; break;
         }
+        #if AXIS2_TANGENT_ARM == ON
+          if (f != 0.0F) { *commandError = CE_0; return true; }
+        #endif
       } else
 
       // :SXEM,[n]#   Set mount type (for next restart), 0 default or 5 Tracker
@@ -437,8 +440,12 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
       if (settings.rc == RC_MODEL_DUAL) settings.rc = RC_MODEL;
     } else
     if (command[1] == '2') {
-      if (settings.rc == RC_REFRACTION) settings.rc = RC_REFRACTION_DUAL; else
-      if (settings.rc == RC_MODEL) settings.rc = RC_MODEL_DUAL;
+      #if AXIS2_TANGENT_ARM == ON
+        *commandError = CE_0;
+      #else
+        if (settings.rc == RC_REFRACTION) settings.rc = RC_REFRACTION_DUAL; else
+        if (settings.rc == RC_MODEL) settings.rc = RC_MODEL_DUAL;
+      #endif
     } else
     if (command[1] == 'S') { trackingRate = hzToSidereal(SOLAR_RATE_HZ); } else
     if (command[1] == 'K') { trackingRate = hzToSidereal(KING_RATE_HZ); } else

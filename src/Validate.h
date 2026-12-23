@@ -493,6 +493,10 @@
   #error "Configuration (Config.h): Setting AXIS2_TANGENT_ARM_CORRECTION unknown, use OFF or ON."
 #endif
 
+#if AXIS1_SECTOR_GEAR == ON && AXIS2_TANGENT_ARM == ON && (((AXIS1_SENSE_HOME) == OFF) != ((AXIS2_SENSE_HOME) == OFF))
+  #error "Configuration (Config.h): A mount with both AXIS1_SECTOR_GEAR and AXIS2_TANGENT_ARM requires home switches on both axes or neither axis."
+#endif
+
 #if MOUNT_ALTERNATE_ORIENTATION != OFF && MOUNT_ALTERNATE_ORIENTATION != ON
   #error "Configuration (Config.h): Setting MOUNT_ALTERNATE_ORIENTATION unknown, use ON or OFF"
 #endif
@@ -503,6 +507,10 @@
 
 #if MOUNT_COORDS_MEMORY != ON && MOUNT_COORDS_MEMORY != OFF
   #error "Configuration (Config.h): Setting MOUNT_COORDS_MEMORY unknown, use ON or OFF"
+#endif
+
+#if MOUNT_COORDS_MEMORY == ON && (AXIS1_SECTOR_GEAR == ON || AXIS2_TANGENT_ARM == ON)
+  #error "Configuration (Config.h): MOUNT_COORDS_MEMORY must be OFF with AXIS1_SECTOR_GEAR or AXIS2_TANGENT_ARM."
 #endif
 
 #if MOUNT_TRACKER != ON && MOUNT_TRACKER != OFF
@@ -683,6 +691,10 @@
 
 #if TRACK_COMPENSATION_DEFAULT != OFF && (TRACK_COMPENSATION_DEFAULT < COMPENSATED_TRACKING_FIRST || TRACK_COMPENSATION_DEFAULT > COMPENSATED_TRACKING_LAST)
   #error "Configuration (Config.h): Setting TRACK_COMPENSATION_DEFAULT unknown, use OFF or REFRACTION or REFRACTION_DUAL or MODEL or MODEL_DUAL."
+#endif
+
+#if AXIS2_TANGENT_ARM == ON && (TRACK_COMPENSATION_DEFAULT == REFRACTION_DUAL || TRACK_COMPENSATION_DEFAULT == MODEL_DUAL)
+  #error "Configuration (Config.h): AXIS2_TANGENT_ARM requires single-axis tracking compensation."
 #endif
 
 #if TRACK_COMPENSATION_MEMORY != ON && TRACK_COMPENSATION_MEMORY != OFF

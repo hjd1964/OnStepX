@@ -114,7 +114,8 @@ void Mount::begin() {
   site.init();
 
   // invalid mount type, set default
-  if (!isTracker() && (settings.mountType < MOUNT_SUBTYPE_FIRST || settings.mountType > MOUNT_SUBTYPE_LAST)) {
+  if (!isTracker() && (settings.mountType < MOUNT_SUBTYPE_FIRST || settings.mountType > MOUNT_SUBTYPE_LAST ||
+                       (AXIS2_TANGENT_ARM == ON && settings.mountType != GEM && settings.mountType != FORK))) {
     settings.mountType = MOUNT_SUBTYPE;
     nv().kv().put(nvKey, settings);
     VLF("MSG: Transform, revert mount type to default");
@@ -125,6 +126,11 @@ void Mount::begin() {
 
   // setup compensated tracking as configured
   if (TRACK_COMPENSATION_MEMORY == OFF) settings.rc = RC_DEFAULT;
+  #if AXIS2_TANGENT_ARM == ON
+    // A previously saved dual-axis mode is not supported with a tangent arm.
+    if (settings.rc == RC_MODEL_DUAL) settings.rc = RC_MODEL;
+    if (settings.rc == RC_REFRACTION_DUAL) settings.rc = RC_REFRACTION;
+  #endif
   if (!transform.isEquatorial()) {
     if (settings.rc == RC_MODEL) settings.rc = RC_MODEL_DUAL;
     if (settings.rc == RC_REFRACTION) settings.rc = RC_REFRACTION_DUAL;
