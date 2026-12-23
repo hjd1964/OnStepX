@@ -44,8 +44,12 @@ void Park::init() {
 
 // sets the park position
 CommandError Park::set(bool ignoreTrust) {
+  #if ALIGN_MAX_NUM_STARS > 1
+    if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
+  #endif
   if (state == PS_PARK_FAILED) return CE_PARK_FAILED;
   if (state == PS_PARKED)      return CE_PARKED;
+  if (state == PS_PARKING || home.state == HS_HOMING || mount.isSlewing()) return CE_SLEW_IN_MOTION;
   if (goTo.state != GS_NONE)   return CE_SLEW_IN_MOTION;
   guide.stopPulseGuides();
   if (guide.state != GU_NONE)  return CE_SLEW_IN_MOTION;
@@ -149,6 +153,8 @@ CommandError Park::request() {
       VF(": Mount::parkGoto(), Failed to start goto (CE "); V(e); VL(")");
       return e;
     }
+    // Cancel only after the park goto is accepted; preserve its coordinate model.
+    if (goTo.alignActive()) goTo.alignCancel();
   return CE_NONE;
 }
 
@@ -271,7 +277,11 @@ void Park::backlashEnable(bool enable) {
 
 // returns a parked telescope to operation
 CommandError Park::restore(bool withTrackingOn) {
+  #if ALIGN_MAX_NUM_STARS > 1
+    if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
+  #endif
   if (!settings.saved) return CE_NO_PARK_POSITION_SET;
+  if (state == PS_PARKING || home.state == HS_HOMING || goTo.state != GS_NONE || mount.isSlewing()) return CE_SLEW_IN_MOTION;
   if (!startupAuthority.trusted()) {
     DLF("WRN: Mount, unpark rejected because startup authority is not trusted");
     startupAuthority.logStatus();
