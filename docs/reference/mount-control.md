@@ -215,15 +215,16 @@ counter changes depend on the position source and reset authority:
 | Authoritative home/origin workflow | Can establish trust and capture nominal indexes. |
 | Ordinary non-authoritative reset | Cannot grant missing/revoked trust. |
 | Absolute motor encoder or accepted external absolute position | Subsequent resets preserve motor counters and instrument coordinates; startup explicitly establishes the home mapping before encoder counter initialization. |
-| Non-authoritative reset, no absolute source, with sync limits active | Motor positions and the nominal sync reference are retained. Sync-distance checks apply unless the reset is an explicit Home/Reset or an unsensed alignment-start reset in a non-strict startup mode. A successful sensed home establishes a new reference without these checks. |
+| Non-authoritative reset, no absolute source, with sync limits active | Motor positions are retained. Sync-distance checks apply and the nominal sync reference is retained, unless the reset is an explicit Home/Reset or an unsensed alignment-start reset in a non-strict startup mode; those resets establish a new nominal reference. A successful sensed home also establishes a new reference without these checks. |
 
 `MOUNT_STARTUP_MODE SA_AUTO` or `SA_PERMISSIVE` bypasses axis sync-distance checks
 for an explicit Home/Reset and for the unsensed reset at the start of an alignment.
 `SA_STRICT` retains those checks when limits are enabled. With coordinate memory
 enabled, `SA_AUTO` and `SA_STRICT` have similar startup trust requirements, but
-differ in this reset policy. The motor
-counters and nominal sync reference are retained; this does not establish a new
-origin or restore missing/revoked trust. Normal Sync, startup and park restoration
+differ in this reset policy. The motor counters are retained, and after both axes
+are updated successfully the reset captures a new nominal sync reference for later
+Syncs. This does not establish a new coordinate origin or restore missing/revoked
+trust. Normal Sync, startup and park restoration
 retain their existing behavior. Use it only when the mount is physically at home:
 an incorrect home position can make the coordinate-based motion limits incorrect.
 

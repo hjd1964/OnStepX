@@ -422,7 +422,7 @@ CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoor
 
     CommandError e = CE_NONE;
     if (syncCoordinates) {
-      // Adjust the home mapping like Sync, retaining counters and nominal indexes.
+      // Adjust the home mapping like Sync, retaining motor counters.
       e = limits.validateInstrumentCoordinate(1, homePosition.a1, allowDistantSync);
       if (e == CE_NONE) e = limits.validateInstrumentCoordinate(2, homePosition.a2, allowDistantSync);
       if (e != CE_NONE) {
@@ -463,7 +463,9 @@ CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoor
     if (syncCoordinates) mount.syncFromOnStepToEncoders = true;
   }
 
-  if (resetCoordinates || authoritative) mount.captureNominalIndexPositions();
+  // An explicit bypass establishes the new mapping as the sync reference only
+  // after both axes have been updated successfully.
+  if (resetCoordinates || authoritative || (syncCoordinates && allowDistantSync)) mount.captureNominalIndexPositions();
 
   axis1.setBacklash(mount.settings.backlash.axis1);
   axis2.setBacklash(mount.settings.backlash.axis2);
