@@ -21,11 +21,10 @@
 void parkSignalWrapper() { park.signal(); }
 
 void Park::init() {
-  nvKey = nv().kv().computeKey("PARK_SETTINGS");
+  nvKey = nv().kv().computeKey("PARK_SETTINGS_V2");
   nvKeyAxisPosition = nv().kv().computeKey("PARK_AXES");
-  if (!nv().kv().getOrInit(nvKey, settings)) { DLF("WRN: Nv, init failed for PARK_SETTINGS"); }
+  if (!nv().kv().getOrInit(nvKey, settings)) { DLF("WRN: Nv, init failed for PARK_SETTINGS_V2"); }
   state = settings.state;
-  if (!settings.saved) set(true);
 
   // configure any associated sense/signal pins
   #if (PARK_SENSE) != OFF && (PARK_SENSE_PIN) != OFF
@@ -43,7 +42,7 @@ void Park::init() {
 }
 
 // sets the park position
-CommandError Park::set(bool ignoreTrust) {
+CommandError Park::set() {
   #if ALIGN_MAX_NUM_STARS > 1
     if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
   #endif
@@ -54,7 +53,7 @@ CommandError Park::set(bool ignoreTrust) {
   guide.stopPulseGuides();
   if (guide.state != GU_NONE)  return CE_SLEW_IN_MOTION;
   if (mount.motorFault())      return CE_SLEW_ERR_HARDWARE_FAULT;
-  if (!ignoreTrust && !startupAuthority.trusted()) {
+  if (!startupAuthority.trusted()) {
     DLF("WRN: Mount, set park rejected because startup authority is not trusted");
     startupAuthority.logStatus();
     return CE_SLEW_ERR_UNSPECIFIED;
@@ -65,10 +64,11 @@ CommandError Park::set(bool ignoreTrust) {
   bool wasTracking = mount.isTracking();
   mount.tracking(false);
 
-  // get our current position in equatorial coordinates
-  Coordinate current = mount.getPosition(CR_MOUNT_EQU);
+  // Park positions refer to the mount, independent of the pointing model.
+  Coordinate current = mount.getMountPosition(CR_MOUNT_EQU);
 
   // save as the park position
+  ParkSettings priorSettings = settings;
   settings.state = state;
   settings.position.h = current.h;
   settings.position.d = current.d;
@@ -79,10 +79,15 @@ CommandError Park::set(bool ignoreTrust) {
     } else settings.position.pierSide = PIER_SIDE_EAST;
   }
   settings.saved = true;
-  nv().kv().put(nvKey, settings);
+  if (nv().kv().put(nvKey, settings) != KvPartition::Status::Ok) {
+    settings = priorSettings;
+    mount.tracking(wasTracking);
+    DLF("ERR: Mount, saving park position failed");
+    return CE_SLEW_ERR_UNSPECIFIED;
+  }
 
   #if ALIGN_MAX_NUM_STARS > 1
-    transform.align.modelWrite();
+    if (transform.align.modelReady()) transform.align.modelWrite();
   #endif
 
   mount.tracking(wasTracking);
@@ -129,7 +134,7 @@ CommandError Park::request() {
 
     // get the park coordinate ready
     backlashEnable(false);
-    Coordinate parkTarget;
+    Coordinate parkTarget = {};
     parkTarget.h = settings.position.h;
     parkTarget.d = settings.position.d;
     parkTarget.pierSide = settings.position.pierSide;
@@ -138,8 +143,8 @@ CommandError Park::request() {
 
     // goto the park (mount) target coordinate
     VLF("MSG: Mount, parking");
-    if (parkTarget.pierSide == PIER_SIDE_EAST) e = goTo.request(parkTarget, PSS_EAST_ONLY, false); else
-    if (parkTarget.pierSide == PIER_SIDE_WEST) e = goTo.request(parkTarget, PSS_WEST_ONLY, false);
+    if (parkTarget.pierSide == PIER_SIDE_EAST) e = goTo.request(parkTarget, PSS_EAST_ONLY, TargetFrame::Mount); else
+    if (parkTarget.pierSide == PIER_SIDE_WEST) e = goTo.request(parkTarget, PSS_WEST_ONLY, TargetFrame::Mount);
 
     if (e != CE_NONE) {
       backlashEnable(true);
@@ -220,7 +225,7 @@ void Park::requestDone() {
     nv().kv().put(nvKey, settings);
 
     #if ALIGN_MAX_NUM_STARS > 1  
-      transform.align.modelWrite();
+      if (transform.align.modelReady()) transform.align.modelWrite();
     #endif
 
     VLF("MSG: Mount, parking done");
@@ -342,7 +347,7 @@ CommandError Park::restore(bool withTrackingOn) {
     #endif
 
     // get the park coordinate ready
-    Coordinate parkTarget;
+    Coordinate parkTarget = {};
     parkTarget.h = settings.position.h;
     parkTarget.d = settings.position.d;
     parkTarget.pierSide = settings.position.pierSide;

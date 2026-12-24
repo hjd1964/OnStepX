@@ -374,8 +374,9 @@ void Limits::poll() {
           if (goTo.isAutoFlipEnabled() && mount.isTracking()) {
             limitsDisablePeriod(1.0F);
             VLF("MSG: Mount, start automatic meridian flip");
-            Coordinate target = mount.getMountPosition();
-            CommandError e = goTo.request(target, PSS_EAST_ONLY, false);
+            // Preserve the sky position while applying the model for the new side.
+            Coordinate target = mount.getPosition();
+            CommandError e = goTo.request(target, PSS_EAST_ONLY);
             if (e != CE_NONE) {
               stopAxis1(GA_FORWARD);
               error.meridian.west = true;
@@ -419,8 +420,9 @@ void Limits::poll() {
         if (current.pierSide == PIER_SIDE_EAST && goTo.isAutoFlipEnabled() && mount.isTracking()) {
           limitsDisablePeriod(1.0F);
           VLF("MSG: Mount, start automatic meridian flip");
-          Coordinate target = mount.getMountPosition();
-          CommandError e = goTo.request(target, PSS_WEST_ONLY, false);
+          // Preserve the sky position while applying the model for the new side.
+          Coordinate target = mount.getPosition();
+          CommandError e = goTo.request(target, PSS_WEST_ONLY);
           if (e != CE_NONE) {
             stopAxis1(GA_FORWARD);
             error.limit.axis1.max = true;

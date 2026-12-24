@@ -49,6 +49,9 @@ class Home {
     // once homed mark as done
     void requestDone();
 
+    // stop tracking and restore its default rate and offsets
+    void resetTracking();
+
     // reset mount at home; initializeCoordinates is reserved for startup origin initialization
     CommandError reset(bool fullReset = true, bool authoritative = false, bool initializeCoordinates = false);
 

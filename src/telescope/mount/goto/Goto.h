@@ -16,6 +16,12 @@ enum GotoStage: uint8_t            {GG_NONE, GG_ABORT, GG_READY_ABORT, GG_WAYPOI
 enum GotoType: uint8_t             {GT_NONE, GT_HOME, GT_PARK};
 enum PierSideSelect: uint8_t       {PSS_NONE, PSS_EAST, PSS_WEST, PSS_BEST, PSS_AUTO, PSS_EAST_ONLY, PSS_WEST_ONLY, PSS_SAME_ONLY};
 
+enum class TargetFrame: uint8_t {
+  NativeSky,    // client-facing sky coordinates; convert refraction as configured
+  ObservedSky,  // refraction handled; angles in mount-type coordinates, model still needed
+  Mount         // mount-type angles, without a pointing-model correction
+};
+
 typedef struct MeridianFlipHome {
   bool paused;
   bool resume;
@@ -47,14 +53,14 @@ class Goto {
     // goto to equatorial target position (Native coordinate system) using the defaut preferredPierSide
     CommandError request();
 
-    // goto equatorial position (Native or Mount coordinate system)
-    CommandError request(Coordinate coords, PierSideSelect pierSideSelect, bool native = true);
+    // goto a position in the specified coordinate frame
+    CommandError request(Coordinate coords, PierSideSelect pierSideSelect, TargetFrame frame = TargetFrame::NativeSky);
 
     // sync to equatorial target position (Native coordinate system) using the default preferredPierSide
     CommandError requestSync();
 
-    // sync to equatorial position (Native or Mount coordinate system)
-    CommandError requestSync(Coordinate coords, PierSideSelect pierSideSelect, bool native = true);
+    // sync to a position in the specified coordinate frame
+    CommandError requestSync(Coordinate coords, PierSideSelect pierSideSelect, TargetFrame frame = TargetFrame::NativeSky);
 
     // get target equatorial position (Native coordinate system)
     inline Coordinate getGotoTarget() { return gotoTarget; }
@@ -62,8 +68,8 @@ class Goto {
     // set target equatorial position (Native coordinate system)
     inline void setGotoTarget(Coordinate *coords) { gotoTarget = *coords; }
 
-    // checks for valid target and determines pier side (Mount coordinate system)
-    CommandError setTarget(Coordinate *coords, PierSideSelect pierSideSelect, bool isGoto = true);
+    // validate an observed-sky or mount target and determine its pier side
+    CommandError setTarget(Coordinate *coords, PierSideSelect pierSideSelect, bool isGoto = true, TargetFrame frame = TargetFrame::ObservedSky);
 
     // abort any presently active goto
     void abort();

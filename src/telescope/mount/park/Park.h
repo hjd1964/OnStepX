@@ -31,6 +31,7 @@ typedef struct ParkAxisPosition {
   double axis1StepsPerMeasure;
   double axis2StepsPerMeasure;
 } ParkAxisPosition;
+
 #pragma pack()
 
 class Park {
@@ -40,7 +41,7 @@ class Park {
     bool command(char *reply, char *command, char *parameter, bool *suppressFrame, bool *numericReply, CommandError *commandError);
 
     // sets a park position
-    CommandError set(bool ignoreTrust = false);
+    CommandError set();
 
     // move the mount to the park position
     CommandError request();

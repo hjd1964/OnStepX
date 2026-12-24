@@ -50,6 +50,8 @@ class Transform {
     void mountToObservedPlace(Coordinate *coord, bool *modelFallback = nullptr);
     // converts from Observed to Mount coordinates (adds pointing model to coordinates)
     void observedPlaceToMount(Coordinate *coord, bool *modelFallback = nullptr);
+    // update a1/a2 from horizon coordinates for Alt/Azm, or h/d otherwise
+    void setCoordinateAxes(Coordinate *coord);
 
     // converts from Instrument (angular) to Mount (equatorial or horizon) coordinates
     // Retain lastPierSide within poleTolerance radians of the orientation pole.

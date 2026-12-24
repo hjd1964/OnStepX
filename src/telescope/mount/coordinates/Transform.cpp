@@ -133,6 +133,10 @@ void Transform::observedPlaceToMount(Coordinate *coord, bool *modelFallback) {
     (void)(*coord);
   #endif
 
+  setCoordinateAxes(coord);
+}
+
+void Transform::setCoordinateAxes(Coordinate *coord) {
   if (mountType == ALTAZM) {
     coord->a1 = coord->z;
     coord->a2 = coord->a;

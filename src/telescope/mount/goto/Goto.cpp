@@ -82,7 +82,7 @@ CommandError Goto::request() {
 #if GOTO_FEATURE == ON
 
 // goto equatorial position (Native or Mount coordinate system)
-CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, bool native) {
+CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, TargetFrame frame) {
   #if ALIGN_MAX_NUM_STARS > 1
     if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
   #endif
@@ -92,12 +92,13 @@ CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, boo
     return CE_SLEW_ERR_UNSPECIFIED;
   }
 
-  if (native) {
+  if (frame == TargetFrame::NativeSky) {
     coords.pierSide = PIER_SIDE_NONE;
     transform.nativeToMount(&coords);
+    frame = TargetFrame::ObservedSky;
   }
 
-  CommandError e = setTarget(&coords, pierSideSelect);
+  CommandError e = setTarget(&coords, pierSideSelect, true, frame);
   if (e == CE_SLEW_IN_SLEW) { abort(); return e; }
   if (e != CE_NONE) return e;
 
@@ -221,10 +222,10 @@ CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, boo
 #else
 
 // sync replaces goto to equatorial position (Native or Mount coordinate system) when GOTO_FEATURE is OFF
-CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, bool native) {
+CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, TargetFrame frame) {
   mountStatus.soundAlert();
 
-  return requestSync(coords, pierSideSelect, native);
+  return requestSync(coords, pierSideSelect, frame);
 }
 #endif
 
@@ -234,7 +235,7 @@ CommandError Goto::requestSync() {
 }
 
 // sync to equatorial position (Native or Mount coordinate system)
-CommandError Goto::requestSync(Coordinate coords, PierSideSelect pierSideSelect, bool native) {
+CommandError Goto::requestSync(Coordinate coords, PierSideSelect pierSideSelect, TargetFrame frame) {
   #if ALIGN_MAX_NUM_STARS > 1
     if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
   #endif
@@ -247,12 +248,13 @@ CommandError Goto::requestSync(Coordinate coords, PierSideSelect pierSideSelect,
   CommandError e = limits.validateSyncPole(coords.d);
   if (e != CE_NONE) return e;
 
-  if (native) {
+  if (frame == TargetFrame::NativeSky) {
     coords.pierSide = PIER_SIDE_NONE;
     transform.nativeToMount(&coords);
+    frame = TargetFrame::ObservedSky;
   }
 
-  e = setTarget(&coords, pierSideSelect, false);
+  e = setTarget(&coords, pierSideSelect, false, frame);
   if (e != CE_NONE) return e;
   
   if (mount.isHome()) mount.tracking(true);
@@ -279,7 +281,8 @@ CommandError Goto::requestSync(Coordinate coords, PierSideSelect pierSideSelect,
 }
 
 // checks for valid target and determines pier side (Mount coordinate system)
-CommandError Goto::setTarget(Coordinate *coords, PierSideSelect pierSideSelect, bool isGoto) {
+CommandError Goto::setTarget(Coordinate *coords, PierSideSelect pierSideSelect, bool isGoto, TargetFrame frame) {
+  if (frame != TargetFrame::ObservedSky && frame != TargetFrame::Mount) return CE_PARAM_FORM;
   CommandError e = validate();
   if (e == CE_SLEW_ERR_IN_STANDBY && (encodersPresent || mount.isHome())) {
     mount.enable(true);
@@ -347,7 +350,7 @@ CommandError Goto::setTarget(Coordinate *coords, PierSideSelect pierSideSelect, 
   if (dist(a1, a1e) > dist(a2, a2e)) eastDistance = dist(a1, a1e); else eastDistance = dist(a2, a2e);
   if (dist(a1, a1w) > dist(a2, a2w)) westDistance = dist(a1, a1w); else westDistance = dist(a2, a2w);
 
-  if (mount.isHome() && transform.mountType == GEM) {
+  if (mount.isHome() && transform.mountType == GEM && park.state != PS_PARKING && home.state != HS_HOMING) {
     VLF("MSG: Mount, set-target destination from home based on HA");
     if (target.h < 0) pierSideSelect = PSS_WEST; else pierSideSelect = PSS_EAST;
   }
@@ -404,7 +407,8 @@ CommandError Goto::setTarget(Coordinate *coords, PierSideSelect pierSideSelect, 
   if (target.pierSide == PIER_SIDE_EAST) target.a1Correction = axis1TargetCorrectionE;
   if (target.pierSide == PIER_SIDE_WEST) target.a1Correction = axis1TargetCorrectionW;
 
-  transform.observedPlaceToMount(&target);
+  if (frame == TargetFrame::ObservedSky) transform.observedPlaceToMount(&target);
+  else transform.setCoordinateAxes(&target);
   if (transform.mountType == ALTAZM) transform.horToEqu(&target); else
   if (transform.mountType == ALTALT) transform.aaToEqu(&target); else transform.equToHor(&target);
 

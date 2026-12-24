@@ -84,6 +84,8 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
         *commandError = home.reset();
         if (*commandError != CE_NONE) return true;
       #endif
+      // Starting a new alignment intentionally replaces the previous model.
+      alignReset();
       mount.tracking(true);
 
       // start align...

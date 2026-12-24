@@ -87,10 +87,6 @@ CommandError Home::request() {
       }
     #endif
 
-    // Mechanical centering retains both the sky reference and alignment state.
-    #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
-      goTo.alignReset();
-    #endif
     failed = false;
     wasTracking = mount.isTracking();
     #if AXIS1_SECTOR_GEAR == ON || AXIS2_TANGENT_ARM == OFF
@@ -117,6 +113,13 @@ CommandError Home::request() {
         mount.saveCoordinateMemory(false);
       #endif
       e = guide.startHome();
+      #if AXIS1_SECTOR_GEAR == OFF && AXIS2_TANGENT_ARM == OFF
+        if (e == CE_NONE || guide.state != GU_NONE) {
+          // A switch search establishes the mount orientation anew.
+          startupAuthority.invalidateHomeReference();
+          if (goTo.alignActive()) goTo.alignCancel();
+        }
+      #endif
       if (e != CE_NONE) {
         failed = true;
         // A partially started search remains active until its axes stop.
@@ -133,7 +136,8 @@ CommandError Home::request() {
         VLF("MSG: Mount, moving to home");
         state = HS_HOMING;
 
-        CommandError result = goTo.request(homePosition, PSS_EAST_ONLY, false);
+        CommandError result = goTo.request(homePosition, PSS_EAST_ONLY, TargetFrame::Mount);
+        if (result == CE_NONE && goTo.alignActive()) goTo.alignCancel();
         if (result != CE_NONE) {
           DF("WRN: Mount, moving to home goto failed (code "); D(result); DLF(")");
           state = HS_NONE;
@@ -360,7 +364,16 @@ void Home::poll() {
 void Home::requestDone() {
   state = HS_NONE;
   failed = false;
-  reset(false);
+  // Unsensed return home provides no new coordinate reference.
+  resetTracking();
+}
+
+void Home::resetTracking() {
+  mount.tracking(false);
+  mount.trackingRate = hzToSidereal(TRACKING_RATE_DEFAULT_HZ);
+  mount.trackingRateOffsetRA = 0.0F;
+  mount.trackingRateOffsetDec = 0.0F;
+  goTo.firstGoto = true;
 }
 
 // reset mount at home
@@ -386,11 +399,7 @@ CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoor
   init();
 
   // stop tracking and set default rate
-  mount.tracking(false);
-  mount.trackingRate = hzToSidereal(TRACKING_RATE_DEFAULT_HZ);
-  mount.trackingRateOffsetRA = 0.0F;
-  mount.trackingRateOffsetDec = 0.0F;
-  goTo.firstGoto = true;
+  resetTracking();
 
   tasks.yieldMicros(10000);
 
@@ -467,7 +476,7 @@ CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoor
     mount.enable(MOUNT_ENABLE_IN_STANDBY == ON);
 
     #if GOTO_FEATURE == ON
-      goTo.alignReset();
+      if (goTo.alignActive()) goTo.alignCancel();
     #endif
 
     VF("MSG: Mount, reset at home (");
