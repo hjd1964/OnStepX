@@ -30,10 +30,12 @@ been lost; see [Startup](startup.md).
 
 ### Position trust and home status
 
-During an ordinary two-axis home switch search, OnStepX retains the existing
-position reference as the axes move. A stop or switch-search failure preserves
-that reference; a successful search can establish trust if it was missing.
+During an ordinary two-axis home switch search, OnStepX treats the position
+reference as untrusted until the switches establish a new reference. If the
+search is stopped or fails, the reference remains untrusted.
 Motor or encoder faults, or an incomplete coordinate reset, can revoke trust.
+During the switch search and its abort, position queries report the home
+coordinates as a placeholder; they do not describe the mount's actual location.
 The at-home indication is suppressed while the search is in progress.
 
 Sector-gear and tangent-arm centering retains the existing position reference,
@@ -57,8 +59,10 @@ position reference.
 
 ### Alignment and parking
 
-An ordinary home starts a fresh alignment context. Sector-gear and tangent-arm
-centering retains both the pointing model and any alignment in progress. When
+An accepted ordinary home cancels an alignment in progress but retains the
+completed pointing model. An unsensed return uses the mount's home coordinates
+without applying the pointing model and retains its existing coordinate reference.
+Sector-gear and tangent-arm centering retains both the pointing model and any alignment in progress. When
 `ALIGN_AUTO_HOME` is enabled and home switches are
 fitted, starting an alignment first finds home; tracking and the new alignment
 start with a fresh model after homing completes. If homing fails, the alignment

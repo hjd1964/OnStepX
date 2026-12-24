@@ -195,12 +195,16 @@ If no explicit timeout is supplied, home travel bounds and slew rate determine
 it. Timeout, motion errors, motor faults, or conflicting common min/max sense
 can abort the search. For ordinary two-axis homing, `home.guideDone(true)`
 performs an authoritative reset; a failed search does not assign home coordinates.
-An ordinary stop or switch-search failure retains existing coordinate trust;
-a successful two-axis search can establish trust if missing. Sector-gear and
+An ordinary switch search revokes coordinate trust; a stopped or failed search
+leaves it untrusted, while a successful two-axis search can establish trust. Sector-gear and
 tangent-arm searches center the mechanism and cannot establish missing trust.
 They retain both the pointing model and any alignment in progress.
 Motor or encoder faults and incomplete coordinate resets can revoke trust.
 Coordinate memory is marked untrusted during the search, including if power is lost.
+
+Ordinary home operations retain the completed pointing model and cancel an
+unfinished alignment. Unsensed return to home uses mount coordinates without
+the pointing model and does not reset the axis coordinate reference on arrival.
 
 A home reset stops tracking, clears rate offsets and goto first-use state,
 and restores applicable backlash/slow-slew defaults. Coordinate and motor

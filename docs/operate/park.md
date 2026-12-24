@@ -14,6 +14,11 @@ They require a trusted coordinate reference; park state does not create one.
    status. An accepted request alone is not completion.
 5. Test Unpark and a short move, then park successfully again before power-off.
 
+Park positions use mount coordinates, so changing the pointing model does not
+change the destination. The model is retained during parking. After updating,
+save and test a new park position; previously saved park positions and parked
+state are not retained.
+
 | Protocol command | Purpose |
 | --- | --- |
 | `:hQ#` | Save the current park destination. |
