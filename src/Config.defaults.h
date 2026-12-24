@@ -660,7 +660,7 @@
 #ifndef MOUNT_TRACKER
 #define MOUNT_TRACKER                 OFF                         // ON allows reboot-only Tracker selection through SWS/:SXEM,5#
 #endif
-// SA_STRICT requires an authority source
+// SA_STRICT requires an authority source and enforces active sync limits on explicit home and alignment-start resets
 // SA_AUTO grants legacy session trust only when neither paired absolute authority nor coordinate memory are configured
 // SA_PERMISSIVE always grants boot trust
 #ifndef MOUNT_STARTUP_MODE

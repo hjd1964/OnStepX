@@ -179,7 +179,7 @@ CommandError Home::request() {
 }
 
 // reset mount, moves to the home position first if home switches are present
-CommandError Home::requestWithReset() {
+CommandError Home::requestWithReset(bool allowDistantSync) {
   #if GOTO_FEATURE == OFF
     DLF("WRN: Mount, reset/home rejected because goto is disabled");
     return CE_SLEW_ERR_UNSPECIFIED;
@@ -194,7 +194,7 @@ CommandError Home::requestWithReset() {
   }
   if (hasSense) {
     return request();
-  } else return reset();
+  } else return reset(true, false, false, allowDistantSync);
 }
 
 // clear home state on abort
@@ -377,7 +377,7 @@ void Home::resetTracking() {
 }
 
 // reset mount at home
-CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoordinates) {
+CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoordinates, bool allowDistantSync) {
   #if ALIGN_MAX_NUM_STARS > 1
     if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
   #endif
@@ -423,8 +423,8 @@ CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoor
     CommandError e = CE_NONE;
     if (syncCoordinates) {
       // Adjust the home mapping like Sync, retaining counters and nominal indexes.
-      e = limits.validateInstrumentCoordinate(1, homePosition.a1);
-      if (e == CE_NONE) e = limits.validateInstrumentCoordinate(2, homePosition.a2);
+      e = limits.validateInstrumentCoordinate(1, homePosition.a1, allowDistantSync);
+      if (e == CE_NONE) e = limits.validateInstrumentCoordinate(2, homePosition.a2, allowDistantSync);
       if (e != CE_NONE) {
         DLF("WRN: Home::reset(), coordinate adjustment rejected by sync threshold");
         if (fullReset) mount.enable(MOUNT_ENABLE_IN_STANDBY == ON);

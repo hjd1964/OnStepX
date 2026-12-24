@@ -74,14 +74,14 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
       }
       // set current time and date before calling this routine
       #if ALIGN_AUTO_HOME == ON && GOTO_FEATURE == ON
-        *commandError = home.requestWithReset();
+        *commandError = home.requestWithReset(MOUNT_STARTUP_MODE != SA_STRICT);
         if (*commandError != CE_NONE) return true;
         if (home.state == HS_HOMING) {
           pendingAlignmentStars = command[1] - '0';
           return true;
         }
       #else
-        *commandError = home.reset();
+        *commandError = home.reset(true, false, false, MOUNT_STARTUP_MODE != SA_STRICT);
         if (*commandError != CE_NONE) return true;
       #endif
       // Starting a new alignment intentionally replaces the previous model.

@@ -86,7 +86,7 @@ bool Home::command(char *reply, char *command, char *parameter, bool *suppressFr
     //            Returns: Nothing
     if (command[1] == 'F' && parameter[0] == 0) {
       if (state == HS_HOMING || park.state == PS_PARKING || goTo.state != GS_NONE || mount.isSlewing()) *commandError = CE_SLEW_IN_MOTION; else {
-        *commandError = reset(true);
+        *commandError = reset(true, false, false, MOUNT_STARTUP_MODE != SA_STRICT);
         if (*commandError == CE_NONE) {
           park.reset();
           limits.enabled(site.isDateTimeReady() && startupAuthority.trusted());

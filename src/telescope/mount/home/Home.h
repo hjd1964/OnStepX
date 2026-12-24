@@ -35,7 +35,7 @@ class Home {
     CommandError request();
 
     // reset mount, moves to the home position first if home switches are present
-    CommandError requestWithReset();
+    CommandError requestWithReset(bool allowDistantSync = false);
 
     // clear home state on abort
     void requestAborted();
@@ -53,7 +53,7 @@ class Home {
     void resetTracking();
 
     // reset mount at home; initializeCoordinates is reserved for startup origin initialization
-    CommandError reset(bool fullReset = true, bool authoritative = false, bool initializeCoordinates = false);
+    CommandError reset(bool fullReset = true, bool authoritative = false, bool initializeCoordinates = false, bool allowDistantSync = false);
 
     // get the home position (Mount coordinate system)
     Coordinate getPosition(CoordReturn coordReturn = CR_MOUNT_EQU);
