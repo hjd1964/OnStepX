@@ -37,7 +37,10 @@ void GeoAlign::init(int8_t mountType, float latitude) {
 }
 
 void GeoAlign::modelRead() {
-  if (!nv().kv().getOrInit("ALIGN_MODEL", model)) { DLF("WRN: Nv, init failed for ALIGN_MODEL"); }
+  modelIsReady = false;
+  KvPartition::Status status = nv().kv().get("ALIGN_MODEL", model);
+  if (status == KvPartition::Status::NotFound) return;
+  if (status != KvPartition::Status::Ok) { DLF("WRN: Nv, read failed for ALIGN_MODEL"); return; }
  
   // Use the same radian bounds as coefficient uploads.
   if (!AlignBounds::valid(model.ax1Cor, AlignBounds::index   )) { model.ax1Cor = 0; DLF("ERR: GeoAlign::readModel(), bad NV ax1Cor"); }
@@ -52,6 +55,10 @@ void GeoAlign::modelRead() {
   if (!AlignBounds::valid(model.hca   , AlignBounds::harmonic)) { model.hca = 0;    DLF("ERR: GeoAlign::readModel(), bad NV hca"); }
   if (!AlignBounds::valid(model.dcp   , AlignBounds::phase   )) { model.dcp = 0;    DLF("ERR: GeoAlign::readModel(), bad NV dcp"); }
   if (!AlignBounds::valid(model.dca   , AlignBounds::harmonic)) { model.dca = 0;    DLF("ERR: GeoAlign::readModel(), bad NV dca"); }
+  // An all-zero record is the cleared/default model.
+  modelIsReady = model.ax1Cor != 0.0F || model.ax2Cor != 0.0F || model.altCor != 0.0F || model.azmCor != 0.0F ||
+                 model.doCor != 0.0F || model.pdCor != 0.0F || model.dfCor != 0.0F || model.tfCor != 0.0F ||
+                 model.hcp != 0.0F || model.hca != 0.0F || model.dcp != 0.0F || model.dca != 0.0F;
 }
 
 void GeoAlign::modelWrite() {
