@@ -358,7 +358,7 @@ checks can reject them earlier). Use `:Q#` to explicitly abort homing.
 | `:GX0D#` | `sDD*MM:SS#` | Uploaded star mount Dec |
 | `:GX0E#` | `n#` | Uploaded star pier side, then advances star index |
 | `:SX00,n#` .. `:SX0d,n#` | `0/1` | Set alignment model coefficients listed above |
-| `:SX09,0#` | `0/1` | Reset alignment upload state |
+| `:SX09,0#` | `0/1` | Reset alignment upload state and clear the current model coefficients |
 | `:SX09,1#` | `0/1` | Build model from uploaded stars |
 | `:SX09,2#` | `0/1` | Force model active |
 | `:SX0A,HH:MM:SS#` | `0/1` | Upload actual HA for current star |
@@ -366,6 +366,11 @@ checks can reject them earlier). Use `:Q#` to explicitly abort homing.
 | `:SX0C,HH:MM:SS#` | `0/1` | Upload mount HA for current star |
 | `:SX0D,sDD*MM:SS#` | `0/1` | Upload mount Dec for current star |
 | `:SX0E,n#` | `0/1` | Upload pier side and advance to next star |
+
+`:SX09,0#` clears the current model in memory but does not erase the saved model.
+To persist the cleared coefficients, send `:AW#` afterward. Parking saves only an
+active model, so otherwise the previous saved model can be restored on unpark or
+at startup when `ALIGN_MODEL_MEMORY` is `ON`.
 
 ### Goto Extended Settings
 
