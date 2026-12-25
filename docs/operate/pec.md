@@ -34,6 +34,8 @@ physical index, correction phase depends on the maintained motor reference.
    an unsuccessful recording over it.
 5. Explicitly Save PEC before power-off if you want the new table retained.
    Recording or enabling playback does not itself save the correction table.
+   If `PARK_PEC_DATA_SAVE` is `ON`, setting park or completing a successful park
+   also saves a table marked recorded; this option defaults to `OFF`.
 
 | Protocol command | Purpose |
 | --- | --- |

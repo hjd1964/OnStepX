@@ -832,6 +832,12 @@
 #ifndef PARK_STATUS
 #define PARK_STATUS                   OFF
 #endif
+#ifndef PARK_ALIGN_MODEL_SAVE
+#define PARK_ALIGN_MODEL_SAVE         ON                          // save active pointing model on set park and successful park
+#endif
+#ifndef PARK_PEC_DATA_SAVE
+#define PARK_PEC_DATA_SAVE            OFF                         // save recorded PEC table on set park and successful park
+#endif
 
 // pec
 #ifndef PEC_STEPS_PER_WORM_ROTATION

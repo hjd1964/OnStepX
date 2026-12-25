@@ -12,8 +12,13 @@ determine cycle time, table length, and the current slot.
 
 Small control settings and the table have separate persistence. Playback/record
 arming and disable update normal settings; table data live in the dedicated
-`PEC` partition and require an explicit save. Recording, command reads/writes,
-and NV saves all use the raw, unsmoothed table.
+`PEC` partition and normally require an explicit save. With `PARK_PEC_DATA_SAVE`
+`ON`, setting the park position and completing a successful park also save the
+table if it is marked recorded. The default is `OFF`. Recording, command
+reads/writes, and NV saves all use the raw, unsmoothed table.
+If a repeat recording is interrupted, the recorded flag can still be set and
+the current table can contain a partially updated average; automatic park
+saves will save that table as it stands.
 
 ## Index and state transitions
 

@@ -23,6 +23,23 @@
 
   inline void pecWrapper() { pec.poll(); }
 
+  bool Pec::saveData() {
+    if (!buffer || bufferSize <= 0 || !nvIv.isReady()) {
+      DLF("WRN: Pec::saveData(), PEC data or NV partition unavailable");
+      return false;
+    }
+    if (nvIv.writeBytes(0, buffer, bufferSize) != NvVolume::Status::Ok) {
+      DLF("WRN: Nv, write failed for PEC data");
+      return false;
+    }
+    settings.recorded = true;
+    if (nv().kv().put(nvKey, settings) != KvPartition::Status::Ok) {
+      DLF("WRN: Nv, write failed for PEC_SETTINGS");
+      return false;
+    }
+    return true;
+  }
+
   void Pec::init() {
     nvKey = nv().kv().computeKey("PEC_SETTINGS");
     if (!nv().kv().getOrInit(nvKey, settings)) { DLF("WRN: Nv, init failed for PEC_SETTINGS"); }

@@ -228,9 +228,7 @@ bool Pec::command(char *reply, char *command, char *parameter, bool *suppressFra
       // :$QZ!#     Write PEC data to NV
       //            Returns: nothing
       if (parameter[1] == '!') {
-        settings.recorded = true;
-        nv().kv().put("PEC_SETTINGS", settings);
-        nvIv.writeBytes(0, buffer, bufferSize);
+        if (!saveData()) *commandError = CE_0;
       } else
     #endif
     // :$QZ?#     Get PEC status

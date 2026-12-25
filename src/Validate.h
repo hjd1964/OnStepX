@@ -586,6 +586,13 @@
   #error "Configuration (Config.h): Setting ALIGN_MAX_STARS unknown, use AUTO or a value from 1 to 9."
 #endif
 
+#if PARK_ALIGN_MODEL_SAVE != ON && PARK_ALIGN_MODEL_SAVE != OFF
+  #error "Configuration (Config.h): PARK_ALIGN_MODEL_SAVE must be OFF or ON."
+#endif
+#if PARK_PEC_DATA_SAVE != ON && PARK_PEC_DATA_SAVE != OFF
+  #error "Configuration (Config.h): PARK_PEC_DATA_SAVE must be OFF or ON."
+#endif
+
 // TIME AND LOCATION
 #if TIME_LOCATION_SOURCE < TLS_FIRST && TIME_LOCATION_SOURCE > TLS_LAST
   #error "Configuration (Config.h): Setting TIME_LOCATION_SOURCE unknown, use OFF or valid TIME LOCATION SOURCE (from Constants.h)"

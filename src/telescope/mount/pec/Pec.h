@@ -36,6 +36,8 @@ class Pec {
     #if AXIS1_PEC == ON
       void init();
       void poll();
+      // save the current raw correction table and its recorded state
+      bool saveData();
 
       // account for elapsed guiding before changing guide.rateAxis1, or closing a recording slot
       void accumulateGuideSteps();

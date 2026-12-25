@@ -86,8 +86,11 @@ CommandError Park::set() {
     return CE_SLEW_ERR_UNSPECIFIED;
   }
 
-  #if ALIGN_MAX_NUM_STARS > 1
+  #if ALIGN_MAX_NUM_STARS > 1 && PARK_ALIGN_MODEL_SAVE == ON
     if (transform.align.modelReady()) transform.align.modelWrite();
+  #endif
+  #if AXIS1_PEC == ON && PARK_PEC_DATA_SAVE == ON
+    if (pec.settings.recorded) pec.saveData();
   #endif
 
   mount.tracking(wasTracking);
@@ -224,8 +227,11 @@ void Park::requestDone() {
     settings.state = state;
     nv().kv().put(nvKey, settings);
 
-    #if ALIGN_MAX_NUM_STARS > 1  
+    #if ALIGN_MAX_NUM_STARS > 1 && PARK_ALIGN_MODEL_SAVE == ON
       if (transform.align.modelReady()) transform.align.modelWrite();
+    #endif
+    #if AXIS1_PEC == ON && PARK_PEC_DATA_SAVE == ON
+      if (pec.settings.recorded) pec.saveData();
     #endif
 
     VLF("MSG: Mount, parking done");

@@ -368,9 +368,11 @@ checks can reject them earlier). Use `:Q#` to explicitly abort homing.
 | `:SX0E,n#` | `0/1` | Upload pier side and advance to next star |
 
 `:SX09,0#` clears the current model in memory but does not erase the saved model.
-To persist the cleared coefficients, send `:AW#` afterward. Parking saves only an
-active model, so otherwise the previous saved model can be restored on unpark or
-at startup when `ALIGN_MODEL_MEMORY` is `ON`.
+To persist the cleared coefficients, send `:AW#` afterward. With the default
+`PARK_ALIGN_MODEL_SAVE ON`, setting the park position and completing a park save
+the model only if it is active. Set it to `OFF` to use `:AW#` for explicit model
+writes instead. The saved model can be restored on unpark or at startup when
+`ALIGN_MODEL_MEMORY` is `ON`; disabling park saves does not disable those reads.
 
 ### Goto Extended Settings
 

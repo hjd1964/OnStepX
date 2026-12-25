@@ -62,7 +62,9 @@ void GeoAlign::modelRead() {
 }
 
 void GeoAlign::modelWrite() {
-  nv().kv().put("ALIGN_MODEL", model);
+  if (nv().kv().put("ALIGN_MODEL", model) != KvPartition::Status::Ok) {
+    DLF("WRN: Nv, write failed for ALIGN_MODEL");
+  }
 }
 
 void GeoAlign::modelClear() {

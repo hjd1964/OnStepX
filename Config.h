@@ -184,6 +184,8 @@
 #define PARK_SENSE                    OFF //    OFF, HIGH or LOW state indicates mount is in the park orientation.            Option
 #define PARK_SIGNAL                   OFF //    OFF, HIGH or LOW state park input signal triggers parking.                    Option
 #define PARK_STATUS                   OFF //    OFF, signals with a HIGH or LOW state when successfully parked.               Option
+#define PARK_ALIGN_MODEL_SAVE          ON //     ON, OFF Save the active pointing model when setting park or completing park.  Option
+#define PARK_PEC_DATA_SAVE            OFF //    OFF, ON Save recorded PEC data when setting park or completing park.          Option
 
 // PEC ------------------------------------------------------------ see https://onstep.groups.io/g/main/wiki/Configuration_Mount#PEC
 #define PEC_STEPS_PER_WORM_ROTATION     0 //      0, n. Steps per worm rotation (0 disables else 720 sec buffer allocated.)  <-Req'd

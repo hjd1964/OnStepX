@@ -18,7 +18,7 @@ and controller revision.
 | Time and site | Date, time, UTC offset, latitude, and longitude |
 | Home and park | Reference matches the physical mount; saved park is still valid |
 | Absolute encoders or coordinate memory | Valid origin and accepted recovered position |
-| PEC | Recording has been explicitly saved |
+| PEC | Recording has been saved explicitly or by the configured park policy |
 | Accessories | Expected startup states, positions, and temperature sources |
 
 ## Before and after updating
