@@ -157,7 +157,7 @@ bool Telescope::command(char reply[], char command[], char parameter[], bool *su
           tasks.yield(1000);
           HAL_RESET();
         } else {
-          DLF("WRN: Mount, NV/EEPROM flush failed or timed out; reset cancelled");
+          DLF("WRN: Mount, NV flush failed/timed out; reset cancelled");
           *commandError = CE_0;
         }
       #endif

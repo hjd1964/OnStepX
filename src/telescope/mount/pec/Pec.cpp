@@ -71,12 +71,12 @@
 
     if (bufferSize > 0) {
       if (bufferSize < 61) {
-        DLF("WRN: Pec::init(), invalid bufferSize (minimum worm rotation 61 seconds)");
+        DLF("WRN: PEC, invalid buffer size: worm rotation minimum 61 s");
         bufferSize = 0;
         initError.value = true;
       } else
       if (bufferSize > nvIv.sizeBytes()) {
-        DLF("WRN: Pec::init(), bufferSize exceeds PEC partition size - PEC disabled");
+        DLF("WRN: PEC, buffer exceeds partition size; PEC disabled");
         bufferSize = 0;
         initError.value = true;
       } else {
@@ -84,7 +84,7 @@
         if (buffer == NULL) {
           bufferSize = 0;
           initError.value = true;
-          DLF("WRN: Pec::init(), bufferSize exceeds available RAM - PEC disabled");
+          DLF("WRN: PEC, buffer exceeds available RAM; PEC disabled");
         } else {
           VF("MSG: Mount, PEC allocated buffer "); V(bufferSize * (long)sizeof(*buffer)); VLF(" bytes");
 

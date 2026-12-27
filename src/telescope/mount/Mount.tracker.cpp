@@ -44,7 +44,7 @@ bool Mount::initTracker() {
   }
   if (!saved || !nv().active().commitDone()) {
     initError.nv = true;
-    DLF("ERR: Tracker could not persist untrusted coordinate memory; startup blocked");
+    DLF("ERR: Tracker, failed to mark memory untrusted; startup blocked");
     return false;
   }
   VLF("MSG: Mount, Tracker mode; Dec driver inhibited and coordinate memory untrusted");

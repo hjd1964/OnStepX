@@ -381,7 +381,7 @@ void Limits::poll() {
             if (e != CE_NONE) {
               stopAxis1(GA_FORWARD);
               error.meridian.west = true;
-              DF("WRN: Limits::limitPoll(), goto for automatic meridian flip failed ("); D(e); DL(")");
+              DF("WRN: Limits, automatic meridian flip goto failed ("); D(e); DL(")");
             }
           } else
         #endif
@@ -427,7 +427,7 @@ void Limits::poll() {
           if (e != CE_NONE) {
             stopAxis1(GA_FORWARD);
             error.limit.axis1.max = true;
-            DF("WRN: Limits::limitPoll(), goto for automatic meridian flip failed ("); D(e); DL(")");
+            DF("WRN: Limits, automatic meridian flip goto failed ("); D(e); DL(")");
           }
         } else
       #endif

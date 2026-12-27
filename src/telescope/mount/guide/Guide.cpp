@@ -390,7 +390,7 @@ CommandError Guide::validate(int axis, GuideAction guideAction, bool pulseGuide)
   if (guideAction != GA_HOME) {
     CommandError e = startupAuthority.validateManualMotion();
     if (e != CE_NONE) {
-      DLF("WRN: Guide, slew rejected because startup authority/limits are not ready");
+      DLF("WRN: Guide, slew rejected: SA/limits not ready");
       return e;
     }
   }

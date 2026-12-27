@@ -66,7 +66,7 @@ CommandError Home::request() {
       return CE_SLEW_IN_MOTION;
     }
     if (!startupAuthority.trusted() && !hasSense) {
-      DLF("WRN: Mount, home rejected because startup authority is not trusted and no home switches are present");
+      DLF("WRN: Mount, home rejected: SA untrusted, no home switches");
       startupAuthority.logStatus();
       return CE_SLEW_ERR_UNSPECIFIED;
     }
@@ -188,7 +188,7 @@ CommandError Home::requestWithReset(bool allowDistantSync) {
   if (park.state == PS_PARKED || park.state == PS_PARKING) return CE_SLEW_ERR_IN_PARK;
   if (state == HS_HOMING) return CE_SLEW_IN_MOTION;
   if (!startupAuthority.trusted() && !hasSense) {
-    DLF("WRN: Mount, reset/home rejected because startup authority is not trusted and no home switches are present");
+    DLF("WRN: Mount, reset/home rejected: SA untrusted, no home switches");
     startupAuthority.logStatus();
     return CE_SLEW_ERR_UNSPECIFIED;
   }
@@ -230,8 +230,8 @@ void Home::guideDone(bool success) {
         state = HS_NONE;
         failed = true;
         goTo.alignHomeDone(false);
-        if (e != CE_NONE) { DF("WRN: Home::guideDone(), reset after sensed home failed (code "); D(e); DLF(")"); }
-        else DLF("WRN: Home::guideDone(), sensed home did not establish coordinate trust");
+        if (e != CE_NONE) { DF("WRN: Home, reset after sensed home failed (code "); D(e); DLF(")"); }
+        else DLF("WRN: Home, sensed home did not establish trust");
         return;
       }
 
@@ -266,8 +266,8 @@ void Home::guideDone(bool success) {
         state = HS_NONE;
         failed = true;
         goTo.alignHomeDone(false);
-        if (e != CE_NONE) { DF("WRN: Home::guideDone(), reset after sensed home failed (code "); D(e); DLF(")"); }
-        else DLF("WRN: Home::guideDone(), sensed home did not establish coordinate trust");
+        if (e != CE_NONE) { DF("WRN: Home, reset after sensed home failed (code "); D(e); DLF(")"); }
+        else DLF("WRN: Home, sensed home did not establish trust");
       } else {
         state = HS_NONE;
         failed = false;
@@ -426,7 +426,7 @@ CommandError Home::reset(bool fullReset, bool authoritative, bool initializeCoor
       e = limits.validateInstrumentCoordinate(1, homePosition.a1, allowDistantSync);
       if (e == CE_NONE) e = limits.validateInstrumentCoordinate(2, homePosition.a2, allowDistantSync);
       if (e != CE_NONE) {
-        DLF("WRN: Home::reset(), coordinate adjustment rejected by sync threshold");
+        DLF("WRN: Home, coordinate adjustment exceeds sync threshold");
         if (fullReset) mount.enable(MOUNT_ENABLE_IN_STANDBY == ON);
         return e;
       }

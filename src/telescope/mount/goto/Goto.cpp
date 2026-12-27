@@ -87,7 +87,7 @@ CommandError Goto::request(Coordinate coords, PierSideSelect pierSideSelect, Tar
     if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
   #endif
   if (!startupAuthority.trusted()) {
-    DLF("WRN: Mount, goto rejected because startup authority is not trusted");
+    DLF("WRN: Mount, goto rejected: SA not trusted");
     startupAuthority.logStatus();
     return CE_SLEW_ERR_UNSPECIFIED;
   }
@@ -240,7 +240,7 @@ CommandError Goto::requestSync(Coordinate coords, PierSideSelect pierSideSelect,
     if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
   #endif
   if (!startupAuthority.trusted()) {
-    DLF("WRN: Mount, sync rejected because startup authority is not trusted");
+    DLF("WRN: Mount, sync rejected: SA not trusted");
     startupAuthority.logStatus();
     return CE_SLEW_ERR_UNSPECIFIED;
   }

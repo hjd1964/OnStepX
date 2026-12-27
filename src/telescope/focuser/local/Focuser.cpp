@@ -161,13 +161,13 @@ bool Focuser::init() {
       if (settings[index].position < axes[index]->getLimitMin()) {
         settings[index].position = axes[index]->getLimitMin();
         initError.value = true;
-        DLF("ERR: Focuser.init(), bad NV park pos < _LIMIT_MIN (set to _LIMIT_MIN)");
+        DLF("ERR: Focuser, NV park below minimum; set to minimum");
       }
 
       if (settings[index].position > axes[index]->getLimitMax()) {
         settings[index].position = axes[index]->getLimitMax();
         initError.value = true;
-        DLF("ERR: Focuser.init(), bad NV park pos > _LIMIT_MAX steps (set to _LIMIT_MAX)");
+        DLF("ERR: Focuser, NV park above maximum; set to maximum");
       }
 
       axes[index]->resetPositionSteps(0);
@@ -190,7 +190,7 @@ bool Focuser::init() {
   }
   if (recursionDetected) {
     for (int index = 0; index < FOCUSER_MAX; index++) slavedToFocuser[index] = -1;
-    DLF("WRN: Focusers, slaved focusers have recurse on themselves and are disabled!");
+    DLF("WRN: Focusers, recursive slaves disabled");
   }
 
   ready = true;
@@ -212,7 +212,7 @@ void Focuser::begin() {
     if (FOCUSER_BUTTON_FOCUSER_INDEX - 1 < 0 ||
         FOCUSER_BUTTON_FOCUSER_INDEX - 1 >= FOCUSER_MAX ||
         axes[FOCUSER_BUTTON_FOCUSER_INDEX - 1] == NULL) {
-      DLF("WRN: Focusers, starting button monitor failed invalid FOCUSER_BUTTON_FOCUSER_INDEX");
+      DLF("WRN: Focusers, invalid button focuser index; monitor failed");
       return;
     }
 

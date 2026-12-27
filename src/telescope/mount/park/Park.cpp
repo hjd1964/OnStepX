@@ -54,7 +54,7 @@ CommandError Park::set() {
   if (guide.state != GU_NONE)  return CE_SLEW_IN_MOTION;
   if (mount.motorFault())      return CE_SLEW_ERR_HARDWARE_FAULT;
   if (!startupAuthority.trusted()) {
-    DLF("WRN: Mount, set park rejected because startup authority is not trusted");
+    DLF("WRN: Mount, set park rejected: SA not trusted");
     startupAuthority.logStatus();
     return CE_SLEW_ERR_UNSPECIFIED;
   }
@@ -107,7 +107,7 @@ CommandError Park::request() {
     if (state == PS_PARK_FAILED) return CE_PARK_FAILED;
     if (home.state == HS_HOMING) return CE_SLEW_IN_MOTION;
     if (!startupAuthority.trusted()) {
-      DLF("WRN: Mount, park rejected because startup authority is not trusted");
+      DLF("WRN: Mount, park rejected: SA not trusted");
       startupAuthority.logStatus();
       return CE_SLEW_ERR_UNSPECIFIED;
     }
@@ -294,7 +294,7 @@ CommandError Park::restore(bool withTrackingOn) {
   if (!settings.saved) return CE_NO_PARK_POSITION_SET;
   if (state == PS_PARKING || home.state == HS_HOMING || goTo.state != GS_NONE || mount.isSlewing()) return CE_SLEW_IN_MOTION;
   if (!startupAuthority.trusted()) {
-    DLF("WRN: Mount, unpark rejected because startup authority is not trusted");
+    DLF("WRN: Mount, unpark rejected: SA not trusted");
     startupAuthority.logStatus();
     return CE_SLEW_ERR_UNSPECIFIED;
   }

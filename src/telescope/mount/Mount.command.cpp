@@ -216,7 +216,7 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
             if (axis1Status == KvPartition::Status::Ok) {
               V("MSG: Mount, absolute encoder saved AXIS1_ENCODER_ORIGIN_V2 "); V(zero); VLF(" to NV/EEPROM");
             } else {
-              DLF("WRN: Mount, absolute encoder failed saving AXIS1_ENCODER_ORIGIN_V2 to NV/EEPROM");
+              DLF("WRN: Mount, failed to save axis 1 encoder origin to NV");
               *commandError = CE_0;
             }
 
@@ -226,7 +226,7 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
             if (axis2Status == KvPartition::Status::Ok) {
               V("MSG: Mount, absolute encoder saved AXIS2_ENCODER_ORIGIN_V2 "); V(zero); VLF(" to NV/EEPROM");
             } else {
-              DLF("WRN: Mount, absolute encoder failed saving AXIS2_ENCODER_ORIGIN_V2 to NV/EEPROM");
+              DLF("WRN: Mount, failed to save axis 2 encoder origin to NV");
               *commandError = CE_0;
             }
           #endif
@@ -248,7 +248,7 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
                 tasks.yield(1000);
                 HAL_RESET();
               } else {
-                DLF("WRN: Mount, NV/EEPROM flush failed or timed out; reset cancelled");
+                DLF("WRN: Mount, NV flush failed/timed out; reset cancelled");
                 *commandError = CE_0;
               }
             }
@@ -271,11 +271,11 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
 
         if (!handled) {
           *commandError = CE_0;
-          DLF("MSG: Mount, setting coordinate origin failed; feature unavailable");
+          DLF("MSG: Mount, origin setting failed; feature unavailable");
         }
       } else {
         *commandError = CE_0;
-        DLF("MSG: Mount, setting coordinate origin failed; the mount is in motion!");
+        DLF("MSG: Mount, origin setting failed; mount is moving");
       }
     } else
 

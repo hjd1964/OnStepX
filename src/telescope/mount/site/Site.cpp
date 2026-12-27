@@ -61,7 +61,7 @@ IRAM_ATTR void clockTickWrapper() { fracLAST++; }
       if ((long)(millis() - site.updateTimeoutTime) > 0) {
         DLF("WRN: Mount, GPS timed out stopping monitor task");
         tasks.setDurationComplete(tasks.getHandleByName("gpsChk"));
-        DLF("WRN: TLS, GPS timed out closing receiver and stopping polling task");
+        DLF("WRN: TLS, GPS timed out; receiver and polling stopped");
         site.tls->stop();
         initError.tls = true;
       }
@@ -212,7 +212,7 @@ void Site::init() {
   taskHandle = tasks.add(0, 0, true, 0, clockTickWrapper, "MtTick");
   if (taskHandle) {
     VLF("success"); 
-    if (!tasks.requestHardwareTimer(taskHandle, 1)) { DLF("WRN: Site::init(), didn't get h/w timer for Clock (using s/w timer)"); }
+    if (!tasks.requestHardwareTimer(taskHandle, 1)) { DLF("WRN: Site, clock hardware timer unavailable; using software"); }
   } else { VLF("FAILED!"); DLF("ERR: Site, sidereal clock task failed"); }
 
   setSiderealPeriod(SIDEREAL_PERIOD);
@@ -341,7 +341,7 @@ void Site::setLAST(JulianDate julianDate, double time) {
       // Allow half a clock tick for rounding at the inclusive limit.
       const double limit = GOTO_TIME_CORRECTION_LIMIT + 0.5/FRACTIONAL_SEC;
       if (fabs(utcCorrection) > limit || fabs(siderealCorrection)*3600.0/SIDEREAL_RATIO > limit) {
-        DLF("WRN: Site, clock correction exceeds goto tolerance; aborting goto before updating time");
+        DLF("WRN: Site, clock correction too large; aborting goto");
         // abort() freezes target updates immediately. The normal goto monitor stops both
         // axes and completes park/home abort handling before the new clock is installed.
         goTo.abort();

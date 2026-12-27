@@ -145,14 +145,14 @@ void Mount::begin() {
   CommandError startupResetError = home.reset(true, authoritativeReset, true);
   #ifdef HAS_ABSOLUTE_ENCODER_SERVO
     if (!absoluteAxisAuthority) {
-      DLF("WRN: Mount, absolute encoder startup authority unavailable; paired absolute encoders not detected");
+      DLF("WRN: SA, paired absolute encoders not detected");
     }
   #endif
   if (absoluteAxisAuthority && !startupAuthority.absoluteCoordinateOriginsEstablished()) {
-    DLF("WRN: Mount, absolute encoder startup authority unavailable; encoder origin missing");
+    DLF("WRN: SA, absolute encoder origin missing");
   }
   if (authoritativeReset && startupResetError != CE_NONE) {
-    DF("WRN: Mount, absolute encoder startup authority reset failed with code "); DL(startupResetError);
+    DF("WRN: SA, absolute encoder reset failed, code "); DL(startupResetError);
   }
   limits.init();
   guide.init();
@@ -497,7 +497,7 @@ void Mount::poll() {
   // stop any movement then disable on motor hardware fault
   if (mount.motorFault()) {
     if (startupAuthority.trusted()) {
-      DLF("WRN: Mount, startup authority trust cleared due to motor/encoder fault");
+      DLF("WRN: SA, trust cleared: motor/encoder fault");
     }
     startupAuthority.setTrusted(false, StartupAuthority::Reason::MotorFault);
     if (goTo.state > GS_NONE) goTo.abort(); else
