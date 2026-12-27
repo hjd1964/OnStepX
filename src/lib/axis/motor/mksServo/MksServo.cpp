@@ -84,7 +84,7 @@ bool Mks42DMotor::init() {
   if (!Motor::init()) return false;
 
   if (!canPlus.ready) {
-    V("ERR:"); V(axisPrefix); VLF("No CAN interface!");
+    DF("ERR:"); D(axisPrefix); DLF("No CAN interface!");
     return false;
   }
 
@@ -100,14 +100,16 @@ bool Mks42DMotor::init() {
     VF("success");
     if (useFastHardwareTimers) {
       if (!tasks.requestHardwareTimer(taskHandle, 0)) {
-        VF(" (no hardware timer!)");
+        VLF(" (no hardware timer!)");
+        DF("WRN:"); D(axisPrefix); DLF("no hardware timer; using software");
       } else {
         maxFrequency = (1000000.0F / HAL_MAXRATE_LOWER_LIMIT) / 2.0F;
+        VLF("");
       }
-    }
-    VLF("");
+    } else { VLF(""); }
   } else {
     VLF("FAILED!");
+    DF("ERR:"); D(axisPrefix); DLF("motor task allocation failed");
     ready = false;
     return false;
   }

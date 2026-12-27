@@ -54,14 +54,14 @@ void CanPlusESP32::init() {
 
   esp_err_t err = twai_driver_install(&g_config, &t_config, &f_config);
   if (err != ESP_OK) {
-    V("FAILED! twai_driver_install err="); VL((int)err);
+    VLF("FAILED!"); DF("ERR: CAN, TWAI install failed, code "); DL((int)err);
     ready = false;
     return;
   }
 
   err = twai_start();
   if (err != ESP_OK) {
-    V("FAILED! twai_start err="); VL((int)err);
+    VLF("FAILED!"); DF("ERR: CAN, TWAI start failed, code "); DL((int)err);
     twai_driver_uninstall();
     ready = false;
     return;
@@ -79,6 +79,7 @@ void CanPlusESP32::init() {
 
   } else {
     VLF("FAILED!");
+    DLF("ERR: CAN, receive monitor task failed");
     twai_stop();
     twai_driver_uninstall();
     return;

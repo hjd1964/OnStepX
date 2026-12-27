@@ -560,7 +560,7 @@ void Axis::poll() {
     if (autoRate == AR_RATE_BY_TIME_FORWARD && !sense.isOn(homeSenseHandle)) autoSlewStop();
     if (autoRate == AR_RATE_BY_TIME_REVERSE && sense.isOn(homeSenseHandle)) autoSlewStop();
     if ((long)(millis() - homeTimeoutTime) > 0) {
-      VF("MSG:"); V(axisPrefix); VLF("autoSlewHome timed out");
+      DF("WRN:"); D(axisPrefix); DLF("autoSlewHome timed out");
       autoSlewAbort();
     }
   }
@@ -571,19 +571,19 @@ void Axis::poll() {
 
     if (autoRate != AR_RATE_BY_TIME_ABORT) {
       if (motionError(motor->getDirection())) {
-        VF("MSG:"); V(axisPrefix); VLF("motion error");
+        DF("ERR:"); D(axisPrefix); DLF("motion error; slew aborted");
         autoSlewAbort();
         return;
       }
       if (motorFault()) {
-        VF("MSG:"); V(axisPrefix); VLF("motor fault");
+        DF("ERR:"); D(axisPrefix); DLF("motor fault; slew aborted");
         autoSlewAbort();
         return;
       }
     }
     if (autoRate == AR_RATE_BY_DISTANCE) {
       if (commonMinMaxSensed) {
-        VF("MSG:"); V(axisPrefix); VLF("commonMinMaxSensed");
+        DF("ERR:"); D(axisPrefix); DLF("common limit sensed; slew aborted");
         autoSlewAbort();
         return;
       }
@@ -611,7 +611,7 @@ void Axis::poll() {
     } else
     if (autoRate == AR_RATE_BY_TIME_END) {
       if (commonMinMaxSensed) {
-        VF("MSG:"); V(axisPrefix); VLF("commonMinMaxSensed");
+        DF("ERR:"); D(axisPrefix); DLF("common limit sensed; slew aborted");
         autoSlewAbort();
         return;
       }
@@ -640,7 +640,7 @@ void Axis::poll() {
           if (e != CE_NONE) {
             homingStage = HOME_NONE;
             motionComplete = false;
-            VF("WRN:"); V(axisPrefix); VF("autoSlewHome refinement failed (code "); V(e); VLF(")");
+            DF("WRN:"); D(axisPrefix); DF("home refinement failed (code "); D(e); DLF(")");
           }
         } else {
           VF("MSG:"); V(axisPrefix); VLF("slew stopped");

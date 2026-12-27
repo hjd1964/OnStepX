@@ -85,7 +85,7 @@ bool ServoMotor::init() {
     }
   #endif
 
-  encoder->setOrigin(encoderOrigin);
+  encoder->restoreOriginNative(encoderOrigin);
 
   if (!driver->init(normalizedReverse)) { DF("ERR:"); D(axisPrefix); DLF("no motor driver!"); return false; }
 
@@ -106,14 +106,16 @@ bool ServoMotor::init() {
     VF("success");
     if (useFastHardwareTimers) {
       if (!tasks.requestHardwareTimer(taskHandle, 0)) {
-        VF(" (no hardware timer!)");
+        VLF(" (no hardware timer!)");
+        DF("WRN:"); D(axisPrefix); DLF("no hardware timer; using software");
       } else {
         maxFrequency = (1000000.0F/HAL_MAXRATE_LOWER_LIMIT)/2.0F;
+        VLF("");
       };
-    }
-    VLF("");
+    } else { VLF(""); }
   } else {
     VLF("FAILED!");
+    DF("ERR:"); D(axisPrefix); DLF("servo task allocation failed");
     return false;
   }
 
@@ -292,7 +294,7 @@ void ServoMotor::setSlewing(bool state) {
 // Apply an absolute reference and verify that the encoder accepted it.
 bool ServoMotor::encoderSetOrigin(int32_t origin) {
   if (!ready) return false;
-  encoder->setOrigin(origin);
+  encoder->restoreOriginNative(origin);
   const uint32_t expectedOrigin = origin == ENCODER_ORIGIN_UNSET ? 0U : (uint32_t)origin;
   return encoder->origin == expectedOrigin;
 }

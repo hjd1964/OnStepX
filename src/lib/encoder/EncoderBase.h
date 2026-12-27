@@ -140,8 +140,8 @@ class Encoder {
     // true when this encoder can report absolute position after boot
     virtual bool isAbsolute() const { return false; }
 
-    // set encoder origin
-    virtual void setOrigin(int32_t counts) { origin = counts; }
+    // Restore a saved absolute origin in native encoder counts.
+    virtual void restoreOriginNative(int32_t counts) { origin = counts; }
 
     // Calibrate an absolute origin from a fresh reading, when supported by the driver.
     virtual bool zeroAtCurrentPosition() { return false; }

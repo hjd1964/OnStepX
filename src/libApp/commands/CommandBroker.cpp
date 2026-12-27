@@ -15,7 +15,7 @@ bool CommandBroker::init() {
 
   #ifdef ESP32
     mutex = xSemaphoreCreateMutex();
-    if (mutex == NULL) return false;
+    if (mutex == NULL) { DLF("ERR: System, command broker mutex failed"); return false; }
   #endif
 
   for (uint8_t i = 0; i < COMMAND_BROKER_SLOTS; i++) {
@@ -30,6 +30,7 @@ bool CommandBroker::init() {
     return true;
   } else {
     VLF("FAILED!");
+    DLF("ERR: System, command broker task failed");
     return false;
   }
 }

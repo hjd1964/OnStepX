@@ -82,8 +82,8 @@
 
       bool isAbsolute() const override { return true; }
 
-      // set encoder origin
-      void setOrigin(int32_t counts);
+      // Restore a saved origin in native encoder counts.
+      void restoreOriginNative(int32_t counts);
 
       // calibrate the origin in native counts from a fresh valid frame
       bool zeroAtCurrentPosition() override;

@@ -2,6 +2,47 @@
 
 #include "Debug.h"
 
+#if DEBUG_BUFFER == ON && DEBUG != OFF && DEBUG != PROFILER
+  DebugBuffer& debugBuffer() {
+    static DebugBuffer buffer;
+    return buffer;
+  }
+
+  size_t DebugBuffer::write(uint8_t c) {
+    if (c == '\r') return 1;
+    if (c == '\n') {
+      pending[length] = 0;
+      if (count == DEBUG_BUFFER_LINES) {
+        head = (head + 1) % DEBUG_BUFFER_LINES;
+        --count;
+        if (dropped != UINT32_MAX) ++dropped;
+      }
+      uint8_t tail = (head + count) % DEBUG_BUFFER_LINES;
+      memcpy(lines[tail], pending, length + 1);
+      ++count;
+      length = 0;
+    } else if (length < lineSize - 1) {
+      // '#' is the command terminator; do not permit control characters on the wire.
+      pending[length++] = (c == '#' || c < 32 || c > 126) ? '?' : (char)c;
+    }
+    return 1;
+  }
+
+  bool DebugBuffer::pop(char *out, size_t capacity) {
+    if (!capacity) return false;
+    if (dropped) {
+      snprintf(out, capacity, "[debug: %lu lines lost]", (unsigned long)dropped);
+      dropped = 0;
+      return true;
+    }
+    if (!count) { out[0] = 0; return false; }
+    snprintf(out, capacity, "%s", lines[head]);
+    head = (head + 1) % DEBUG_BUFFER_LINES;
+    --count;
+    return true;
+  }
+#endif
+
 #if defined(DEBUG) && DEBUG != OFF
   #if defined(REMOTE) && DEBUG == REMOTE
     bool debugRemoteConnected = false;

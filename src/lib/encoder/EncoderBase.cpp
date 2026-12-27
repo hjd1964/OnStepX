@@ -63,7 +63,9 @@ bool Encoder::init() {
     break;
   }
 
-  if (taskHandle) { VL("success"); } else { VLF("FAILED!"); return false; }
+  if (taskHandle) { VL("success"); } else {
+    VLF("FAILED!"); DF("ERR: Encoder"); D(axis); DLF(", status monitor task failed"); return false;
+  }
 
   #if ENCODER_FILTER > 0
     ticksToWait = halNsToTicks(ENCODER_FILTER);

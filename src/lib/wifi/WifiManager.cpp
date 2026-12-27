@@ -92,7 +92,7 @@ bool WifiManager::init() {
 
       // if connection fails fall back to access-point mode
       if (settings.stationApFallback && !settings.accessPointEnabled) {
-        VLF("MSG: WiFi, starting station failed");
+        DLF("WRN: WiFi, station failed; switching to AP");
         WiFi.disconnect();
         delay(3000);
         VLF("MSG: WiFi, switching to SoftAP mode");
@@ -104,7 +104,7 @@ bool WifiManager::init() {
       // No fallback is needed if the AP actually started.
       if (apStarted) {
         active = true;
-        VLF("MSG: WiFi, started AP but station failed");
+        DLF("WRN: WiFi, station failed; AP is available");
       } else {
         // The station failed to connect and no AP is available.
         DLF("WRN: WiFi, starting station failed");

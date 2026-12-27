@@ -36,6 +36,14 @@
 #ifndef DEBUG_ECHO_COMMANDS
 #define DEBUG_ECHO_COMMANDS           OFF
 #endif
+// Route D-family debug output to a bounded RAM FIFO for SWS. DEBUG must be ON
+// (or VERBOSE); command echo is disabled while this destination is selected.
+#ifndef DEBUG_BUFFER
+#define DEBUG_BUFFER                  OFF
+#endif
+#ifndef DEBUG_BUFFER_LINES
+#define DEBUG_BUFFER_LINES            16
+#endif
 #ifndef SERIAL_DEBUG
 #define SERIAL_DEBUG                  Serial
 #endif

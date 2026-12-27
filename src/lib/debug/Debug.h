@@ -4,12 +4,48 @@
 
 #include "../../Common.h"
 
+#ifndef DEBUG_BUFFER
+  #define DEBUG_BUFFER OFF
+#endif
+#ifndef DEBUG_BUFFER_LINES
+  #define DEBUG_BUFFER_LINES 16
+#endif
+
+#if DEBUG_BUFFER == ON && DEBUG != ON && DEBUG != VERBOSE
+  #error "DEBUG_BUFFER requires DEBUG ON or VERBOSE"
+#endif
+
 #if DEBUG == PROFILER
   #define TASKS_PROFILER_ENABLE
 #endif
 
 #if defined(DEBUG) && DEBUG != OFF && DEBUG != PROFILER
-  #if defined(REMOTE) && DEBUG == REMOTE
+  #if DEBUG_BUFFER == ON
+    #if DEBUG == REMOTE
+      #error "DEBUG_BUFFER cannot be combined with DEBUG REMOTE"
+    #endif
+    #if DEBUG_BUFFER_LINES < 1 || DEBUG_BUFFER_LINES > 255
+      #error "DEBUG_BUFFER_LINES must be between 1 and 255"
+    #endif
+    // Print-compatible sink: D/DF append fragments and DL/DLF finish a line.
+    class DebugBuffer : public Print {
+      public:
+        using Print::write;
+        size_t write(uint8_t c) override;
+        bool pop(char *out, size_t capacity);
+      private:
+        static const size_t lineSize = 64;
+        char lines[DEBUG_BUFFER_LINES][lineSize] = {};
+        char pending[lineSize] = {};
+        uint8_t head = 0, count = 0, length = 0;
+        uint32_t dropped = 0;
+    };
+    DebugBuffer& debugBuffer();
+    #define D(x)     debugBuffer().print(x)
+    #define DF(x)    debugBuffer().print(F(x))
+    #define DL(x)    debugBuffer().println(x)
+    #define DLF(x)   debugBuffer().println(F(x))
+  #elif defined(REMOTE) && DEBUG == REMOTE
     // echo strings to OnStep debug interface (supports embedded spaces and cr/lf)
     extern void debugPrint(const char* s);
     extern bool debugRemoteConnected;

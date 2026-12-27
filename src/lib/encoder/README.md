@@ -9,7 +9,9 @@ owns acquisition; the servo consumer owns encoder-to-axis scale and reversal.
 
 Call the selected encoder's `init()` and check its return, `ready`, and
 `errorThresholdExceeded()` as appropriate. `read()` returns signed counts;
-`write()` and `setOrigin()` have driver-specific effects. `isAbsolute()` reports
+`write()` has driver-specific effects. `restoreOriginNative()` restores a saved
+absolute origin in native counts; use `zeroAtCurrentPosition()` for calibration.
+`isAbsolute()` reports
 whether the hardware can provide position after boot. It does not by itself
 establish the mount's physical reference or authorize rewriting its origin.
 `isVirtual` identifies a synthesized encoder with no physical feedback.

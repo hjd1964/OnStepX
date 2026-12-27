@@ -54,16 +54,16 @@ void StartupAuthority::invalidateHomeReference() {
 
 void StartupAuthority::logStatus() const {
   #if DEBUG != OFF
-    if (trustedValue) { DF("MSG: Mount, startup authority trusted"); } else {
-      DF("WRN: Mount, startup authority untrusted: ");
+    if (trustedValue) { DLF("MSG: Mount, startup authority trusted"); } else {
+      DLF("WRN: Mount, startup authority untrusted");
       switch (untrustedReason) {
-        case Reason::NvFault:    DF("NV fault blocked or revoked trust (latched)"); break;
-        case Reason::MotorFault: DF("motor/encoder fault revoked trust (latched)"); break;
-        case Reason::HomeSearch: DF("home coordinate reference was not established"); break;
-        default: DF("no authoritative coordinate basis established"); break;
+        case Reason::NvFault:    DLF("WRN: SA, NV fault blocked or revoked trust (latched)"); break;
+        case Reason::MotorFault: DLF("WRN: SA, motor/encoder fault revoked trust (latched)"); break;
+        case Reason::HomeSearch: DLF("WRN: SA, home coordinate reference not established"); break;
+        default: DLF("WRN: SA, no authoritative coordinate basis established"); break;
       }
     }
-    DF(" (mode=");
+    DF("MSG: SA, mode=");
     #if MOUNT_STARTUP_MODE == SA_PERMISSIVE
       DF("SA_PERMISSIVE");
     #elif MOUNT_STARTUP_MODE == SA_AUTO
@@ -72,19 +72,17 @@ void StartupAuthority::logStatus() const {
       DF("SA_STRICT");
     #endif
     DF(", date/time=");
-    if (site.isDateTimeReady()) { DF("ready"); } else { DF("not set"); }
-    DLF(")");
+    if (site.isDateTimeReady()) { DLF("ready"); } else { DLF("not set"); }
 
     if (!trustedValue && untrustedReason == Reason::NotEstablished) {
-      DF("MSG: Mount, startup authority sources: absolute axes=");
+      DF("MSG: SA, absolute axes=");
       D(axis1.motor->hasAbsoluteEncoder()); DF("/"); D(axis2.motor->hasAbsoluteEncoder());
       DF(", encoder origins=");
-      if (absoluteCoordinateOriginsEstablishedValue) { DF("established"); } else { DF("missing"); }
-      DF(", coordinate memory=");
+      if (absoluteCoordinateOriginsEstablishedValue) { DLF("established"); } else { DLF("missing"); }
       #if MOUNT_COORDS_MEMORY == ON
-        DLF("ON (see startup restore diagnostics)");
+        DLF("MSG: SA, coordinate memory=ON (see restore diagnostics)");
       #else
-        DLF("OFF");
+        DLF("MSG: SA, coordinate memory=OFF");
       #endif
     }
   #endif

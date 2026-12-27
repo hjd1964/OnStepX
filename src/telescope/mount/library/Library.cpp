@@ -237,20 +237,24 @@ uint16_t Library::recCount() {
 }
 
 // actual number of records for this library
-uint16_t Library::recCountAll() {
+uint16_t Library::recCountAll(bool *readSucceeded) {
+  if (readSucceeded) *readSucceeded = false;
   if (!ready) return 0;
 
   libRec_t work;
   int16_t cat;
   uint16_t c = 0;
+  bool success = true;
   
   for (uint16_t address = 0; address < recMax; address++) {
-    work = readRec(address);
+    work = {};
+    if (nvIv.readBlock(address, work.libRecBytes) != IvPartition::NvVolStatus::Ok) success = false;
 
     cat = (int16_t)work.libRec.code >> 4;
     if (cat >= 0 && cat <= 14) c++;
   }
   
+  if (readSucceeded) *readSucceeded = success;
   return c;
 }
 
@@ -291,7 +295,17 @@ void Library::clearAll() {
 // number records available for this library
 uint16_t Library::recFreeAll() {
   if (!ready) return 0;
-  return recMax - recCountAll();
+  if (freeCountValid) return cachedFreeCount;
+
+  const uint32_t generation = freeCountGeneration;
+  bool success = false;
+  const uint16_t freeCount = recMax - recCountAll(&success);
+  // A failed read or a concurrent mutation must not make a stale count persistent.
+  if (success && generation == freeCountGeneration) {
+    cachedFreeCount = freeCount;
+    freeCountValid = true;
+  }
+  return freeCount;
 }
 
 libRec_t Library::readRec(uint16_t address) {
@@ -307,7 +321,9 @@ void Library::writeRec(uint16_t address, libRec_t data) {
   if (!ready) return;
   if (address >= recMax) return;
 
+  invalidateFreeCount();
   nvIv.writeBlock(address, data.libRecBytes);
+  invalidateFreeCount();
 }
 
 void Library::clearRec(uint16_t address) {
@@ -316,7 +332,9 @@ void Library::clearRec(uint16_t address) {
 
   uint16_t index = address*rec_size;
   uint8_t code = 0xF0;
+  invalidateFreeCount();
   nvIv.writeBytes(index + 11, &code, 1); // catalog code 15 = unused
+  invalidateFreeCount();
 }
 
 Library library;

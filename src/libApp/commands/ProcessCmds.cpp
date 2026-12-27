@@ -157,18 +157,18 @@ void CommandProcessor::poll() {
     #ifdef DEBUG_ECHO_COMMANDS_CH
       if (DEBUG_ECHO_COMMANDS_CH == channel) {
     #endif
-    #if DEBUG_ECHO_COMMANDS != OFF
+    #if DEBUG_ECHO_COMMANDS != OFF && DEBUG_BUFFER != ON
       if (DEBUG_ECHO_COMMANDS == ON || (commandError > CE_0 && commandError != CE_1)) {
         DF("MSG: cmd"); D(channel); D(" = "); D(buffer.getCmd()); D(buffer.getParameter()); DF(", reply = "); D(reply);
       }
     #endif
     if (commandError != CE_NULL) {
       lastCommandError = commandError;
-      #if DEBUG_ECHO_COMMANDS != OFF
+      #if DEBUG_ECHO_COMMANDS != OFF && DEBUG_BUFFER != ON
         if (commandError > CE_0 && commandError != CE_1) { DF(", Error "); D(commandErrorStr[commandError]); }
       #endif
     }
-    #if DEBUG_ECHO_COMMANDS != OFF
+    #if DEBUG_ECHO_COMMANDS != OFF && DEBUG_BUFFER != ON
       if (DEBUG_ECHO_COMMANDS == ON || (commandError > CE_0 && commandError != CE_1)) { DL(""); }
     #endif
     #ifdef DEBUG_ECHO_COMMANDS_CH
@@ -181,6 +181,17 @@ void CommandProcessor::poll() {
 
 CommandError CommandProcessor::command(char *reply, char *command, char *parameter, bool *suppressFrame, bool *numericReply) {
   commandError = CE_NONE;
+
+  #if DEBUG_BUFFER == ON && DEBUG != OFF && DEBUG != PROFILER
+    // :GXDL# returns L<line># or E# when the FIFO is empty.
+    if (command[0] == 'G' && command[1] == 'X' &&
+        parameter[0] == 'D' && parameter[1] == 'L' && parameter[2] == 0) {
+      reply[0] = debugBuffer().pop(reply + 1, 64) ? 'L' : 'E';
+      *numericReply = false;
+      // A diagnostic read must not replace the channel's last command error.
+      return CE_NULL;
+    }
+  #endif
 
   // handle telescope commands
   if (telescope.command(reply, command, parameter, suppressFrame, numericReply, &commandError)) return commandError;
@@ -251,68 +262,69 @@ void commandChannelInit() {
     long comPollRate = 2500;
   #endif
   #ifdef SERIAL_A
-    VF("MSG: System, start command channel A task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsA, "SysCmdA");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    if (handle) { VLF("MSG: System, start command channel A task (priority 5)... success"); }
+    else { DLF("ERR: System, command channel A task FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
   #ifdef SERIAL_B
-    VF("MSG: System, start command channel B task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsB, "SysCmdB");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    if (handle) { VLF("MSG: System, start command channel B task (priority 5)... success"); }
+    else { DLF("ERR: System, command channel B task FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
   #ifdef SERIAL_C
-    VF("MSG: System, start command channel C task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsC, "SysCmdC");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    if (handle) { VLF("MSG: System, start command channel C task (priority 5)... success"); }
+    else { DLF("ERR: System, command channel C task FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
   #ifdef SERIAL_D
-    VF("MSG: System, start command channel D task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsD, "SysCmdD");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    if (handle) { VLF("MSG: System, start command channel D task (priority 5)... success"); }
+    else { DLF("ERR: System, command channel D task FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
   #ifdef SERIAL_ST4
-    VF("MSG: System, start command channel ST4 task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsST4, "SysCmdS");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    if (handle) { VLF("MSG: System, start command channel ST4 task (priority 5)... success"); }
+    else { DLF("ERR: System, command channel ST4 task FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate*4);
   #endif
   #if SERIAL_BT_MODE == SLAVE
-    VF("MSG: System, start command channel BT task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsBT, "SysCmdT");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    if (handle) { VLF("MSG: System, start command channel BT task (priority 5)... success"); }
+    else { DLF("ERR: System, command channel BT task FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
   #ifdef SERIAL_PIP1
-    VF("MSG: System, start command channel PIP1 task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsPIP1, "SysCmd1");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    if (handle) { VLF("MSG: System, start command channel PIP1 task (priority 5)... success"); }
+    else { DLF("ERR: System, command channel PIP1 task FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
   #ifdef SERIAL_PIP2
-    VF("MSG: System, start command channel PIP2 task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsPIP2, "SysCmd2");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    if (handle) { VLF("MSG: System, start command channel PIP2 task (priority 5)... success"); }
+    else { DLF("ERR: System, command channel PIP2 task FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
   #ifdef SERIAL_PIP3
-    VF("MSG: System, start command channel PIP3 task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsPIP3, "SysCmd3");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    if (handle) { VLF("MSG: System, start command channel PIP3 task (priority 5)... success"); }
+    else { DLF("ERR: System, command channel PIP3 task FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
   #ifdef SERIAL_SIP
-    VF("MSG: System, start command channel IP task (priority 5)... ");
     handle = tasks.add(0, 0, true, 5, processCmdsIP, "SysCmdI");
-    if (handle) { VLF("success"); } else { VLF("FAILED!"); }
+    if (handle) { VLF("MSG: System, start command channel IP task (priority 5)... success"); }
+    else { DLF("ERR: System, command channel IP task FAILED!"); }
     tasks.setPeriodMicros(handle, comPollRate);
   #endif
   #ifdef SERIAL_LOCAL
-    VF("MSG: System, start command channel Local task (priority 5)... ");
-    if (tasks.add(3, 0, true, 5, processCmdsLocal, "SysCmdL")) { VLF("success"); } else { VLF("FAILED!"); }
+    if (tasks.add(3, 0, true, 5, processCmdsLocal, "SysCmdL")) {
+      VLF("MSG: System, start command channel Local task (priority 5)... success");
+    } else { DLF("ERR: System, command channel Local task FAILED!"); }
     commandBroker.init();
   #endif
 }

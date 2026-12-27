@@ -177,9 +177,10 @@ bool NvSystem::init(uint8_t priorityLevel) {
   if (priorityLevel > 7) priorityLevel = 7;
 
   // start system service task
-  VF("MSG: Nv, start service task (rate "); V(pollingRate); VF("ms priority "); V((int)priorityLevel); VF(")... ");
   // add task for system services, runs at pollingRate intervals
-  if (tasks.add(pollingRate, 0, true, priorityLevel, nvServices, "SvcNv")) { VLF("success"); } else { VLF("FAILED!"); return false; }
+  if (tasks.add(pollingRate, 0, true, priorityLevel, nvServices, "SvcNv")) {
+    VF("MSG: Nv, start service task (rate "); V(pollingRate); VF("ms priority "); V((int)priorityLevel); VLF(")... success");
+  } else { DLF("ERR: Nv, service task FAILED!"); return false; }
 
   ok_ = true;
   return true;

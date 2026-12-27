@@ -43,8 +43,8 @@
 // Firmware version ----------------------------------------------------------------------------------------------------------------
 #define FirmwareName                "On-Step"
 #define FirmwareVersionMajor        10
-#define FirmwareVersionMinor        30     // minor version 00 to 99
-#define FirmwareVersionPatch        "h"    // for example major.minor patch: 10.03c
+#define FirmwareVersionMinor        31     // minor version 00 to 99
+#define FirmwareVersionPatch        "a"    // for example major.minor patch: 10.03c
 #define FirmwareVersionConfig       6      // internal, for tracking configuration file changes
 
 #include "src/Common.h"
@@ -73,7 +73,7 @@ void setup() {
     pinModeEx2(ADDON_SELECT_PIN, OUTPUT, HIGH);
   #endif
 
-  #if DEBUG != OFF
+  #if DEBUG != OFF && DEBUG_BUFFER != ON
     SERIAL_DEBUG.begin(SERIAL_DEBUG_BAUD);
     delay(2000);
   #endif
@@ -84,10 +84,9 @@ void setup() {
   #endif
 
   // say hello
-  VLF("");
-  VF("MSG: OnStepX, version "); V(FirmwareVersionMajor); V("."); V(FirmwareVersionMinor); VL(FirmwareVersionPatch);
-  VF("MSG: OnStepX, MCU "); VLF(MCU_STR);
-  VF("MSG: OnStepX, pinmap "); VLF(PINMAP_STR);
+  DF("MSG: OnStepX, version "); D(FirmwareVersionMajor); D("."); D(FirmwareVersionMinor); DL(FirmwareVersionPatch);
+  DF("MSG: OnStepX, MCU "); DLF(MCU_STR);
+  DF("MSG: OnStepX, pinmap "); DLF(PINMAP_STR);
 
   // start low level hardware
   VLF("MSG: System, HAL initialize");
@@ -109,8 +108,9 @@ void setup() {
   // start input sense polling task
   int pollingRate = round((1000.0F/HAL_FRACTIONAL_SEC)/2.0F);
   if (pollingRate < 1) pollingRate = 1;
-  VF("MSG: System, start input sense service task (rate "); V(pollingRate); VF("ms priority 7)... ");
-  if (tasks.add(pollingRate, 0, true, 7, sensesPoll, "SysSens")) { VLF("success"); } else { VLF("FAILED!"); }
+  if (tasks.add(pollingRate, 0, true, 7, sensesPoll, "SysSens")) {
+    VF("MSG: System, start input sense service task (rate "); V(pollingRate); VLF("ms priority 7)... success");
+  } else { DLF("ERR: System, input sense service task FAILED!"); }
 
   // start telescope object
   telescope.init(FirmwareName, FirmwareVersionMajor, FirmwareVersionMinor, FirmwareVersionPatch, FirmwareVersionConfig);

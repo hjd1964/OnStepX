@@ -41,7 +41,8 @@ void Guide::init() {
   VF("MSG: Mount, start guide monitor task (rate "); V(FRACTIONAL_SEC_US/2); VF("us priority 3)... ");
   int taskHandle = tasks.add(0, 0, true, 3, guideWrapper, "MtGuide");
   tasks.setPeriodMicros(taskHandle, FRACTIONAL_SEC_US/2);
-  if (taskHandle) { VLF("success"); } else { VLF("FAILED!"); }
+  if (taskHandle) { VLF("success"); }
+  else { VLF("FAILED!"); DLF("ERR: Mount, guide/home monitor task failed"); }
 }
 
 // All RA correction-rate changes account for the old interval first, including

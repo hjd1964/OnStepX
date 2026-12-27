@@ -13,11 +13,28 @@ a 50 ms delay; it is unsuitable for time-critical callbacks. Local prints can
 also block on the underlying Stream. `D1`/`DL1` and verbose counterparts throttle
 each call site to approximately once per second; they are not a sampling clock.
 
+OnStepX and OCS can route D-family output to a RAM FIFO instead of a serial
+debug port: set `DEBUG` to `ON` and `DEBUG_BUFFER` to `ON` in that controller's
+configuration. Both options default to `OFF`. With `DEBUG VERBOSE`, V-family
+output also enters the FIFO. Command echo is disabled while it is selected.
+The FIFO defaults to 16 lines; `DEBUG_BUFFER_LINES` may be set from 1 to 255.
+Each line retains up to 63 printable ASCII characters; longer lines are truncated
+and protocol delimiters/control characters become `?`. When full, the oldest
+line is overwritten and a lost-line notice is returned. Unfinished lines are
+held until a newline. The buffer is volatile and polling removes entries.
+
+For OnStepX, set `DISPLAY_DEBUG_LOG` to `ON` in SWS to show the controller log.
+`:GXDL#` pops one line, returning `L<text>#`, or `E#` when empty; only one viewer
+should read it. OCS instead shows the log on its own index page when its FIFO
+is enabled, retaining a shared snapshot for web viewers. SWS's own debug output
+continues to use its configured serial or remote destination.
+
+FIFO writes and reads assume the usual cooperative task context; do not use debug
+macros from interrupts or concurrent cores. The profiler remains serial-only.
+
 Do not print from a hardware timer callback unless the selected implementation
 explicitly permits it. Debugging changes timing, especially with software UARTs
-or high-volume diagnostics. For OnStepX measurements and profiler setup use
-[capture instructions](#capture-onstepx-diagnostics). Implementation helpers are in
-[Debug.cpp](Debug.cpp).
+or high-volume diagnostics. Implementation helpers are in [Debug.cpp](Debug.cpp).
 
 ## Capture OnStepX diagnostics
 
@@ -37,5 +54,5 @@ A failed timer allocation can leave a task in software. Inspect startup messages
 and resource use after enabling another feature. Software callbacks must yield
 regularly; interrupt callbacks must remain short and never yield.
 See [allocation and profiler interpretation](../tasks/README.md#allocation-failure-and-profiler-interpretation).
-Restore normal DEBUG settings after testing. For the user recovery sequence,
-return to [troubleshooting](../../../docs/maintain/troubleshoot.md).
+Restore normal DEBUG settings after testing; see the OnStepX troubleshooting
+documentation for the user recovery sequence.

@@ -267,7 +267,8 @@ void Mount::begin() {
   #endif
 
   VF("MSG: Mount, start tracking monitor task (rate "); V(MountTrackingPeriodMs); VF("ms priority 6)... ");
-  if (tasks.add(MountTrackingPeriodMs, 0, true, 6, mountWrapper, "MtTrack")) { VLF("success"); } else { VLF("FAILED!"); }
+  if (tasks.add(MountTrackingPeriodMs, 0, true, 6, mountWrapper, "MtTrack")) { VLF("success"); }
+  else { VLF("FAILED!"); DLF("ERR: Mount, tracking monitor task failed"); }
 
   update();
   autostart();

@@ -564,7 +564,7 @@ If neither `u` nor `v` is present, the meridian flip home mode is direct slew.
 | `:LD#` | none | Clear current record |
 | `:LL#` | none | Clear current catalog |
 | `:L!#` | none | Clear all catalogs |
-| `:L?#` | `n#` | Free records across all catalogs |
+| `:L?#` | `n#` | Free records across all catalogs; OnStepX 10.31+ caches the count until a library record changes |
 | `:Lon#` | `0/1` | Select catalog `0..14` |
 
 Object type codes written/read by library commands are:

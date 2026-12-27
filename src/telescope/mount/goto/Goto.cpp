@@ -568,7 +568,7 @@ void Goto::poll() {
   #if GOTO_SYNCHRONOUS == ON
     if (stage != GG_ABORT && !abortRequested) {
       CommandError e = gotoSynchronous.poll();
-      if (e != CE_NONE) { VF("MSG: Mount, goto delayed axis start failed with error "); VL(e); startFailed = true; }
+      if (e != CE_NONE) { DF("ERR: Mount, goto delayed axis start failed, code "); DL(e); startFailed = true; }
     }
   #endif
 
@@ -822,7 +822,7 @@ void Goto::poll() {
 bool Goto::startSegment() {
   CommandError e = startAutoSlew();
   if (e == CE_NONE) return true;
-  VF("MSG: Mount, goto segment failed to start with error "); VL(e);
+  DF("ERR: Mount, goto segment start failed, code "); DL(e);
   axis1.autoSlewAbort();
   axis2.autoSlewAbort();
   #if GOTO_SYNCHRONOUS == ON

@@ -61,12 +61,12 @@ bool Bissc::init() {
 }
 
 // set encoder origin
-void Bissc::setOrigin(int32_t counts) {
-  if (!ready) { DF("WRN: Encoder "); V(encoderName); DLF(", setOrigin(); failed not ready"); return; }
+void Bissc::restoreOriginNative(int32_t counts) {
+  if (!ready) { DF("WRN: Encoder "); D(encoderName); DLF(", restoreOriginNative(); failed not ready"); return; }
 
   const bool unset = counts == ENCODER_ORIGIN_UNSET;
   if (!unset && (counts < -encoderHalfCounts || counts > encoderHalfCounts)) {
-    DF("WRN: Encoder "); V(encoderName); DLF(", setOrigin(); failed counts out of range"); return; 
+    DF("WRN: Encoder "); D(encoderName); DLF(", restoreOriginNative(); failed counts out of range"); return;
   }
 
   origin = unset ? 0 : (uint32_t)counts;
@@ -86,7 +86,7 @@ bool Bissc::zeroAtCurrentPosition() {
 
   const int64_t nextOrigin = (int64_t)encoderHalfCounts - nativeCount;
   if (nextOrigin < -encoderHalfCounts || nextOrigin > encoderHalfCounts) return false;
-  setOrigin((int32_t)nextOrigin);
+  restoreOriginNative((int32_t)nextOrigin);
   if (origin != (uint32_t)nextOrigin) return false;
   index = 0;
   return true;

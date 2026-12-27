@@ -77,7 +77,7 @@ class Library
     uint16_t recCount();
 
     // actual number of records for this library
-    uint16_t recCountAll();
+    uint16_t recCountAll(bool *readSucceeded = nullptr);
 
     // clears this record
     void clearCurrentRec();
@@ -94,6 +94,12 @@ class Library
   private:
     // flag for successful initialization
     bool ready = false;
+
+    // A failed read or any record mutation invalidates the free-count cache.
+    bool freeCountValid = false;
+    uint16_t cachedFreeCount = 0;
+    uint32_t freeCountGeneration = 0;
+    void invalidateFreeCount() { freeCountValid = false; ++freeCountGeneration; }
 
     // currently selected record#   
     uint16_t recPos;            

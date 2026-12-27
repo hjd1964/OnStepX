@@ -213,7 +213,7 @@ void Site::init() {
   if (taskHandle) {
     VLF("success"); 
     if (!tasks.requestHardwareTimer(taskHandle, 1)) { DLF("WRN: Site::init(), didn't get h/w timer for Clock (using s/w timer)"); }
-  } else { VLF("FAILED!"); }
+  } else { VLF("FAILED!"); DLF("ERR: Site, sidereal clock task failed"); }
 
   setSiderealPeriod(SIDEREAL_PERIOD);
 

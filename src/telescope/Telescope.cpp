@@ -206,7 +206,7 @@ void Telescope::init(const char *fwName, int fwMajor, int fwMinor, const char *f
   if (success) { VLF("MSG: Nv, partition 'KV' mounted"); } else { DLF("WRN: Nv, partition 'KV' mount FAILED!"); }
 
   if (!success) {
-    VLF("WRN: Nv, init FAILED!");
+    DLF("WRN: Nv, init FAILED!");
     initError.nv = true;
   }
   nv().kv().resetInitErrorFlag();
@@ -244,8 +244,9 @@ void Telescope::init(const char *fwName, int fwMajor, int fwMinor, const char *f
 
   mcuTemperature = HAL_TEMP();
   if (!isnan(mcuTemperature)) {
-    VF("MSG: System, start MCU temperature monitor task (rate 500ms priority 7)... ");
-    if (tasks.add(500, 0, true, 6, mcuTempWrapper, "SysTemp")) { VLF("success"); } else { VLF("FAILED!"); }
+    if (tasks.add(500, 0, true, 6, mcuTempWrapper, "SysTemp")) {
+      VLF("MSG: System, start MCU temperature monitor task (rate 500ms priority 6)... success");
+    } else { DLF("ERR: System, MCU temperature monitor task FAILED!"); }
   }
   weather.init();
   temperature.init();
@@ -318,8 +319,9 @@ void Telescope::init(const char *fwName, int fwMajor, int fwMinor, const char *f
   #if STATUS_LED != OFF && STATUS_LED_PIN != OFF
     int pin = STATUS_LED_PIN;
     pinModeEx2(pin, OUTPUT, !STATUS_LED_ON_STATE);
-    VF("MSG: Telescope, start status LED task (rate 500ms priority 4)... ");
-    if (tasks.add(500, 0, true, 4, statusFlash, "StaLed")) { VLF("success"); } else { VLF("FAILED!"); }
+    if (tasks.add(500, 0, true, 4, statusFlash, "StaLed")) {
+      VLF("MSG: Telescope, start status LED task (rate 500ms priority 4)... success");
+    } else { DLF("ERR: Telescope, status LED task FAILED!"); }
   #endif
 
   // --------------------------------------------------------------------------------------------------
