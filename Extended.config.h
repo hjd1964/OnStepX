@@ -22,6 +22,7 @@
 #define DEBUG                         OFF //    OFF, Use ON for background error messages only, use VERBOSE for all           Infreq
                                           //         error and status messages, use CONSOLE for VT100 debug console,
                                           //         or use PROFILER for VT100 task profiler.
+#define DEBUG_BUFFER                  OFF //    OFF, Use ON to log into a built-in memory buffer for display on the Website.  Option
 #define DEBUG_AXIS                    OFF //    OFF, n. Where n=1 to 9 as the designated axis for logging activity.           Option
 #define DEBUG_CAN                     OFF //    OFF, Use ON to log CAN interface statistics.                                  Option
 #define DEBUG_ECHO_COMMANDS           OFF //    OFF, Use ON or ERRORS_ONLY to log commands to the debug serial port.          Option
