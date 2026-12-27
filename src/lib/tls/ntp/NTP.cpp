@@ -130,7 +130,7 @@ void TlsNTP::poll() {
       VLF("MSG: TLS, receive NTP Response");
       time_t ntpTime = secsSince1900 - 2208988800UL;
       setTime(ntpTime);
-      DLF("MSG: TLS, next NTP query in 24 hours");
+      VLF("MSG: TLS, next NTP query in 24 hours");
       tasks.setPeriod(handle, 24L*60L*60L*1000L);
       ready = true;
 
@@ -139,7 +139,7 @@ void TlsNTP::poll() {
     }
   }
   DLF("MSG: TLS, no valid NTP Response :-(");
-  DLF("MSG: TLS, next NTP query in 5 minutes");
+  VLF("MSG: TLS, next NTP query in 5 minutes");
   tasks.setPeriod(handle, 5*60*1000L);
 
   Udp.stop();

@@ -236,7 +236,7 @@ bool TmcStepDirDriverSG::isStalled(float stepsPerSec, double axisPosition) {
     if (sgModelSavePending && spd < sgArmFps.value) {
       const bool saved = sgSaveModel();
       if (saved) {
-        DF("MSG:"); D(axisPrefix); DLF("StallGuard model NV file saved");
+        VF("MSG:"); V(axisPrefix); VLF("StallGuard model NV file saved");
       } else {
         DF("WRN:"); D(axisPrefix); DLF("StallGuard model NV file save failed");
       }
