@@ -200,13 +200,13 @@ bool TmcStepDirDriverSG::parameterIsValid(AxisParameter* parameter, bool next) {
       if (driverModel == TMC2209 || driverModel == TMC2226) {
         if (sgEnabledValue == ON && decaySlewingValue != STEALTHCHOP) {
           DF("WRN:"); D(axisPrefix);
-          DLF("stallGuard SG-Enable ON requires Decay-mode-Goto StealthChop");
+          DLF("StallGuard requires goto StealthChop");
           return false;
         }
       } else {
         if (sgEnabledValue == ON && decaySlewingValue != SPREADCYCLE) {
           DF("WRN:"); D(axisPrefix);
-          DLF("stallGuard SG-Enable ON requires Decay-mode-Goto SpreadCycle");
+          DLF("StallGuard requires goto SpreadCycle");
           return false;
         }
       }

@@ -30,15 +30,15 @@ Button::Button(int pin, int initState, int32_t trigger) {
 
     if (analogCompareValue > ANALOG_BUTTON_RANGE) {
       analogCompareValue = ANALOG_BUTTON_RANGE;
-      DF("WRN: Button::Button(), AnalogCompareValue for pin "); D(pin); DF(" is above analog range setting to "); DL(analogCompareValue);
+      DF("WRN: Button pin "); D(pin); DF(" threshold above range; set to "); DL(analogCompareValue);
     }
     if (analogCompareValue - hysteresis < 0) {
       hysteresis = analogCompareValue;
-      DF("WRN: Button::Button(), AnalogCompareValue - hysteresis for pin "); D(pin); DF(" is below analog range setting Hysteresis to "); DL(hysteresis);
+      DF("WRN: Button pin "); D(pin); DF(" low hysteresis out of range; set to "); DL(hysteresis);
     }
     if (analogCompareValue + hysteresis > ANALOG_BUTTON_RANGE) {
       hysteresis = ANALOG_BUTTON_RANGE - analogCompareValue;
-      DF("WRN: Button::Button(), AnalogCompareValue + Hysteresis for pin "); D(pin); DF(" is above analog range setting Hysteresis to "); DL(hysteresis);
+      DF("WRN: Button pin "); D(pin); DF(" high hysteresis out of range; set to "); DL(hysteresis);
     }
   }
 

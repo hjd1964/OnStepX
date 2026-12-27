@@ -32,7 +32,7 @@ bool TlsDs3231::init() {
       #endif
       ready = true;
     } else { DLF("WRN: tls.init(), DS3231 date/time invalid; set UTC time"); }
-  } else { DLF("WRN: tls.init(), DS3231 (I2C 0x68) not found or oscillator setup failed"); }
+  } else { DLF("WRN: TLS, DS3231 not found or oscillator setup failed"); }
   #ifdef HAL_WIRE_RESET_AFTER_CONNECT
     HAL_WIRE.end();
     HAL_WIRE.begin();

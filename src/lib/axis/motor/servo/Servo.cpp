@@ -463,9 +463,9 @@ void ServoMotor::poll() {
     #ifndef SERVO_SAFETY_DISABLE
       // if above SERVO_SAFETY_STALL_POWER (33% default) and we're not moving something is seriously wrong, so shut it down
       if (labs(encoderCounts - lastEncoderCounts) < 10 && abs(velocityPercent) >= SERVO_SAFETY_STALL_POWER) {
-        DF("WRN:"); D(axisPrefix); DF("stall detected!");
-        DF(" control->in = "); D(control->in); DF(", control->set = "); D(control->set);
-        DF(", control->out = "); D(control->out); DF(", velocity % = "); DL(velocityPercent);
+        DF("WRN:"); D(axisPrefix); DLF("stall detected!");
+        DF("WRN:"); D(axisPrefix); DF("input="); D(control->in); DF(" target="); DL(control->set);
+        DF("WRN:"); D(axisPrefix); DF("output="); D(control->out); DF(" velocity %="); DL(velocityPercent);
         enable(false);
         safetyShutdown = true;
       }
@@ -476,8 +476,7 @@ void ServoMotor::poll() {
       if (errorGrowth > SERVO_SAFETY_RUNAWAY_DEADBAND && abs(velocityPercent) >= 90) {
         movingAwaySeconds++;
         if (movingAwaySeconds >= 3) {
-          DF("WRN:"); D(axisPrefix); DF("runaway detected!");
-          DLF(" >= 90% commanded velocity while moving away from the target!");
+          DF("WRN:"); D(axisPrefix); DLF("runaway: >=90% speed, moving away from target");
           enable(false);
           safetyShutdown = true;
         }
@@ -485,8 +484,7 @@ void ServoMotor::poll() {
 
       // if we were below -33% and above 33% power in a one second period something is seriously wrong, so shut it down
       if (wasBelow33 && wasAbove33) {
-        DF("WRN:"); D(axisPrefix); DF("oscillation detected!");
-        DLF(" below -33% and above 33% power in a 1 second period!");
+        DF("WRN:"); D(axisPrefix); DLF("oscillation: power crossed +/-33% in 1 s");
         enable(false);
         safetyShutdown = true;
       }

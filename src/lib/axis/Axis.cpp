@@ -135,10 +135,10 @@ bool Axis::init(Motor *motor) {
          setAxisRevert(false);
          if (nv().kv().put(nvRevertKey, revert) != KvPartition::Status::Ok) {
            revert = priorRevert;
-           DF("WRN:"); D(axisPrefix); DLF("couldn't clear reset flag on NV; reset remains pending");
+           DF("WRN:"); D(axisPrefix); DLF("NV reset flag not cleared; reset pending");
          }
        } else {
-         DF("WRN:"); D(axisPrefix); DLF("couldn't save defaults on NV; reset remains pending");
+         DF("WRN:"); D(axisPrefix); DLF("NV defaults not saved; reset pending");
        }
      } else {
        VF("MSG:"); V(axisPrefix); VLF("reading settings from NV");

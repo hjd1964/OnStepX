@@ -66,7 +66,7 @@ void Bissc::restoreOriginNative(int32_t counts) {
 
   const bool unset = counts == ENCODER_ORIGIN_UNSET;
   if (!unset && (counts < -encoderHalfCounts || counts > encoderHalfCounts)) {
-    DF("WRN: Encoder "); D(encoderName); DLF(", restoreOriginNative(); failed counts out of range"); return;
+    DF("WRN: Encoder "); D(encoderName); DLF(", origin counts out of range"); return;
   }
 
   origin = unset ? 0 : (uint32_t)counts;

@@ -219,7 +219,7 @@ bool AnalogClass::pwmInit(int16_t pin, const AnalogPwmConfig& cfg) {
       if (reqBits) {
         #if HAL_HAS_GLOBAL_PWM_RESOLUTION
           if (reqBits != gPwmBits && !HAL_ALLOW_GLOBAL_PWM_RECONFIG) {
-            DF("ERR: Analog, pwmInit global PWM resolution reconfig disallowed pin="); D(pin);
+            DF("ERR: Analog, PWM resolution reconfig disallowed pin="); D(pin);
             DF(" reqBits="); D(reqBits);
             DF(" currentBits="); DL(gPwmBits);
             return false;
@@ -249,7 +249,7 @@ bool AnalogClass::pwmInit(int16_t pin, const AnalogPwmConfig& cfg) {
       #elif HAL_HAS_GLOBAL_PWM_FREQUENCY
         if (reqHz != gPwmHz) {
           if (!HAL_ALLOW_GLOBAL_PWM_RECONFIG) {
-            DF("ERR: Analog, pwmInit global PWM freq reconfig disallowed pin="); DL(pin);
+            DF("ERR: Analog, PWM frequency reconfig disallowed pin="); DL(pin);
             return false;
           }
           analogWriteFrequency(reqHz);

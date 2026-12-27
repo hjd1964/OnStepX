@@ -18,7 +18,7 @@ bool Si7021Source::begin(uint8_t address, void (*callback)(), const char *taskNa
   #ifdef HAL_WIRE_CLOCK
     wire.setClock(HAL_WIRE_CLOCK);
   #endif
-  if (!found) { DLF("WRN: Si7021Source.begin(), Si7021/HTU21D not found or configuration failed"); return false; }
+  if (!found) { DLF("WRN: Si7021/HTU21D not found or configuration failed"); return false; }
   if (!tasks.add(25, 0, true, 7, callback, taskName)) {
     DLF("WRN: Si7021Source.begin(), monitor task failed"); return false;
   }

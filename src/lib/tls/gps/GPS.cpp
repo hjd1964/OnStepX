@@ -102,7 +102,7 @@ bool TlsGPS::init() {
   }
   if (!detected) {
     if (!received) { DLF("WRN: TLS, GPS serial RX interface is quiet!"); }
-    else { DLF("WRN: TLS, GPS serial RX interface no valid NMEA sentences detected!"); }
+    else { DLF("WRN: TLS, no valid NMEA sentences on GPS serial RX"); }
     stopLink();
     return false;
   }

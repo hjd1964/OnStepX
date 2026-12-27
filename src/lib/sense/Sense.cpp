@@ -29,19 +29,19 @@ SenseInput::SenseInput(int pin, int initState, int32_t trigger) {
 
     if (threshold < 0) {
       threshold = 0;
-      DF("WRN: SenseInput::SenseInput(), Threshold for pin "); D(pin); DLF(" is below Analog range setting to "); DL(threshold);
+      DF("WRN: Sense pin "); D(pin); DF(" threshold below range; set to "); DL(threshold);
     } else
     if (threshold > ANALOG_SENSE_RANGE) {
       threshold = ANALOG_SENSE_RANGE;
-      DF("WRN: SenseInput::SenseInput(), Threshold for pin "); D(pin); DF(" is above Analog range setting to "); DL(threshold);
+      DF("WRN: Sense pin "); D(pin); DF(" threshold above range; set to "); DL(threshold);
     }
 	  if (threshold - hysteresis < 0) {
       hysteresis = threshold;
-      DF("WRN: SenseInput::SenseInput(), Threshold - Hysteresis for pin "); D(pin); DF(" is below Analog range setting Hysteresis to "); DL(hysteresis);
+      DF("WRN: Sense pin "); D(pin); DF(" low hysteresis out of range; set to "); DL(hysteresis);
     }
     if (threshold + hysteresis > ANALOG_SENSE_RANGE) {
       hysteresis = ANALOG_SENSE_RANGE - threshold;
-      DF("WRN: SenseInput::SenseInput(), Threshold + Hysteresis for pin "); D(pin); DF(" is above Analog range setting Hysteresis to "); DL(hysteresis);
+      DF("WRN: Sense pin "); D(pin); DF(" high hysteresis out of range; set to "); DL(hysteresis);
     }
   }
 

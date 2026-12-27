@@ -22,7 +22,7 @@ void Watchdog::enable(int seconds) {
 
       if (monitorHandle) {
         VLF("success"); 
-        if (!tasks.requestHardwareTimer(monitorHandle, 0)) { DLF("WRN: Watchdog::enable(), didn't get h/w timer (using s/w timer!!!)"); }
+        if (!tasks.requestHardwareTimer(monitorHandle, 0)) { DLF("WRN: Watchdog, hardware timer unavailable; using software"); }
       } else {
         VLF("FAILED!");
         return;

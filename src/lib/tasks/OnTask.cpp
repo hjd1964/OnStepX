@@ -88,7 +88,7 @@ bool Task::requestHardwareTimer(uint8_t num, uint8_t hwPriority) {
   if (hardware_timer != 0 || callback == NULL) return false;
   if (num < 1 || num > 4) { DLF("ERR: Task::requestHardwareTimer(), timer number out of range"); return false; }
   if (repeat != true) { DLF("ERR: Task::requestHardwareTimer(), repeat must be true"); return false; }
-  if (priority != 0) { DLF("ERR: Task::requestHardwareTimer(), s/w priority must be 0 (highest)"); return false; }
+  if (priority != 0) { DLF("ERR: Task, hardware timer requires software priority 0"); return false; }
   switch (num) {
     case 1:
       if (HAL_HWTIMER1_FUN != NULL) { DLF("ERR: Task::requestHardwareTimer(), channel1 already in use"); return false; }
