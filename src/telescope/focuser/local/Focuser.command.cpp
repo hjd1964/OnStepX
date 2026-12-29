@@ -7,6 +7,7 @@
 
 #include "../../../lib/convert/Convert.h"
 #include "../../../lib/axis/Axis.h"
+#include <float.h>
 
 extern Axis *axes[6];
 
@@ -182,7 +183,12 @@ bool Focuser::command(char *reply, char *command, char *parameter, bool *suppres
     //            Return: 0 on failure
     //                    1 on success
     if (toupper(command[1]) == 'B') {
-      *commandError = setBacklashSteps(index, lround(atol(parameter)*UnitsToSteps));
+      int32_t value;
+      if (!convert.atol2(parameter, &value)) *commandError = CE_PARAM_FORM; else {
+        double steps = (double)value*UnitsToSteps;
+        if (steps <= -0.5 || steps >= 10000.5) *commandError = CE_PARAM_RANGE; else
+          *commandError = setBacklashSteps(index, lround(steps));
+      }
     } else
 
     // :FC#       Get focuser temperature compensation coefficient in microns per °C)
@@ -196,8 +202,9 @@ bool Focuser::command(char *reply, char *command, char *parameter, bool *suppres
     //            Return: 0 on failure
     //                    1 on success
     if (command[1] == 'C') {
-      float value = atof(parameter);
-      if (!setTcfCoef(index, value)) *commandError = CE_PARAM_RANGE;
+      double value;
+      if (!convert.atof2(parameter, &value) || value < -FLT_MAX || value > FLT_MAX) *commandError = CE_PARAM_FORM; else
+      if (!setTcfCoef(index, (float)value)) *commandError = CE_PARAM_RANGE;
     } else
 
     // :Fc#       Get focuser temperature compensation enable status
@@ -211,7 +218,8 @@ bool Focuser::command(char *reply, char *command, char *parameter, bool *suppres
     //            Return: 0 on failure
     //                    1 on success
     if (command[1] == 'c' && parameter[1] == 0) {
-      *commandError = setTcfEnable(index, parameter[0] != '0');
+      if (parameter[0] != '0' && parameter[0] != '1') *commandError = CE_PARAM_RANGE; else
+        *commandError = setTcfEnable(index, parameter[0] == '1');
     } else
 
     // :FD#       Get focuser temperature compensation deadband amount (in steps or microns)
@@ -225,7 +233,11 @@ bool Focuser::command(char *reply, char *command, char *parameter, bool *suppres
     //            Return: 0 on failure
     //                    1 on success
     if (toupper(command[1]) == 'D') {
-      if (!setTcfDeadband(index, lround(atol(parameter)*UnitsToSteps))) *commandError = CE_PARAM_RANGE;
+      int32_t value;
+      if (!convert.atol2(parameter, &value)) *commandError = CE_PARAM_FORM; else {
+        double steps = (double)value*UnitsToSteps;
+        if (steps < 0.5 || steps >= 10000.5 || !setTcfDeadband(index, lround(steps))) *commandError = CE_PARAM_RANGE;
+      }
     } else
 
     // :FP#       Get focuser DC Motor Power Level (in %)
@@ -238,7 +250,9 @@ bool Focuser::command(char *reply, char *command, char *parameter, bool *suppres
         if (parameter[0] == 0) {
           sprintf(reply, "%d",(int)getDcPower(index)); *numericReply = false; 
         } else {
-          if (!setDcPower(index, atol(parameter))) *commandError = CE_PARAM_RANGE; 
+          int32_t value;
+          if (!convert.atol2(parameter, &value)) *commandError = CE_PARAM_FORM; else
+          if (value < 0 || value > 100 || !setDcPower(index, (int)value)) *commandError = CE_PARAM_RANGE;
         }
       } else *commandError = CE_CMD_UNKNOWN;
     } else
@@ -297,7 +311,12 @@ bool Focuser::command(char *reply, char *command, char *parameter, bool *suppres
     // :FR[sn]#   Goto focuser target position relative (in microns or steps)
     //            Returns: Nothing
     if (toupper(command[1]) == 'R') {
-      if (strlen(parameter) > 0) *commandError = gotoTarget(index, target[index] + atol(parameter)*UnitsToSteps); else *commandError = CE_PARAM_FORM;
+      int32_t value;
+      if (!convert.atol2(parameter, &value)) *commandError = CE_PARAM_FORM; else {
+        double steps = (double)target[index] + (double)value*UnitsToSteps;
+        if (steps < -2147483648.0 || steps >= 2147483648.0) *commandError = CE_PARAM_RANGE; else
+          *commandError = gotoTarget(index, (long)steps);
+      }
       *numericReply = false;
     } else
 
@@ -305,7 +324,12 @@ bool Focuser::command(char *reply, char *command, char *parameter, bool *suppres
     //            Return: 0 on failure
     //                    1 on success
     if (toupper(command[1]) == 'S') {
-      if (strlen(parameter) > 0) *commandError = gotoTarget(index, atol(parameter)*UnitsToSteps); else *commandError = CE_PARAM_FORM; 
+      int32_t value;
+      if (!convert.atol2(parameter, &value)) *commandError = CE_PARAM_FORM; else {
+        double steps = (double)value*UnitsToSteps;
+        if (steps < -2147483648.0 || steps >= 2147483648.0) *commandError = CE_PARAM_RANGE; else
+          *commandError = gotoTarget(index, (long)steps);
+      }
     } else
 
     // :FZ#       Set focuser position as zero

@@ -2,6 +2,7 @@
 // telescope mount control, commands
 
 #include "Goto.h"
+#include <float.h>
 
 #if defined(MOUNT_PRESENT)
 
@@ -18,6 +19,16 @@
 
 #if ALIGN_MAX_NUM_STARS > 1
 #include "../coordinates/Align.bounds.h"
+
+// Alignment hour angles are signed, unlike the unsigned RA/time parser.
+static bool alignmentHourAngleToDouble(double *value, char *text) {
+  bool negative = *text == '-';
+  if (*text == '-' || *text == '+') text++;
+  double hours;
+  if (!convert.hmsToDouble(&hours, text, PM_HIGH)) return false;
+  *value = negative ? -hours : hours;
+  return true;
+}
 #endif
 
 bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFrame, bool *numericReply, CommandError *commandError) {
@@ -182,7 +193,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
     // :GrH#      Returns: HH:MM:SS.SSSS# (high precision)
     if (command[1] == 'r' && (parameter[0] == 0 || parameter[1] == 0)) {
       if (parameter[0] == 'H' || parameter[0] == 'a') precisionMode = PM_HIGHEST; else if (parameter[0] != 0) { *commandError = CE_PARAM_FORM; return true; }
-      convert.doubleToHms(reply, radToHrs(gotoTarget.r), false, precisionMode);
+      convert.doubleToHms(reply, radToHrs(gotoTarget.r), false, precisionMode, true);
       *numericReply = false;
     } else
 
@@ -215,7 +226,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
     // :GzH#      High precision
     //            Returns: DDD*MM'SS.SSS# (high precision)
     if (command[1] == 'z' ) {
-      if (parameter[0] == 'H') precisionMode = PM_HIGHEST; else if (parameter[0] != 0) { *commandError = CE_PARAM_FORM; return true; }
+      if (parameter[0] == 'H' && parameter[1] == 0) precisionMode = PM_HIGHEST; else if (parameter[0] != 0) { *commandError = CE_PARAM_FORM; return true; }
       convert.doubleToDms(reply, radToDeg(gotoTarget.z), true, false, precisionMode);
       *numericReply = false;
     } else
@@ -312,10 +323,11 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
       Coordinate coords = gotoTarget;
       coords.pierSide = PIER_SIDE_NONE;
       transform.nativeToMount(&coords);
-      CommandError e = setTarget(&coords, settings.preferredPierSide);
+      Coordinate previewTarget;
+      CommandError e = setTarget(&coords, settings.preferredPierSide, true, TargetFrame::ObservedSky, &previewTarget);
       strcpy(reply, "2");
-      if (e == CE_NONE && target.pierSide == PIER_SIDE_EAST) reply[0] = '0';
-      if (e == CE_NONE && target.pierSide == PIER_SIDE_WEST) reply[0] = '1';
+      if (e == CE_NONE && previewTarget.pierSide == PIER_SIDE_EAST) reply[0] = '0';
+      if (e == CE_NONE && previewTarget.pierSide == PIER_SIDE_WEST) reply[0] = '1';
       *numericReply = false;
       *suppressFrame = true;
       *commandError = e;
@@ -478,7 +490,8 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
             case 'd': *commandError = align.setCoefficient(align.model.dca, value, AlignBounds::harmonic); break;    // dca
             // use :SX09,0# to start upload of stars for align, when done use :SX09,1# to calculate the pointing model, or :SX09,2# to force model activation
             case '9': {
-                int n = atol(&parameter[3]);
+                int16_t n;
+                if (!convert.atoi2(&parameter[3], &n)) { *commandError = CE_PARAM_FORM; break; }
                 if (n == 0) {
                   star = 0;
                   alignReset();
@@ -498,16 +511,19 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
               }
             break;
             // Actual HA (n)
-            case 'A': if (!convert.hmsToDouble(&d, &parameter[3], PM_HIGH)) *commandError = CE_PARAM_FORM; else transform.align.actual[star].h = hrsToRad(d); break;
+            case 'A': if (!alignmentHourAngleToDouble(&d, &parameter[3])) *commandError = CE_PARAM_FORM; else transform.align.actual[star].h = hrsToRad(d); break;
             // Actual Dec (n)
             case 'B': if (!convert.dmsToDouble(&d, &parameter[3], true, PM_HIGH)) *commandError = CE_PARAM_FORM; else transform.align.actual[star].d = degToRad(d); break;
             // Mount HA (n)
-            case 'C': if (!convert.hmsToDouble(&d, &parameter[3], PM_HIGH)) *commandError = CE_PARAM_FORM; else transform.align.mount[star].h = hrsToRad(d); break;
+            case 'C': if (!alignmentHourAngleToDouble(&d, &parameter[3])) *commandError = CE_PARAM_FORM; else transform.align.mount[star].h = hrsToRad(d); break;
             // Mount Dec (n)
             case 'D': if (!convert.dmsToDouble(&d, &parameter[3], true, PM_HIGH)) *commandError = CE_PARAM_FORM; else transform.align.mount[star].d = degToRad(d); break;
             // Mount PierSide (and increment n)
             case 'E': {
-                transform.align.actual[star].side = transform.align.mount[star].side = atol(&parameter[3]);
+                int16_t side;
+                if (!convert.atoi2(&parameter[3], &side)) { *commandError = CE_PARAM_FORM; break; }
+                if (side != -1 && side != 1) { *commandError = CE_PARAM_RANGE; break; }
+                transform.align.actual[star].side = transform.align.mount[star].side = side;
                 if (transform.mountType == ALTAZM) {
                   Coordinate temp;
                   temp.h = transform.align.actual[star].h;
@@ -554,20 +570,25 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
           // set new slew rate (returns 1 success or 0 failure)
           case '2':
             if (state == GS_NONE && guide.state == GU_NONE) {
-              char *conv_end;
-              settings.usPerStepCurrent = strtod(&parameter[3], &conv_end);
-              if (settings.usPerStepCurrent < usPerStepBase/2.0) settings.usPerStepCurrent = usPerStepBase/2.0;
-              if (settings.usPerStepCurrent > usPerStepBase*2.0) settings.usPerStepCurrent = usPerStepBase*2.0;
-              if (settings.usPerStepCurrent < usPerStepLowerLimit()) settings.usPerStepCurrent = usPerStepLowerLimit();
-              if (GOTO_FEATURE == OFF) settings.usPerStepCurrent = usPerStepBase; // force base rate
-              nv().kv().put(nvKey, settings);
-              updateAccelerationRates();
+              double period;
+              if (!convert.atof2(&parameter[3], &period) || period < -FLT_MAX || period > FLT_MAX) {
+                *commandError = CE_PARAM_FORM;
+              } else {
+                settings.usPerStepCurrent = (float)period;
+                if (settings.usPerStepCurrent < usPerStepBase/2.0) settings.usPerStepCurrent = usPerStepBase/2.0;
+                if (settings.usPerStepCurrent > usPerStepBase*2.0) settings.usPerStepCurrent = usPerStepBase*2.0;
+                if (settings.usPerStepCurrent < usPerStepLowerLimit()) settings.usPerStepCurrent = usPerStepLowerLimit();
+                if (GOTO_FEATURE == OFF) settings.usPerStepCurrent = usPerStepBase; // force base rate
+                nv().kv().put(nvKey, settings);
+                updateAccelerationRates();
+              }
             } else *commandError = CE_SLEW_IN_MOTION;
           break;
           // slew rate preset (returns nothing)
           case '3':
             *numericReply = false;
             if (state == GS_NONE && guide.state == GU_NONE) {
+              if (parameter[3] < '1' || parameter[3] > '5' || parameter[4] != 0) { *commandError = CE_PARAM_FORM; break; }
               switch (parameter[3]) {
                 case '5': settings.usPerStepCurrent = usPerStepBase*2.0; break; // 50%
                 case '4': settings.usPerStepCurrent = usPerStepBase*1.5; break; // 66.7% (2/3x)
@@ -585,6 +606,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
 
           // meridian flip home mode: direct, visit, or pause
           case '4':
+            if (parameter[3] == 0 || parameter[4] != 0) { *commandError = CE_PARAM_FORM; break; }
             if (transform.isEquatorial() && transform.meridianFlips && GOTO_FEATURE != OFF) {
               if (parameter[3] >= '0' && parameter[3] <= '2') {
                 settings.meridianFlipHomeMode = (MeridianFlipHomeMode)(parameter[3] - '0');
@@ -597,6 +619,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
 
           // autoMeridianFlip
           case '5':
+            if (parameter[3] == 0 || parameter[4] != 0) { *commandError = CE_PARAM_FORM; break; }
             if ((transform.isEquatorial()) && transform.meridianFlips && GOTO_FEATURE != OFF) {
               if (parameter[3] == '0' || parameter[3] == '1') {
                 settings.meridianFlipAuto = parameter[3] - '0';
@@ -608,6 +631,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
           break;
           // preferred pier side
           case '6':
+            if (parameter[3] == 0 || parameter[4] != 0) { *commandError = CE_PARAM_FORM; break; }
             if (transform.meridianFlips && GOTO_FEATURE != OFF) {
               switch (parameter[3]) {
                 case 'E': settings.preferredPierSide = PSS_EAST; break;
@@ -623,6 +647,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
           break;
           // legacy pause at home toggle
           case '8':
+            if (parameter[3] == 0 || parameter[4] != 0) { *commandError = CE_PARAM_FORM; break; }
             if (transform.meridianFlips && GOTO_FEATURE != OFF) {
               if (parameter[3] == '0') {
                 if (settings.meridianFlipHomeMode == MFHM_PAUSE) settings.meridianFlipHomeMode = MFHM_VISIT;
@@ -640,6 +665,7 @@ bool Goto::command(char *reply, char *command, char *parameter, bool *suppressFr
           break;
           // continue if paused at home
           case '9':
+            if (parameter[3] == 0 || parameter[4] != 0) { *commandError = CE_PARAM_FORM; break; }
             if (transform.meridianFlips && GOTO_FEATURE != OFF) {
               if (parameter[3] == '1') {
                 #if GOTO_FEATURE == ON

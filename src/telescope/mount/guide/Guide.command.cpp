@@ -2,6 +2,7 @@
 // telescope mount control, commands
 
 #include "Guide.h"
+#include <float.h>
 
 #ifdef MOUNT_PRESENT
 
@@ -31,9 +32,16 @@ bool Guide::command(char *reply, char *command, char *parameter, bool *suppressF
     //                    1 on success
     if (command[1] == 'g' || command[1] == 'G') {
       int16_t timeMs;
-      if (convert.atoi2(&parameter[1], &timeMs)) {
+      if (parameter[0] != 0 && convert.atoi2(&parameter[1], &timeMs)) {
         if (timeMs >= 0) {
-          if (parameter[0] == 'w') {
+          // A zero-length pulse follows the normal pulse validation rules,
+          // then stops the addressed axis instead of starting another pulse.
+          if (timeMs == 0 && (parameter[0] == 'w' || parameter[0] == 'e' || parameter[0] == 'n' || parameter[0] == 's')) {
+            const bool axis1 = parameter[0] == 'w' || parameter[0] == 'e';
+            const GuideAction action = (parameter[0] == 'w' || parameter[0] == 'n') ? GA_FORWARD : GA_REVERSE;
+            *commandError = validate(axis1 ? 1 : 2, action, true);
+            if (*commandError == CE_NONE) { if (axis1) stopAxis1(); else stopAxis2(); }
+          } else if (parameter[0] == 'w') {
             *commandError = startAxis1(GA_FORWARD, (GUIDE_SEPARATE_PULSE_RATE == ON) ? settings.pulseRateSelect : settings.axis1RateSelect, timeMs, true);
           } else
           if (parameter[0] == 'e') {
@@ -120,9 +128,9 @@ bool Guide::command(char *reply, char *command, char *parameter, bool *suppressF
     //            Returns: Nothing
     //            Note: Tracking, if active, is suspended in this mode of operation
     if (command[1] == 'A') {
-      char* conv_end;
-      float f = strtod(parameter, &conv_end);
-      if (&parameter[0] != conv_end) {
+      double value;
+      if (convert.atof2(parameter, &value) && value >= -FLT_MAX && value <= FLT_MAX) {
+        float f = (float)value;
         if (f < 0.0001F/3600.0F) f = 0.0001F/3600.0F;
         if (f > maxDegsPerSec) f = maxDegsPerSec;
         VF("MSG: set Axis1 custom guide rate to ");
@@ -141,9 +149,9 @@ bool Guide::command(char *reply, char *command, char *parameter, bool *suppressF
     //            Returns: Nothing
     //            Note: Tracking, if active, is suspended in this mode of operation
     if (command[1] == 'E') {
-      char* conv_end;
-      float f = strtod(parameter, &conv_end);
-      if (&parameter[0] != conv_end) {
+      double value;
+      if (convert.atof2(parameter, &value) && value >= -FLT_MAX && value <= FLT_MAX) {
+        float f = (float)value;
         if (f < 0.0001F/3600.0F) f = 0.0001F/3600.0F;
         if (f > maxDegsPerSec) f = maxDegsPerSec;
         VF("MSG: set Axis2 custom guide rate to ");
@@ -183,7 +191,7 @@ bool Guide::command(char *reply, char *command, char *parameter, bool *suppressF
         VF("MSG: Guide rate "); V(r); VLF(" selected");
         if (GUIDE_SEPARATE_PULSE_RATE == ON && (GuideRateSelect)r <= GR_1X) {
           settings.pulseRateSelect = (GuideRateSelect)r;
-          nv().kv().put(nvKey, settings);
+          nv().kv().put(nvKey, settings.pulseRateSelect);
         }
       } else *commandError = CE_PARAM_RANGE;
       *numericReply = false; 

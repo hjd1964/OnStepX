@@ -17,7 +17,6 @@
 #include "startupAuthority/StartupAuthority.h"
 
 bool Mount::command(char *reply, char *command, char *parameter, bool *suppressFrame, bool *numericReply, CommandError *commandError) {
-  char *conv_end;
   PrecisionMode precisionMode = PM_HIGH;
 
   if (command[0] == 'G') {
@@ -73,7 +72,7 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
           r = transform.mountToNative(&homePosition).r;
         }
       #endif
-      convert.doubleToHms(reply, radToHrs(r), false, precisionMode);
+      convert.doubleToHms(reply, radToHrs(r), false, precisionMode, true);
       *numericReply = false;
     } else
 
@@ -179,8 +178,9 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
     //            Return: 0 on failure
     //                    1 on success
     if (command[1] == 'T') {
-      double f = strtod(parameter,&conv_end);
-      if (&parameter[0] != conv_end && ((f >= 30.0 && f < 90.0) || fabs(f) < 0.1)) {
+      double f;
+      if (!convert.atof2(parameter, &f)) *commandError = CE_PARAM_FORM; else
+      if ((f >= 30.0 && f < 90.0) || fabs(f) < 0.1) {
         if (fabs(f) < 0.1) tracking(false); else {
           #if GOTO_FEATURE == ON
             if (park.state != PS_PARKED) {
@@ -294,14 +294,14 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
 
           // stage encoder Axis1 value (depreciated)
           case '0':
-            d = strtod(&parameter[3], &conv_end);
-            if (&parameter[3] != conv_end && fabs(d) <= 360.0L) { encoderAxis1 = degToRad(d); } else { encoderAxis1 = NAN; *commandError = CE_PARAM_RANGE; }
+            if (!convert.atof2(&parameter[3], &d)) { encoderAxis1 = NAN; *commandError = CE_PARAM_FORM; } else
+            if (fabs(d) <= 360.0L) { encoderAxis1 = degToRad(d); } else { encoderAxis1 = NAN; *commandError = CE_PARAM_RANGE; }
           break;
 
           // stage encoder Axis2 value (depreciated)
           case '1':
-            d = strtod(&parameter[3], &conv_end);
-            if (&parameter[3] != conv_end && fabs(d) <= 360.0L) { encoderAxis2 = degToRad(d); } else { encoderAxis2 = NAN; *commandError = CE_PARAM_RANGE; }
+            if (!convert.atof2(&parameter[3], &d)) { encoderAxis2 = NAN; *commandError = CE_PARAM_FORM; } else
+            if (fabs(d) <= 360.0L) { encoderAxis2 = degToRad(d); } else { encoderAxis2 = NAN; *commandError = CE_PARAM_RANGE; }
           break;
 
           // sync from encoder values (depreciated)
@@ -327,17 +327,21 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
           // set and sync from encoder Axis1 and Axis2 values
           // append 'a' if both SWS encoder values are absolute and trusted
           case '4': {
-            bool absoluteAuthority = false;
-            d = strtod(&parameter[3], &conv_end);
-            if (&parameter[3] != conv_end && fabs(d) <= 360.0L) { encoderAxis1 = degToRad(d); } else { encoderAxis1 = NAN; }
-
-            char *parameter2 = strchr(&parameter[3], ','); parameter2++;
-            d = strtod(parameter2, &conv_end);
-            if (parameter2 != conv_end && fabs(d) <= 360.0L) {
-              encoderAxis2 = degToRad(d);
-              if (conv_end[0] == 'a' && conv_end[1] == 0) absoluteAuthority = true; else
-              if (conv_end[0] != 0) encoderAxis2 = NAN;
-            } else { encoderAxis2 = NAN; }
+            char *parameter2 = strchr(&parameter[3], ',');
+            if (!parameter2) { encoderAxis1 = encoderAxis2 = NAN; *commandError = CE_PARAM_FORM; return true; }
+            *parameter2++ = 0;
+            size_t length2 = strlen(parameter2);
+            bool absoluteAuthority = length2 > 0 && parameter2[length2 - 1] == 'a';
+            if (absoluteAuthority) parameter2[length2 - 1] = 0;
+            double axis1Value, axis2Value;
+            bool valid1 = convert.atof2(&parameter[3], &axis1Value);
+            bool valid2 = convert.atof2(parameter2, &axis2Value);
+            parameter2[-1] = ',';
+            if (absoluteAuthority) parameter2[length2 - 1] = 'a';
+            if (!valid1 || !valid2) { encoderAxis1 = encoderAxis2 = NAN; *commandError = CE_PARAM_FORM; return true; }
+            if (fabs(axis1Value) > 360.0L || fabs(axis2Value) > 360.0L) { encoderAxis1 = encoderAxis2 = NAN; *commandError = CE_PARAM_RANGE; return true; }
+            encoderAxis1 = degToRad(axis1Value);
+            encoderAxis2 = degToRad(axis2Value);
 
             #if GOTO_FEATURE == ON
               CommandError e = goTo.validate();              
@@ -373,7 +377,8 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
       //              Return: 0 on failure
       //                      1 on success
       if (parameter[0] == 'E' && parameter[1] == 'M') {
-        long mountType = atol(&parameter[3]);
+        int16_t mountType;
+        if (!convert.atoi2(&parameter[3], &mountType)) *commandError = CE_PARAM_FORM; else
         if (mountType == 0 ||
             #if MOUNT_TRACKER == ON
               mountType == TRACKER ||
@@ -390,23 +395,25 @@ bool Mount::command(char *reply, char *command, char *parameter, bool *suppressF
       //              Return: 0 on failure
       //                      1 on success
       if (parameter[0] == 'T' && parameter[1] == 'D') {
-        float f = strtod(&parameter[3], &conv_end);
+        double f;
+        if (!convert.atof2(&parameter[3], &f)) { *commandError = CE_PARAM_FORM; return true; }
         #if AXIS2_TANGENT_ARM == ON
           if (f != 0.0F) { *commandError = CE_0; return true; }
         #endif
         if (f < -1800.0F) f = -1800.0F;
         if (f > 1800.0F) f = 1800.0F;
-        trackingRateOffsetDec = f/15.0F;
+        trackingRateOffsetDec = (float)(f/15.0);
         update();
       } else
 
       // :SXTR,n.n# Set tracking rate offset RA in arc-seconds/sidereal second
       //            Return: 0 failure, 1 success
       if (parameter[0] == 'T' && parameter[1] == 'R') {
-        float f = strtod(&parameter[3], &conv_end);
+        double f;
+        if (!convert.atof2(&parameter[3], &f)) { *commandError = CE_PARAM_FORM; return true; }
         if (f < -1800.0F) f = -1800.0F;
         if (f > 1800.0F) f = 1800.0F;
-        trackingRateOffsetRA = f/15.0F;
+        trackingRateOffsetRA = (float)(f/15.0);
         update();
       } else return false;
 

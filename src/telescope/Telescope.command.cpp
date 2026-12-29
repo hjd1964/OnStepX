@@ -11,6 +11,7 @@
 
 #include "../lib/analog/Analog.h"
 #include "../lib/convert/Convert.h"
+#include <float.h>
 
 #include "../libApp/commands/ProcessCmds.h"
 #include "../libApp/weather/Weather.h"
@@ -283,9 +284,10 @@ bool Telescope::command(char reply[], char command[], char parameter[], bool *su
 
   if (command[0] == 'S' && command[1] == 'X' && parameter[2] == ',') {
     if (parameter[0] == '9') {
-      char *conv_end;
-      float f = strtod(&parameter[3], &conv_end);
-      if (&parameter[3] == conv_end) f = NAN;
+      if (parameter[1] != 'A' && parameter[1] != 'B' && parameter[1] != 'C') return false;
+      double value;
+      if (!convert.atof2(&parameter[3], &value) || value < -FLT_MAX || value > FLT_MAX) { *commandError = CE_PARAM_FORM; return true; }
+      float f = (float)value;
       // :SX9A,[sn.n]#
       //            Set temperature in deg. C
       //            Return: 0 failure, 1 success

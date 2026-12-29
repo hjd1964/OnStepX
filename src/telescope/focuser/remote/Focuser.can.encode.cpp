@@ -6,6 +6,7 @@
 #if defined(FOCUSER_CAN_CLIENT_PRESENT)
 
 #include "../../../lib/convert/Convert.h"
+#include <float.h>
 
 bool Focuser::encodeRequest(char *command, char *parameter) {
 
@@ -72,8 +73,8 @@ bool Focuser::encodeRequest(char *command, char *parameter) {
     if (toupper(command[1]) == 'B') {
       if (!beginNewRequest(FOC_OP_BACKLASH_B)) return false; else writeU8(ctrl);
       if (parameter[0] != 0) {
-        const long v = atol(parameter);
-        if (!writeI32((int32_t)v)) return false;
+        int32_t v;
+        if (!convert.atol2(parameter, &v) || !writeI32(v)) return false;
       }
     } else
 
@@ -81,8 +82,8 @@ bool Focuser::encodeRequest(char *command, char *parameter) {
     if (command[1] == 'C') {
       if (!beginNewRequest(FOC_OP_TCF_COEF_C)) return false; else writeU8(ctrl);
       if (parameter[0] != 0) {
-        const float v = (float)atof(parameter);
-        if (!writeF32(v)) return false;
+        double v;
+        if (!convert.atof2(parameter, &v) || v < -FLT_MAX || v > FLT_MAX || !writeF32((float)v)) return false;
       }
     } else
 
@@ -90,8 +91,8 @@ bool Focuser::encodeRequest(char *command, char *parameter) {
     if (command[1] == 'c') {
       if (!beginNewRequest(FOC_OP_TCF_ENABLE_c)) return false; else writeU8(ctrl);
       if (parameter[0] != 0) {
-        if (parameter[1] != 0) return false;
-        const uint8_t en = (parameter[0] != '0') ? 1 : 0;
+        if (parameter[1] != 0 || (parameter[0] != '0' && parameter[0] != '1')) return false;
+        const uint8_t en = parameter[0] == '1' ? 1 : 0;
         if (!writeU8(en)) return false;
       }
     } else
@@ -100,8 +101,8 @@ bool Focuser::encodeRequest(char *command, char *parameter) {
     if (toupper(command[1]) == 'D') {
       if (!beginNewRequest(FOC_OP_TCF_DEADBAND_D)) return false; else writeU8(ctrl);
       if (parameter[0] != 0) {
-        const long v = atol(parameter);
-        if (!writeI32((int32_t)v)) return false;
+        int32_t v;
+        if (!convert.atol2(parameter, &v) || !writeI32(v)) return false;
       }
     } else
 
@@ -109,8 +110,8 @@ bool Focuser::encodeRequest(char *command, char *parameter) {
     if (command[1] == 'P') {
       if (!beginNewRequest(FOC_OP_DC_POWER_P)) return false; else writeU8(ctrl);
       if (parameter[0] != 0) {
-        const long v = atol(parameter);
-        if (v < 0 || v > 100) return false;
+        int32_t v;
+        if (!convert.atol2(parameter, &v) || v < 0 || v > 100) return false;
         if (!writeU8((uint8_t)v)) return false;
       }
     } else
@@ -152,14 +153,16 @@ bool Focuser::encodeRequest(char *command, char *parameter) {
     if (toupper(command[1]) == 'R') {
       if (parameter[0] == 0) return false;
       if (!beginNewRequest(FOC_OP_GOTO_REL_R)) return false; else writeU8(ctrl);
-      if (!writeI32((int32_t)atol(parameter))) return false;
+      int32_t v;
+      if (!convert.atol2(parameter, &v) || !writeI32(v)) return false;
     } else
 
     // :FS[n]# / :Fs[n]# (absolute i32 units via ctrl)
     if (toupper(command[1]) == 'S') {
       if (parameter[0] == 0) return false;
       if (!beginNewRequest(FOC_OP_GOTO_ABS_S)) return false; else writeU8(ctrl);
-      if (!writeI32((int32_t)atol(parameter))) return false;
+      int32_t v;
+      if (!convert.atol2(parameter, &v) || !writeI32(v)) return false;
     } else
 
     // :FZ#  (zero)

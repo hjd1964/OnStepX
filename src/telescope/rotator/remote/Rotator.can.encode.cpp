@@ -67,7 +67,8 @@ bool Rotator::encodeRequest(char *command, char *parameter) {
     // :rb[n]# (set)
     if (command[1] == 'b' && parameter[0] != 0) {
       if (!beginNewRequest(ROT_OP_BACKLASH_b)) return false;
-      if (!writeI16((int16_t)atol(parameter))) return false;
+      int16_t value;
+      if (!convert.atoi2(parameter, &value) || !writeI16(value)) return false;
     } else
 
     // :rQ#

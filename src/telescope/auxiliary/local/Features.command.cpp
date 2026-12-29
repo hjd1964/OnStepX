@@ -145,10 +145,12 @@ bool Features::command(char *reply, char *command, char *parameter, bool *suppre
       int i = parameter[1] - '1';
       if (i < 0 || i > 7)  { *commandError = CE_PARAM_FORM; return true; }
       if (device[i].purpose == OFF) { *commandError = CE_CMD_UNKNOWN; return true; }
+      if (parameter[3] == 0) { *commandError = CE_PARAM_FORM; return true; }
 
-      char* conv_end;
-      float f = strtof(&parameter[4], &conv_end);
-      if (&parameter[4] == conv_end) { *commandError = CE_PARAM_FORM; return true; }
+      double value;
+      if (!convert.atof2(&parameter[4], &value)) { *commandError = CE_PARAM_FORM; return true; }
+      if (value < -2147480000.0 || value > 2147480000.0) { *commandError = CE_PARAM_RANGE; return true; }
+      float f = (float)value;
       long v = lroundf(f);
 
       if (parameter[3] == 'V' && v >= 0 && v <= 255) device[i].value = v;

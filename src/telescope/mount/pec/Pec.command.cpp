@@ -54,7 +54,8 @@ bool Pec::command(char *reply, char *command, char *parameter, bool *suppressFra
     //            Return: 0 on failure or 1 on success
     if (command[0] == 'S' && command[1] == 'X' && parameter[0] == 'E' && parameter[1] == '7' && parameter[2] == ',') {
       if (parameter[2] != ',') { *commandError = CE_PARAM_FORM; return true; } 
-      long l = atol(&parameter[3]);
+      int32_t l;
+      if (!convert.atol2(&parameter[3], &l)) *commandError = CE_PARAM_FORM; else
       if (l >= 0 && l < 129600000) {
         PecSettings nextSettings = settings;
         nextSettings.wormRotationSteps = l;

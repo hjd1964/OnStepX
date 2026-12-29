@@ -72,7 +72,7 @@ bool Library::command(char *reply, char *command, char *parameter, bool *suppres
         strcat(reply, ",");
         strcat(reply, objType);
         if (strcmp(reply, ",UNK") != 0) {
-          convert.doubleToHms(ws, radToHrs(target.r), false, PM_HIGH); strcat(reply, ","); strcat(reply, ws);
+          convert.doubleToHms(ws, radToHrs(target.r), false, PM_HIGH, true); strcat(reply, ","); strcat(reply, ws);
           convert.doubleToDms(ws, radToDeg(target.d), false, true, PM_HIGH); strcat(reply, ","); strcat(reply, ws);
         }
 

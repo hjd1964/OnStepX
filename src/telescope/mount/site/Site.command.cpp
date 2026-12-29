@@ -64,7 +64,7 @@ bool Site::command(char *reply, char *command, char *parameter, bool *suppressFr
     // :GLH#      Returns: HH:MM:SS.SSSS# (high precision)
     if (command[1] == 'L' && (parameter[0] == 0 || parameter[1] == 0)) {
       if (parameter[0] == 'H') precisionMode = PM_HIGHEST; else if (parameter[0] != 0) { *commandError = CE_PARAM_FORM; return true; }
-      convert.doubleToHms(reply, rangeHours(getTime() - location.timezone), false, precisionMode);
+      convert.doubleToHms(reply, rangeHours(getTime() - location.timezone), false, precisionMode, true);
       *numericReply = false;
     } else
 
@@ -88,7 +88,7 @@ bool Site::command(char *reply, char *command, char *parameter, bool *suppressFr
     // :GSH#      Returns: HH:MM:SS.ss# (high precision)
     if (command[1] == 'S' && (parameter[0] == 0 || parameter[1] == 0)) {
       if (parameter[0] == 'H') precisionMode = PM_HIGHEST; else if (parameter[0] != 0) { *commandError = CE_PARAM_FORM; return true; }
-      convert.doubleToHms(reply, getSiderealTime(), false, precisionMode);
+      convert.doubleToHms(reply, getSiderealTime(), false, precisionMode, true);
       *numericReply = false;
     } else
 
@@ -114,7 +114,7 @@ bool Site::command(char *reply, char *command, char *parameter, bool *suppressFr
       // :GX80#     Get the UT1 Time as sexagesimal value in 24 hour format
       //            Returns: HH:MM:SS.ss#
       if (parameter[1] == '0') {
-        convert.doubleToHms(reply, rangeHours(getTime()), false, PM_HIGH);
+        convert.doubleToHms(reply, rangeHours(getTime()), false, PM_HIGH, true);
         *numericReply = false;
       } else
 
@@ -241,8 +241,8 @@ bool Site::command(char *reply, char *command, char *parameter, bool *suppressFr
     //            see: https://datacenter.iers.org/data/latestVersion/bulletinB.txt
     //            Return: 0 failure, 1 success
     if (command[1] == 'U') {
-      char *conv_end;
-      double dut1 = strtod(parameter, &conv_end);
+      double dut1;
+      if (!convert.atof2(parameter, &dut1)) *commandError = CE_PARAM_FORM; else
       if (dut1 >= -0.9 && dut1 <= 0.9) {
         #if TIME_LOCATION_SOURCE != OFF
           tls->DUT1 = dut1;
@@ -257,11 +257,10 @@ bool Site::command(char *reply, char *command, char *parameter, bool *suppressFr
     //            Sets current site eleVation in meters
     //            Return: 0 failure, 1 success
     if (command[1] == 'v') {
-      char *conv_end;
-      float f = strtod(&parameter[0], &conv_end);
-      if (&parameter[0] == conv_end) f = NAN;
-      if (!setElevation(f)) *commandError = CE_PARAM_RANGE;
-      nv().kv().put(nvKey[locationNumber], location);
+      double value;
+      if (!convert.atof2(parameter, &value)) *commandError = CE_PARAM_FORM; else
+      if (value < -100.0 || value >= 20000.0 || !setElevation((float)value)) *commandError = CE_PARAM_RANGE; else
+        nv().kv().put(nvKey[locationNumber], location);
     } else return false;
   } else
 

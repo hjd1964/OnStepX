@@ -95,7 +95,10 @@ bool Rotator::command(char *reply, char *command, char *parameter, bool *suppres
     //            Return: 0 on failure
     //                    1 on success
     if (command[1] == 'b') {
-      *commandError = setBacklash(atol(parameter));
+      int32_t value;
+      if (!convert.atol2(parameter, &value)) *commandError = CE_PARAM_FORM; else
+      if (value < 0 || value > 10000) *commandError = CE_PARAM_RANGE; else
+        *commandError = setBacklash((int)value);
     } else
 
     // :rQ#       Stop (Quit) rotator movement

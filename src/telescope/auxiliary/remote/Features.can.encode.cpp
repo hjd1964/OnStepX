@@ -55,15 +55,15 @@ bool Features::encodeRequest(char *command, char *parameter) {
 
     // Expected: "Xn,..." (per Features.command.cpp)
     // Examples: "X1,V1"   "X2,V255"  "X1,Z0.5"  "X3,E12.3"
-    if (parameter[0] != 'X' || parameter[2] != ',') return false;
+    if (parameter[0] != 'X' || parameter[2] != ',' || parameter[3] == 0) return false;
 
     const uint8_t sub = (uint8_t)parameter[3];
     int idx = parameter[1] - '0';
     if (idx < 1 || idx > 8)  return false;
 
-    char* conv_end;
-    float f = strtof(&parameter[4], &conv_end);
-    if (&parameter[4] == conv_end) return false;
+    double value;
+    if (!convert.atof2(&parameter[4], &value) || value < -2147480000.0 || value > 2147480000.0) return false;
+    float f = (float)value;
     long i = lroundf(f);
 
     if (!beginNewRequest(FEAT_OP_SET_VALUE_Xn)) return false;
