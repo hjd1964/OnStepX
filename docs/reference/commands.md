@@ -30,6 +30,7 @@ Scope notes:
   - payload replies, usually terminated with `#`
   - numeric/boolean replies, returned as `1` for success and `0` for failure
 - Some commands suppress the trailing `#` on purpose.
+- Decimal settings checked by `convert.atof2()` accept ordinary signed decimal notation and reject exponent notation, non-finite values, and trailing characters. Integer settings checked by `atoi2()` or `atol2()` require a complete signed integer within the converter's range.
 
 ### Global Reply/Error Behavior
 
@@ -167,7 +168,7 @@ owned by a physical sensor.
 | `:Gt#` | `sDD*MM#` | Current latitude |
 | `:GtH#` | `sDD*MM:SS.SSS#` | Latitude, highest precision |
 | `:Gv#` | `sn.n#` | Elevation in meters |
-| `:GX80#` | `HH:MM:SS.ss#` | UT1 time |
+| `:GX80#` | `HH:MM:SS#` | UT1 time |
 | `:GX81#` | `MM/DD/YY#` | UT1 date |
 | `:GX89#` | `0` or `1` | Date/time ready status. `0` means ready, `1` means not ready. |
 | `:SCMM/DD/YY#` | `0/1` | Set local date |
@@ -216,7 +217,7 @@ Available when `MOUNT_PRESENT` is enabled.
 | `:GX45#` | `n#` | Axis2 encoder count |
 | `:GXE4#` | `n#` | Axis1 steps per degree |
 | `:GXE5#` | `n#` | Axis2 steps per degree |
-| `:GXEE#` | `0#`, `1#`, ... | Mount coordinate mode (`MOUNT_COORDS - 1`) |
+| `:GXEE#` | `0`, `1`, ... (no `#`) | Mount coordinate mode (`MOUNT_COORDS - 1`) |
 | `:GXEF#` | `1` or `0` | Axis2 tangent-arm presence flag |
 | `:GXEG#` | `1` or `0` | Axis1 sector-gear presence flag |
 | `:GXEM#` | `n#` | Saved mount type selection (effective after restart) |
@@ -325,6 +326,9 @@ Current core constants are:
 | `8` | Already in motion |
 | `9` | Unspecified error |
 
+When an ordinary goto is already in progress, another goto request returns `5`
+and cancels the existing goto.
+
 While parking, goto requests return `4` without interrupting parking. Use `:Q#`
 to explicitly abort the park slew.
 
@@ -352,20 +356,20 @@ checks can reject them earlier). Use `:Q#` to explicitly abort homing.
 | `:GX0c#` | `n#` | `dcp` in degrees |
 | `:GX0d#` | `n#` | `dca` in arcsec |
 | `:GX09#` | `n#` | Number of uploaded stars, then resets internal star index |
-| `:GX0A#` | `HH:MM:SS#` | Uploaded star actual HA |
+| `:GX0A#` | `sHH:MM:SS#` | Uploaded star actual HA |
 | `:GX0B#` | `sDD*MM:SS#` | Uploaded star actual Dec |
-| `:GX0C#` | `HH:MM:SS#` | Uploaded star mount HA |
+| `:GX0C#` | `sHH:MM:SS#` | Uploaded star mount HA |
 | `:GX0D#` | `sDD*MM:SS#` | Uploaded star mount Dec |
 | `:GX0E#` | `n#` | Uploaded star pier side, then advances star index |
 | `:SX00,n#` .. `:SX0d,n#` | `0/1` | Set alignment model coefficients listed above |
 | `:SX09,0#` | `0/1` | Reset alignment upload state and clear the current model coefficients |
 | `:SX09,1#` | `0/1` | Build model from uploaded stars |
 | `:SX09,2#` | `0/1` | Force model active |
-| `:SX0A,HH:MM:SS#` | `0/1` | Upload actual HA for current star |
+| `:SX0A,(s)HH:MM:SS#` | `0/1` | Upload actual HA for current star; sign is optional |
 | `:SX0B,sDD*MM:SS#` | `0/1` | Upload actual Dec for current star |
-| `:SX0C,HH:MM:SS#` | `0/1` | Upload mount HA for current star |
+| `:SX0C,(s)HH:MM:SS#` | `0/1` | Upload mount HA for current star; sign is optional |
 | `:SX0D,sDD*MM:SS#` | `0/1` | Upload mount Dec for current star |
-| `:SX0E,n#` | `0/1` | Upload pier side and advance to next star |
+| `:SX0E,n#` | `0/1` | Upload pier side (`-1` west, `1` east) and advance to next star |
 
 `:SX09,0#` clears the current model in memory but does not erase the saved model.
 To persist the cleared coefficients, send `:AW#` afterward. With the default
@@ -419,6 +423,10 @@ writes instead. The saved model can be restored on unpark or at startup when
 | `:RF#` | none | Fast rate preset 48x |
 | `:RS#` | none | Slew rate preset, half current goto rate |
 | `:R0#` .. `:R9#` | none | Numeric guide-rate preset |
+
+A zero-millisecond `:Mg` or `:MG` pulse follows normal pulse validation and,
+if accepted, stops guiding on the addressed axis. Guiding on the other axis
+continues. Invalid directions are rejected.
 
 ## Park / Home / Limits / Status
 
@@ -817,6 +825,7 @@ Where:
 - `type` is the axis parameter type code returned by firmware
 - `name` is the parameter name from the axis parameter table
 - some `name` values are locale tokens such as `$1` or `$12` rather than literal English labels
+- `name` can contain commas; treat everything after the fourth comma as the name.
 
 Axis parameter type codes:
 
