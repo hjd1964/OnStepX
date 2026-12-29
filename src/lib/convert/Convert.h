@@ -67,7 +67,8 @@ class Convert {
     // HH:MM:SS.SSSS   PM_HIGHEST
     // Rounds to the requested precision. Negative values require signPresent.
     // Unsupported modes, non-finite values, and integer field overflow return an empty string.
-    void doubleToHms(char *reply, double value, bool signPresent, PrecisionMode p);
+    // wrap24 wraps the rounded hour field for unsigned cyclic 24-hour values.
+    void doubleToHms(char *reply, double value, bool signPresent, PrecisionMode p, bool wrap24 = false);
     
     // convert double (in degrees) to string in format as follows:
     // sDD:MM          PM_LOW
@@ -92,6 +93,9 @@ class Convert {
 
     // string to byte with error checking
     bool atoi2(char *a, uint8_t *u, bool sign = true);
+
+    // Decimal string to signed 32-bit integer; leaves the result unchanged on failure.
+    bool atol2(const char *a, int32_t *i, bool sign = true);
 
     // decimal string to finite double; leaves the result unchanged on failure
     bool atof2(const char *a, double *d, bool sign = true);

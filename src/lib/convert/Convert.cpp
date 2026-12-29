@@ -265,7 +265,7 @@ static bool roundedSexagesimal(double value, long unitsPerMeasure, int &measure,
   return true;
 }
 
-void Convert::doubleToHms(char *reply, double value, bool signPresent, PrecisionMode p) {
+void Convert::doubleToHms(char *reply, double value, bool signPresent, PrecisionMode p, bool wrap24) {
   reply[0] = 0;
   long unitsPerHour;
   switch (p) {
@@ -283,6 +283,7 @@ void Convert::doubleToHms(char *reply, double value, bool signPresent, Precision
   int hour, minute;
   long remaining;
   if (!roundedSexagesimal(value, unitsPerHour, hour, minute, remaining)) return;
+  if (wrap24 && !signPresent) hour %= 24;
 
   if (p == PM_LOWEST) sprintf(reply, "%s%02d:%02d", sign, hour, minute); else
   if (p == PM_LOW) sprintf(reply, "%s%02d:%02d.%01d", sign, hour, minute, (int)remaining); else
@@ -339,6 +340,27 @@ bool Convert::atoi2(char *a, uint8_t *u, bool sign) {
   int16_t i;
   if (!atoi2(a, &i, sign) || i < 0 || i > 255) return false;
   *u = i;
+  return true;
+}
+
+bool Convert::atol2(const char *a, int32_t *i, bool sign) {
+  bool negative = false;
+  if (*a == '+' || *a == '-') {
+    if (!sign) return false;
+    negative = *a == '-';
+    ++a;
+  }
+  if (*a == 0) return false;
+  const uint32_t limit = negative ? 2147483648UL : 2147483647UL;
+  uint32_t value = 0;
+  while (*a) {
+    if (*a < '0' || *a > '9') return false;
+    const uint32_t digit = *a++ - '0';
+    if (value > (limit - digit)/10U) return false;
+    value = value*10U + digit;
+  }
+  if (negative) *i = value == 2147483648UL ? (-2147483647L - 1L) : -(int32_t)value;
+  else *i = (int32_t)value;
   return true;
 }
               
