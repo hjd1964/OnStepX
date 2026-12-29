@@ -54,38 +54,44 @@ void StartupAuthority::invalidateHomeReference() {
 
 void StartupAuthority::logStatus() const {
   #if DEBUG != OFF
-    if (trustedValue) { DLF("MSG: Mount, startup authority trusted"); } else {
-      DLF("WRN: Mount, startup authority untrusted");
+
+    DF("MSG: Mount, SA (startup authority) mode: ");
+    #if MOUNT_STARTUP_MODE == SA_PERMISSIVE
+      DLF("permissive");
+    #elif MOUNT_STARTUP_MODE == SA_AUTO
+      DLF("automatic");
+    #else
+      DLF("strict");
+    #endif
+
+    if (trustedValue) { DLF("MSG: Mount, SA trusted: coordinate basis is valid"); } else {
+      DLF("WRN: Mount, startup authority is not trusted");
       switch (untrustedReason) {
-        case Reason::NvFault:    DLF("WRN: SA, NV fault blocked or revoked trust (latched)"); break;
-        case Reason::MotorFault: DLF("WRN: SA, motor/encoder fault revoked trust (latched)"); break;
-        case Reason::HomeSearch: DLF("WRN: SA, home coordinate reference not established"); break;
-        default: DLF("WRN: SA, no authoritative coordinate basis established"); break;
+        case Reason::NvFault:    DLF("WRN: Mount, SA blocked by a latched NV fault"); break;
+        case Reason::MotorFault: DLF("WRN: Mount, SA revoked by a latched motor or encoder fault"); break;
+        case Reason::HomeSearch: DLF("WRN: Mount, SA requires a home coordinate reference"); break;
+        default: DLF("WRN: Mount, SA requires an established coordinate basis"); break;
       }
     }
-    DF("MSG: SA, mode=");
-    #if MOUNT_STARTUP_MODE == SA_PERMISSIVE
-      DF("SA_PERMISSIVE");
-    #elif MOUNT_STARTUP_MODE == SA_AUTO
-      DF("SA_AUTO");
-    #else
-      DF("SA_STRICT");
-    #endif
-    DF(", date/time=");
-    if (site.isDateTimeReady()) { DLF("ready"); } else { DLF("not set"); }
 
     if (!trustedValue && untrustedReason == Reason::NotEstablished) {
-      DF("MSG: SA, absolute axes=");
-      D(axis1.motor->hasAbsoluteEncoder()); DF("/"); D(axis2.motor->hasAbsoluteEncoder());
-      DF(", encoder origins=");
+      DF("MSG: Mount, absolute encoder axes: axis 1=");
+      D(axis1.motor->hasAbsoluteEncoder() ? "yes" : "no");
+      DF(", axis 2=");
+      D(axis2.motor->hasAbsoluteEncoder() ? "yes" : "no");
+      DF("; encoder origins=");
       if (absoluteCoordinateOriginsEstablishedValue) { DLF("established"); } else { DLF("missing"); }
       #if MOUNT_COORDS_MEMORY == ON
-        DLF("MSG: SA, coordinate memory=ON (see restore diagnostics)");
+        DLF("MSG: Mount, coordinate memory is enabled (see restore diagnostics)");
       #else
-        DLF("MSG: SA, coordinate memory=OFF");
+        DLF("MSG: Mount, coordinate memory is disabled");
       #endif
     }
-  #endif
+
+    DF("MSG: Mount, date/time ");
+    if (site.isDateTimeReady()) { DLF("ready"); } else { DLF("not set"); }
+
+    #endif
 }
 
 bool StartupAuthority::required() const {
