@@ -16,3 +16,4 @@ build/*
 /tests
 /tools
 /examples
+/live-validation
