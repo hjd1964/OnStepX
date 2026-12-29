@@ -407,7 +407,7 @@ CommandError Axis::autoGoto(float frequency) {
   #if DEBUG == VERBOSE
     if (unitsRadians) V(radToDeg(slewFreq)); else V(slewFreq);
     V(unitsStr); VF("/s, accel ");
-    if (unitsRadians) SERIAL_DEBUG.print(radToDeg(slewAccelRateFs)*FRACTIONAL_SEC, 3); else SERIAL_DEBUG.print(slewAccelRateFs*FRACTIONAL_SEC, 3);
+    if (unitsRadians) VP(radToDeg(slewAccelRateFs)*FRACTIONAL_SEC, 3); else VP(slewAccelRateFs*FRACTIONAL_SEC, 3);
     V(unitsStr); VLF("/s/s");
   #endif
 
@@ -449,7 +449,7 @@ CommandError Axis::autoSlew(Direction direction, float frequency) {
     } else { V(slewFreq); V(unitsStr); }
 
     VF("/s, accel ");
-    if (unitsRadians) SERIAL_DEBUG.print(radToDeg(slewAccelRateFs)*FRACTIONAL_SEC, 3); else SERIAL_DEBUG.print(slewAccelRateFs*FRACTIONAL_SEC, 3);
+    if (unitsRadians) VP(radToDeg(slewAccelRateFs)*FRACTIONAL_SEC, 3); else VP(slewAccelRateFs*FRACTIONAL_SEC, 3);
     V(unitsStr); VLF("/s/s");
   #endif
 
@@ -490,7 +490,7 @@ CommandError Axis::autoSlewHome(unsigned long timeout) {
     #if DEBUG == VERBOSE
       if (unitsRadians) V(radToDeg(slewFreq)); else V(slewFreq);
       V(unitsStr); VF("/s, accel ");
-      if (unitsRadians) SERIAL_DEBUG.print(radToDeg(slewAccelRateFs)*FRACTIONAL_SEC, 3); else SERIAL_DEBUG.print(slewAccelRateFs*FRACTIONAL_SEC, 3);
+      if (unitsRadians) VP(radToDeg(slewAccelRateFs)*FRACTIONAL_SEC, 3); else VP(slewAccelRateFs*FRACTIONAL_SEC, 3);
       V(unitsStr); VF("/s/s, timeout ");
     #endif
     VL(timeout);

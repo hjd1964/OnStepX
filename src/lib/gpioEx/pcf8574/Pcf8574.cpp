@@ -23,7 +23,7 @@ bool GpioPcf8574::init() {
       HAL_WIRE.beginTransmission(iicAddress[i]);
       uint8_t error = HAL_WIRE.endTransmission();
       if (error) {
-        if (DEBUG != OFF) { DF("WRN: Gpio.init(), PCF8574 (I2C 0x"); SERIAL_DEBUG.print(iicAddress[i], HEX); DLF(") not found"); }
+        if (DEBUG != OFF) { DF("WRN: Gpio.init(), PCF8574 (I2C 0x"); if (iicAddress[i] >= 16) D("0123456789ABCDEF"[iicAddress[i] >> 4]); D("0123456789ABCDEF"[iicAddress[i] & 0x0F]); DLF(") not found"); }
         found = false;
         return false;
       }

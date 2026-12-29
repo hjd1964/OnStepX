@@ -56,8 +56,8 @@ bool Ds1820::init() {
         #if DEBUG == VERBOSE
           if (addressfound[0] == 0x10) { VF("DS18S20: 0x"); } else { VF("DS18B20: 0x"); }
           for (int i = 0; i < 8; i++) {
-            if (addressfound[i] < 16) { V("0"); }
-            if (DEBUG != OFF) SERIAL_DEBUG.print(addressfound[i], HEX);
+            V("0123456789ABCDEF"[addressfound[i] >> 4]);
+            V("0123456789ABCDEF"[addressfound[i] & 0x0F]);
           }
           if (search) {
             if (index == 1) { VLF(" auto-assigned to FOCUSER_TEMPERATURE"); } else
