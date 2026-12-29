@@ -475,7 +475,8 @@ bool Site::strToDate(char *ymd, GregorianDate *date) {
   GregorianDate temp;
   char m[3], d[3], y[5];
 
-  if (strlen(ymd) != 8 && strlen(ymd) != 10) return false;
+  size_t length = strlen(ymd);
+  if (length != 8 && length != 10) return false;
 
   m[0] = *ymd++; m[1] = *ymd++; m[2] = 0;
   if (!convert.atoi2(m, &temp.month, false)) return false;
@@ -486,11 +487,18 @@ bool Site::strToDate(char *ymd, GregorianDate *date) {
   if (*ymd++ != '/') return false;
 
   y[0] = *ymd++; y[1] = *ymd++; y[2] = 0;
-  if (strlen(ymd) == 10) { y[2] = *ymd++; y[3] = *ymd++;  y[4] = 0; }
+  if (length == 10) { y[2] = *ymd++; y[3] = *ymd++; y[4] = 0; }
   if (!convert.atoi2(y, &temp.year, false)) return false;
   if (temp.year < 100) { if (temp.year > 20) temp.year += 2000; else temp.year += 2100; }
 
   if (temp.month < 1 || temp.month > 12 || temp.day < 1 || temp.day > 31 || temp.year < 2000 || temp.year > 2300) return false;
+
+  // Validate the resolved year and month together, including leap years.
+  char fullDate[11] = {m[0], m[1], '/', d[0], d[1], '/',
+    (char)('0' + temp.year/1000), (char)('0' + (temp.year/100)%10),
+    (char)('0' + (temp.year/10)%10), (char)('0' + temp.year%10), 0};
+  GregorianDate checked;
+  if (!convert.dateToGregorian(&checked, fullDate)) return false;
 
   date->year = temp.year;
   date->month = temp.month;
