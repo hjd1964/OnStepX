@@ -45,6 +45,9 @@ bool Site::command(char *reply, char *command, char *parameter, bool *suppressFr
     //            Returns: [s]HH:MM#
     if (command[1] == 'G' && parameter[0] == 0) {
       convert.doubleToHms(reply, location.timezone, true, PM_LOWEST);
+     #if defined(STELLARIUM_MOBILE_TIME) && STELLARIUM_MOBILE_TIME == ON
+       if (strcmp(&reply[3], ":00") == 0) reply[3] = 0;
+     #endif
       *numericReply = false;
     } else
 
@@ -152,7 +155,10 @@ bool Site::command(char *reply, char *command, char *parameter, bool *suppressFr
 
         // for compatability with some clients such as Stellarium Mobile, may disrupt
         // communications with other clients though I suspect most will tolerate it
-        #ifdef STRICT_LX200_DATE
+        #if defined(STELLARIUM_MOBILE_TIME) && STELLARIUM_MOBILE_TIME == ON
+          strcpy(reply, "1");
+          *numericReply = false;
+        #elif defined(STRICT_LX200_DATE)
           strcpy(reply, "1Updating planetary data#                                ");
           *numericReply = false;
         #endif
