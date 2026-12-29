@@ -42,6 +42,7 @@
     };
     DebugBuffer& debugBuffer();
     #define D(x)     debugBuffer().print(x)
+    #define DP(x, n) debugBuffer().print(x, n)
     #define DF(x)    debugBuffer().print(F(x))
     #define DL(x)    debugBuffer().println(x)
     #define DLF(x)   debugBuffer().println(F(x))
@@ -51,11 +52,13 @@
     extern bool debugRemoteConnected;
 
     #define D(x)     { if (debugRemoteConnected) { SERIAL_ONSTEP.print(":EC"); SERIAL_ONSTEP.print(x); SERIAL_ONSTEP.print("#"); delay(50); } }
+    #define DP(x, n) do { if (debugRemoteConnected) { SERIAL_ONSTEP.print(":EC"); SERIAL_ONSTEP.print(x, n); SERIAL_ONSTEP.print("#"); delay(50); } } while (0)
     #define DF(x)    { if (debugRemoteConnected) { SERIAL_ONSTEP.print(":EC"); debugPrint(x); SERIAL_ONSTEP.print("#"); delay(50); } }
     #define DL(x)    { if (debugRemoteConnected) { SERIAL_ONSTEP.print(":EC"); SERIAL_ONSTEP.print(x); SERIAL_ONSTEP.print("&#"); delay(50); } }
     #define DLF(x)   { if (debugRemoteConnected) { SERIAL_ONSTEP.print(":EC"); debugPrint(x); SERIAL_ONSTEP.print("&#"); delay(50); } }
   #else
     #define D(x)     SERIAL_DEBUG.print(x)
+    #define DP(x, n) SERIAL_DEBUG.print(x, n)
     #define DF(x)    SERIAL_DEBUG.print(F(x))
     #define DL(x)    SERIAL_DEBUG.println(x)
     #define DLF(x)   SERIAL_DEBUG.println(F(x))
@@ -64,6 +67,7 @@
   #define DL1(x) { static uint32_t t = 0; if (millis() > t + 1000UL) { DL(x); t = millis(); } }
 #else
   #define D(x)
+  #define DP(x, n)
   #define DF(x)
   #define DL(x)
   #define D1(x)
@@ -73,6 +77,7 @@
 
 #if (defined(VERBOSE) && DEBUG == VERBOSE) || (defined(REMOTE) && DEBUG == REMOTE)
   #define V(x)       D(x)
+  #define VP(x, n)   DP(x, n)
   #define V1(x)      D1(x)
   #define VF(x)      DF(x)
   #define VL(x)      DL(x)
@@ -80,6 +85,7 @@
   #define VLF(x)     DLF(x)
 #else
   #define V(x)
+  #define VP(x, n)
   #define VF(x)
   #define VL(x)
   #define VL1(x)
