@@ -69,7 +69,7 @@ class Goto {
     inline void setGotoTarget(Coordinate *coords) { gotoTarget = *coords; }
 
     // validate an observed-sky or mount target and determine its pier side
-    CommandError setTarget(Coordinate *coords, PierSideSelect pierSideSelect, bool isGoto = true, TargetFrame frame = TargetFrame::ObservedSky);
+    CommandError setTarget(Coordinate *coords, PierSideSelect pierSideSelect, bool isGoto = true, TargetFrame frame = TargetFrame::ObservedSky, Coordinate *previewTarget = nullptr);
 
     // abort any presently active goto
     void abort();
@@ -78,7 +78,7 @@ class Goto {
     void rebaseSiderealTime(double radians);
 
     // general status checks ahead of sync or goto
-    CommandError validate();
+    CommandError validate(bool preview = false);
 
     // add an align star (at the current position relative to target)
     CommandError alignAddStar(bool sync = false);

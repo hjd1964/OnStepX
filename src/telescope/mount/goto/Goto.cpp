@@ -281,16 +281,17 @@ CommandError Goto::requestSync(Coordinate coords, PierSideSelect pierSideSelect,
 }
 
 // checks for valid target and determines pier side (Mount coordinate system)
-CommandError Goto::setTarget(Coordinate *coords, PierSideSelect pierSideSelect, bool isGoto, TargetFrame frame) {
+CommandError Goto::setTarget(Coordinate *coords, PierSideSelect pierSideSelect, bool isGoto, TargetFrame frame, Coordinate *previewTarget) {
   if (frame != TargetFrame::ObservedSky && frame != TargetFrame::Mount) return CE_PARAM_FORM;
-  CommandError e = validate();
-  if (e == CE_SLEW_ERR_IN_STANDBY && (encodersPresent || mount.isHome())) {
+  CommandError e = validate(previewTarget != nullptr);
+  if (!previewTarget && e == CE_SLEW_ERR_IN_STANDBY && (encodersPresent || mount.isHome())) {
     mount.enable(true);
     e = validate();
   }
   if (e == CE_NONE && isGoto && transform.isEquatorial() && limits.isAboveOverhead()) e = CE_SLEW_ERR_OUTSIDE_LIMITS;
   if (e != CE_NONE) return e;
 
+  Coordinate &target = previewTarget ? *previewTarget : this->target;
   target = *coords;
 
   if (transform.mountType == ALTAZM) transform.horToEqu(&target); else
@@ -427,12 +428,11 @@ void Goto::rebaseSiderealTime(double radians) {
 }
 
 // general status checks ahead of sync or goto
-CommandError Goto::validate() {
+CommandError Goto::validate(bool preview) {
   #if ALIGN_MAX_NUM_STARS > 1
     if (transform.align.modelCalculating()) return CE_SLEW_ERR_UNSPECIFIED;
   #endif
-  if (!axis1.isEnabled())      return CE_SLEW_ERR_IN_STANDBY;
-  if (!axis2.isEnabled())      return CE_SLEW_ERR_IN_STANDBY;
+  if ((!axis1.isEnabled() || !axis2.isEnabled()) && !(preview && (encodersPresent || mount.isHome()))) return CE_SLEW_ERR_IN_STANDBY;
   // Parking starts its own goto with PS_PARKING set and no active goto yet.
   if (park.state == PS_PARKED || (park.state == PS_PARKING && state != GS_NONE)) return CE_SLEW_ERR_IN_PARK;
   // Ordinary unsensed homing starts its own goto; direct centering does not.
@@ -442,8 +442,8 @@ CommandError Goto::validate() {
     if (home.state == HS_HOMING && (home.hasSense || state != GS_NONE)) return CE_SLEW_IN_MOTION;
   #endif
   if (state != GS_NONE)        return CE_SLEW_IN_SLEW;
-  guide.stopPulseGuides();
-  if (guide.state != GU_NONE)  return CE_SLEW_IN_MOTION;
+  if (!preview) guide.stopPulseGuides();
+  if (guide.state != GU_NONE && !(preview && guide.state == GU_PULSE_GUIDE)) return CE_SLEW_IN_MOTION;
   if (mount.isSlewing())       return CE_SLEW_IN_MOTION;
   if (limits.isGotoError())    return CE_SLEW_ERR_OUTSIDE_LIMITS;
   if (mount.motorFault())      return CE_SLEW_ERR_HARDWARE_FAULT;
