@@ -22,9 +22,14 @@ Each line retains up to 63 printable ASCII characters; longer lines are truncate
 and protocol delimiters/control characters become `?`. When full, the oldest
 line is overwritten and a lost-line notice is returned. Unfinished lines are
 held until a newline. The buffer is volatile and polling removes entries.
+OnStepX captures the mount's UT1 time when each line is completed, using four
+bytes per FIFO entry. Lines completed before the clock is ready, and the
+synthetic lost-line notice, have no timestamp.
 
 For OnStepX, set `DISPLAY_DEBUG_LOG` to `ON` in SWS to show the controller log.
-`:GXDL#` pops one line, returning `L<text>#`, or `E#` when empty; only one viewer
+`:GXDL#` pops one line, returning `L@<8 hex digits> <text>#`, or `E#` when
+empty. The timestamp is seconds since 1970-01-01 in UT1, or zero when unavailable;
+it has the same epoch as Unix time but follows the mount's UT1 clock. Only one viewer
 should read it. OCS instead shows the log on its own index page when its FIFO
 is enabled, retaining a shared snapshot for web viewers. SWS's own debug output
 continues to use its configured serial or remote destination.

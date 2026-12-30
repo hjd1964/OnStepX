@@ -183,10 +183,14 @@ CommandError CommandProcessor::command(char *reply, char *command, char *paramet
   commandError = CE_NONE;
 
   #if DEBUG_BUFFER == ON && DEBUG != OFF && DEBUG != PROFILER
-    // :GXDL# returns L<line># or E# when the FIFO is empty.
+    // :GXDL# returns L@<8 hex timestamp> <line># or E# when empty.
     if (command[0] == 'G' && command[1] == 'X' &&
         parameter[0] == 'D' && parameter[1] == 'L' && parameter[2] == 0) {
-      reply[0] = debugBuffer().pop(reply + 1, 64) ? 'L' : 'E';
+      char line[64];
+      uint32_t timestamp;
+      if (debugBuffer().pop(line, sizeof(line), &timestamp)) {
+        snprintf(reply, 80, "L@%08lX %s", (unsigned long)timestamp, line);
+      } else { reply[0] = 'E'; reply[1] = 0; }
       *numericReply = false;
       // A diagnostic read must not replace the channel's last command error.
       return CE_NULL;

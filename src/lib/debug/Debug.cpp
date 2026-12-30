@@ -12,6 +12,12 @@
     if (c == '\r') return 1;
     if (c == '\n') {
       pending[length] = 0;
+      #if DEBUG == ON
+        const bool warning = strncmp(pending, "WRN:", 4) == 0;
+        const bool error = strncmp(pending, "ERR:", 4) == 0;
+        const bool startupMessage = startup && strncmp(pending, "MSG:", 4) == 0;
+        if (startupFilter && !warning && !error && !startupMessage) { length = 0; return 1; }
+      #endif
       if (count == DEBUG_BUFFER_LINES) {
         head = (head + 1) % DEBUG_BUFFER_LINES;
         --count;
@@ -19,6 +25,7 @@
       }
       uint8_t tail = (head + count) % DEBUG_BUFFER_LINES;
       memcpy(lines[tail], pending, length + 1);
+      timestamps[tail] = clockSource ? clockSource() : 0;
       ++count;
       length = 0;
     } else if (length < lineSize - 1) {
@@ -28,15 +35,18 @@
     return 1;
   }
 
-  bool DebugBuffer::pop(char *out, size_t capacity) {
+  bool DebugBuffer::pop(char *out, size_t capacity, uint32_t *timestamp) {
     if (!capacity) return false;
+    if (timestamp) *timestamp = 0;
     if (dropped) {
-      snprintf(out, capacity, "[debug: %lu lines lost]", (unsigned long)dropped);
+      if (startupFilter) snprintf(out, capacity, "WRN: Debug, %lu lines lost", (unsigned long)dropped);
+      else snprintf(out, capacity, "[debug: %lu lines lost]", (unsigned long)dropped);
       dropped = 0;
       return true;
     }
     if (!count) { out[0] = 0; return false; }
     snprintf(out, capacity, "%s", lines[head]);
+    if (timestamp) *timestamp = timestamps[head];
     head = (head + 1) % DEBUG_BUFFER_LINES;
     --count;
     return true;

@@ -32,13 +32,20 @@
       public:
         using Print::write;
         size_t write(uint8_t c) override;
-        bool pop(char *out, size_t capacity);
+        bool pop(char *out, size_t capacity, uint32_t *timestamp = nullptr);
+        void enableStartupFilter() { startupFilter = true; }
+        void endStartup() { startup = false; }
+        void setClock(uint32_t (*clock)()) { clockSource = clock; }
       private:
         static const size_t lineSize = 64;
         char lines[DEBUG_BUFFER_LINES][lineSize] = {};
+        uint32_t timestamps[DEBUG_BUFFER_LINES] = {};
         char pending[lineSize] = {};
         uint8_t head = 0, count = 0, length = 0;
         uint32_t dropped = 0;
+        bool startup = true;
+        bool startupFilter = false;
+        uint32_t (*clockSource)() = nullptr;
     };
     DebugBuffer& debugBuffer();
     #define D(x)     debugBuffer().print(x)

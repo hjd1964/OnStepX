@@ -20,6 +20,17 @@
 volatile unsigned long fracLAST;
 IRAM_ATTR void clockTickWrapper() { fracLAST++; }
 
+#if DEBUG_BUFFER == ON && (DEBUG == ON || DEBUG == VERBOSE)
+  // Seconds since 1970-01-01 in UT1; zero means unavailable.
+  static uint32_t debugTimestamp() {
+    if (!site.isDateTimeReady()) return 0;
+    JulianDate date = site.getDateTime();
+    double seconds = (date.day - 2440587.5)*86400.0 + date.hour*3600.0;
+    if (seconds < 1.0 || seconds >= 4294967296.0) return 0;
+    return (uint32_t)seconds;
+  }
+#endif
+
 #define fsToHours(x) ((x)/(3600.0*FRACTIONAL_SEC))
 #define hoursToFs(x) ((x)*(3600.0*FRACTIONAL_SEC))
 #define fsToDays(x)  ((x)/(86400.0*FRACTIONAL_SEC))
@@ -216,6 +227,10 @@ void Site::init() {
   } else { VLF("FAILED!"); DLF("ERR: Site, sidereal clock task failed"); }
 
   setSiderealPeriod(SIDEREAL_PERIOD);
+
+  #if DEBUG_BUFFER == ON && (DEBUG == ON || DEBUG == VERBOSE)
+    debugBuffer().setClock(debugTimestamp);
+  #endif
 
   #if (TIME_LOCATION_PPS_SENSE) != OFF
     pps.init();
