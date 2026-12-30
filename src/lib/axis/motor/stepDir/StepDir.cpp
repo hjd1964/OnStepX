@@ -188,7 +188,7 @@ void StepDirMotor::enable(bool state) {
     digitalWriteEx(Pins->enable, (state && !driverEnableInhibited) ? Pins->enabledState : !Pins->enabledState);
   } else {
     ok = driver->enable(state && !driverEnableInhibited);
-    if (ok) { VLF(" using secondary method (if available)"); } else { VLF(" using secondary method failed"); }
+    if (ok) { VLF(" using secondary method (if available)"); } else { VLF(" using secondary method failed"); DF("ERR:"); D(axisPrefix); DLF("driver enable failed"); }
   }
 
   enabled = (state && ok);

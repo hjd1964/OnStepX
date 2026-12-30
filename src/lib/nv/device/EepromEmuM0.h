@@ -16,7 +16,7 @@ class NvDeviceEepromEmuM0 : public NvDevice {
 public:
   bool init() override {
     #if !defined(ARDUINO_ARCH_SAMD)
-      VLF("MSG: NvDevice, NOT FOUND!");
+      DLF("ERR: NvDevice, M0 EEPROM emulation unavailable");
       return false;
     #else
       const uint32_t sz = sizeBytes();

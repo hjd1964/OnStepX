@@ -27,7 +27,7 @@ bool AnalogTemperaturet::init() {
     VLF("success");
     sourceTAnalogIndoor.attach();
     active = true;
-  } else { VLF("FAILED!"); }
+  } else { VLF("FAILED!"); DLF("ERR: Analogt, monitor task failed"); }
 
   return active;
 }

@@ -67,6 +67,9 @@ class SerialST4Slave : public Stream {
     volatile unsigned long lastTimeInMilliseconds = 0;
 
   private:
+    void reportPendingErrors();
+    volatile uint8_t pendingErrors = 0;
+    volatile uint8_t latchedErrors = 0;
     // Reset before attaching the clock interrupt on each startup.
     int index = 9;
     bool frame_error = false;

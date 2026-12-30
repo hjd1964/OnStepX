@@ -165,7 +165,7 @@ bool WifiManager::init() {
       if (active && settings.stationEnabled && !tasks.getHandleByName("WifiChk")) {
         // Allow time for association and DHCP before starting another attempt.
         VF("MSG: WiFi, start connection check task (rate 30s priority 7)... ");
-        if (tasks.add(30000, 0, true, 7, reconnectStationWrapper, "WifiChk")) { VLF("success"); } else { VLF("FAILED!"); }
+        if (tasks.add(30000, 0, true, 7, reconnectStationWrapper, "WifiChk")) { VLF("success"); } else { VLF("FAILED!"); DLF("ERR: WiFi, connection check task failed"); }
       }
     #endif
   }

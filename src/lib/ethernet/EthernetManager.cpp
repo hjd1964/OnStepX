@@ -122,7 +122,7 @@ bool EthernetManager::init() {
         VF("MSG: Ethernet, starting mDNS polling");
         VF(" task (rate 5ms priority 7)... ");
         mdnsPollHandle = tasks.add(5, 0, true, 7, mdnsPoll, "mdPoll");
-        if (mdnsPollHandle) { VL("success"); } else { VL("FAILED!"); }
+        if (mdnsPollHandle) { VL("success"); } else { VL("FAILED!"); DLF("ERR: Ethernet, mDNS polling task failed"); }
       }
     #endif
   }

@@ -80,7 +80,7 @@ bool Quadrature::init() {
   int bPin = digitalPinToInterrupt(BPin);
 
   if (aPin < 0 || bPin < 0) {
-    DF("MSG: Encoder Quadrature"); D(axis); DLF(" init(), couldn't attach interrupt!"); 
+    DF("ERR: Encoder Quadrature"); D(axis); DLF(" init(), couldn't attach interrupt!");
     return false;
   }
 

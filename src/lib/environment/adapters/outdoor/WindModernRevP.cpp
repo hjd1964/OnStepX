@@ -29,7 +29,7 @@ bool WindRevP::init() {
     VLF("success");
     sourceWindModernRevPOutdoor.attach();
     active = true;
-  } else { VLF("FAILED!"); }
+  } else { VLF("FAILED!"); DLF("ERR: WindRevP, monitor task failed"); }
 
   return active;
 }

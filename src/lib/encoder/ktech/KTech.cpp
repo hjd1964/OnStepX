@@ -73,7 +73,7 @@ bool KTechIME::init() {
   if (!Encoder::init()) return false;
 
   if (!canPlus.ready) {
-    DLF("WRN: Encoder KTech_IME"); D(axis); DLF(", no CAN interface!");
+    DF("WRN: Encoder KTech_IME"); D(axis); DLF(", no CAN interface!");
     ready = false;
     return false;
   }
@@ -105,7 +105,7 @@ bool KTechIME::init() {
   VF("MSG: Encoder KTech_IME"); V(axis); VF(", start request position task (rate 500ms priority 6)... ");
   char name[] = "SysEnK_";
   name[6] = axis + '0';
-  if (tasks.add(500, 0, true, 6, callback, name)) { VLF("success"); } else { VLF("FAILED!"); return false; }
+  if (tasks.add(500, 0, true, 6, callback, name)) { VLF("success"); } else { VLF("FAILED!"); DLF("ERR: Encoder KTech_IME, monitor task failed"); return false; }
 
   ready = true;
   return true;

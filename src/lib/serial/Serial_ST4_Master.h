@@ -71,6 +71,7 @@ class SerialST4Master : public Stream {
     bool frame_error = false;
     bool send_error = false;
     bool recv_error = false;
+    uint8_t reportedErrors = 0;
     uint8_t recv_head = 0;
     uint32_t timeout = 80;
 };

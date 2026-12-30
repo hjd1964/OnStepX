@@ -64,12 +64,12 @@ void CanPlusMCP2515::init() {
       ready = true;
 
     } else {
-      VLF("FAILED!");
+      VLF("FAILED!"); DLF("ERR: MCP2515, monitor task failed");
       // Leave the controller in configuration mode until a retry gets the receive task.
       mcp2515.reset();
     }
   } else {
-    VLF("FAILED!");
+    VLF("FAILED!"); DLF("ERR: MCP2515, configuration failed");
   }
 }
 

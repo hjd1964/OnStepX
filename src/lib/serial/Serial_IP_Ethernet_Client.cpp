@@ -34,7 +34,7 @@
       lastActivityTimeMs = millis();
       VF("MSG: Setup, start IPSerialClient monitor task (rate 1s priority 7)... ");
       monitorHandle = tasks.add(1000, 0, true, 7, pollIPClient, "PollIP");
-      if (monitorHandle) { VLF("success"); } else { VLF("FAILED!"); return false; }
+      if (monitorHandle) { VLF("success"); } else { VLF("FAILED!"); DLF("ERR: IPSerialClient, monitor task failed"); return false; }
     }
 
     active = true;

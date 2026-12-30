@@ -97,6 +97,7 @@ bool ODriveMotor::init() {
 
   // idle the ODrive
   if (!odriveCan.setAxisState(oDriveNode, ODriveCanPlus::STATE_IDLE)) {
+    DF("ERR:"); D(axisPrefix); DLF("ODrive idle command failed");
     status.fault = true;
     return false;
   }
@@ -110,7 +111,7 @@ bool ODriveMotor::init() {
   // require a usable encoder sample before declaring the motor ready
   long positionSteps;
   if (!readEncoderPositionSteps(positionSteps)) {
-    VF("MSG:"); V(axisPrefix); VLF("no valid encoder position at startup");
+    DF("ERR:"); D(axisPrefix); DLF("no valid encoder position at startup");
     ready = false;
     return false;
   }
@@ -131,14 +132,15 @@ bool ODriveMotor::init() {
     VF("success");
     if (useFastHardwareTimers) {
       if (!tasks.requestHardwareTimer(taskHandle, 0)) {
-        VF(" (no hardware timer!)");
+        VLF(" (no hardware timer!)");
+        DF("WRN:"); D(axisPrefix); DLF("no hardware timer; using software");
       } else {
         maxFrequency = (1000000.0F/HAL_MAXRATE_LOWER_LIMIT)/2.0F;
       };
     }
     VLF("");
   } else {
-    VLF("FAILED!");
+    VLF("FAILED!"); DF("ERR:"); D(axisPrefix); DLF("motor task allocation failed");
     ready = false;
     return false;
   }

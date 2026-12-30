@@ -62,7 +62,7 @@ bool SerialST4Master::trans(char *data_in) {
     case 16: // recv start bit
       digitalWriteF(ST4_CLOCK_OUT_PIN, HIGH);
       if (digitalReadF(ST4_DATA_IN_PIN) != LOW) {
-        DLF("WRN: SerialST4.poll(), frame/start error");
+        if (!(reportedErrors & 1)) { DLF("WRN: SerialST4.poll(), frame/start error"); reportedErrors |= 1; }
         frame_error = true;
         resetFinishTime = millis() + 1000;
         reset = true;
@@ -109,7 +109,7 @@ bool SerialST4Master::trans(char *data_in) {
       if (digitalReadF(ST4_DATA_IN_PIN) != LOW) frame_error = true;
 
       if (frame_error) {
-        DLF("WRN: SerialST4.poll(), frame/stop error");
+        if (!(reportedErrors & 2)) { DLF("WRN: SerialST4.poll(), frame/stop error"); reportedErrors |= 2; }
         resetFinishTime = millis() + ST4_MAX_BIT_TIME/1000 + 1;
         reset = true;
         return false;
@@ -122,8 +122,9 @@ bool SerialST4Master::trans(char *data_in) {
 
       *data_in = this_data_in;
 
-      if (send_error) { DLF("WRN: SerialST4.poll(), send retry requested"); }
-      if (recv_error) { DLF("WRN: SerialST4.poll(), receive rejected"); }
+      if (send_error && !(reportedErrors & 4)) { DLF("WRN: SerialST4.poll(), send retry requested"); reportedErrors |= 4; }
+      if (recv_error && !(reportedErrors & 8)) { DLF("WRN: SerialST4.poll(), receive rejected"); reportedErrors |= 8; }
+      if (!send_error && !recv_error) reportedErrors = 0;
 
       index = 18;
       return true;
@@ -144,6 +145,7 @@ void SerialST4Master::begin() {
   frame_error = false;
   send_error = false;
   recv_error = false;
+  reportedErrors = 0;
   xmit_head = 0;
   xmit_tail = 0;
   xmit_buffer[0] = 0;

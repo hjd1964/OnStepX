@@ -87,9 +87,9 @@ bool ODriveMotor::init() {
   taskHandle = tasks.add(0, 0, true, 0, callback, timerName);
   if (taskHandle) {
     V("success");
-    if (useFastHardwareTimers && !tasks.requestHardwareTimer(taskHandle, 0)) { VLF(" (no hardware timer!)"); } else { VLF(""); }
+    if (useFastHardwareTimers && !tasks.requestHardwareTimer(taskHandle, 0)) { VLF(" (no hardware timer!)"); DF("WRN:"); D(axisPrefix); DLF("no hardware timer; using software"); } else { VLF(""); }
   } else {
-    VLF("FAILED!");
+    VLF("FAILED!"); DF("ERR:"); D(axisPrefix); DLF("motor task allocation failed");
     return false;
   }
 

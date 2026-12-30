@@ -64,7 +64,7 @@ bool GpioDs2413::init() {
   if (deviceCount > 0) {
     VF("MSG: GPIO, start DS2413 monitor task (rate 100ms priority 7)... ");
     found = tasks.add(100, 0, true, 7, ds2413Wrapper, "ds2413") != 0;
-    if (found) { VLF("success"); } else { VLF("FAILED!"); }
+    if (found) { VLF("success"); } else { VLF("FAILED!"); DLF("ERR: DS2413, monitor task failed"); }
   } else found = false;
 
   lastValidPin = deviceCount*2 - 1;

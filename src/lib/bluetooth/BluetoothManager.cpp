@@ -12,7 +12,7 @@ bool BluetoothManager::init() {
     setStation(stationNumber);
 
     VF("MSG: Bluetooth, init device ");
-    VF(sta->address); DF(" "); VF(sta->host);
+    VF(sta->address); VF(" "); VF(sta->host);
 
     int channel = 0;
     BTAddress address = BTAddress(sta->address);
@@ -33,8 +33,10 @@ bool BluetoothManager::init() {
     if (channel != 0 && SERIAL_BT.connect(address, channel, ESP_SPP_SEC_NONE, ESP_SPP_ROLE_SLAVE)) {
       VLF(" success");
       active = true;
+      connectionFailureReported = false;
     } else {
       VLF(" failed");
+      if (!connectionFailureReported) { DLF("WRN: Bluetooth, connection failed"); connectionFailureReported = true; }
     }
   }
 
@@ -42,7 +44,10 @@ bool BluetoothManager::init() {
 }
 
 void BluetoothManager::setStation(int number) {
-  if (number >= 1 && number <= BluetoothStationCount) stationNumber = number;
+  if (number >= 1 && number <= BluetoothStationCount) {
+    if (number != stationNumber) connectionFailureReported = false;
+    stationNumber = number;
+  }
   sta = &settings.station[stationNumber - 1];
 }
 

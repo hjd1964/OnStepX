@@ -17,7 +17,7 @@ bool GpioSws::init() {
 
   startTimeMs = millis();
   VF("MSG: GPIO, start SwsGpio monitor task (rate 1000ms priority 7)... ");
-  if (tasks.add(1000, 0, true, 7, swsGpioWrapper, "SwsGpio")) { VLF("success"); } else { VLF("FAILED!"); return false; }
+  if (tasks.add(1000, 0, true, 7, swsGpioWrapper, "SwsGpio")) { VLF("success"); } else { VLF("FAILED!"); DLF("ERR: GpioSws, monitor task failed"); return false; }
 
   found = true;
   return true;

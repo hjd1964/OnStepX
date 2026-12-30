@@ -21,7 +21,7 @@ public:
       // The const accessor checks it without marking the flash buffer dirty.
       return EEPROM.length() == sz && EEPROM.getConstDataPtr() != nullptr;
     #else
-      VLF("MSG: NvDevice, NOT FOUND!");
+      DLF("ERR: NvDevice, ESP EEPROM emulation unavailable");
       return false;
     #endif
   }

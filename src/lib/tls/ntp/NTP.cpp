@@ -38,7 +38,7 @@ bool TlsNTP::init() {
     VLF("success");
     active = true;
   } else {
-    VLF("FAILED!");
+    VLF("FAILED!"); DLF("ERR: NTP, monitor task failed");
     active = false;
   }
 

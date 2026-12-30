@@ -765,14 +765,14 @@ bool Axis::motionError(Direction direction) {
     result = getInstrumentCoordinateSteps() > lroundf(0.9F*INT32_MAX) ||
              (limitsCheck && homingStage == HOME_NONE && getInstrumentCoordinate() > maxMeasure->value + 1.0F/stepsPerMeasureValue) ||
              (!commonMinMaxSense && errors.maxLimitSensed);
-    if (result == true && result != lastErrorResult) { VF("MSG:"); V(axisPrefix); VLF("motion error forward limit"); }
+    if (result == true && result != lastErrorResult) { DF("ERR:"); D(axisPrefix); DLF("motion error forward limit"); }
   }
 
   if (!result && (direction == DIR_REVERSE || direction == DIR_BOTH)) {
     result = getInstrumentCoordinateSteps() < lroundf(0.9F*INT32_MIN) ||
              (limitsCheck && homingStage == HOME_NONE && getInstrumentCoordinate() < minMeasure->value - 1.0F/stepsPerMeasureValue) ||
              (!commonMinMaxSense && errors.minLimitSensed);
-    if (result == true && result != lastErrorResult) { VF("MSG:"); V(axisPrefix); VLF("motion error reverse limit"); }
+    if (result == true && result != lastErrorResult) { DF("ERR:"); D(axisPrefix); DLF("motion error reverse limit"); }
   }
 
   lastErrorResult = result;

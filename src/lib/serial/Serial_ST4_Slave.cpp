@@ -19,6 +19,15 @@
 #define ST4_DATA_OUT_PIN ST4_W_PIN
 #define ST4_TONE_PIN ST4_E_PIN
 
+// The clock handler runs in interrupt context. Coalesce each fault until a
+// clean frame, then report it later from the foreground.
+#define ST4_ERROR_TIMEOUT 1
+#define ST4_ERROR_SEND 2
+#define ST4_ERROR_START 4
+#define ST4_ERROR_RECEIVE 8
+#define ST4_ERROR_STOP 16
+#define ST4_RECORD_ERROR(bit) do { pendingErrors |= (bit) & ~latchedErrors; latchedErrors |= (bit); } while (0)
+
 IRAM_ATTR void dataClock() { SerialST4.poll(); }
 
 void SerialST4Slave::begin(long baudRate = 9600) {
@@ -40,6 +49,8 @@ void SerialST4Slave::begin(long baudRate = 9600) {
   recv_head = 0;
   recv_tail = 0;
   recv_buffer[0] = 0;
+  pendingErrors = 0;
+  latchedErrors = 0;
 
   VF("MSG: SerialST4Slave, start shcTone task (rate 40ms priority 0)... ");
   handle = tasks.add(0, 0, true, 0, shcTone, "tone");
@@ -49,14 +60,14 @@ void SerialST4Slave::begin(long baudRate = 9600) {
     pinModeEx2(ST4_TONE_PIN, OUTPUT, LOW);
     pinModeEx2(ST4_DATA_OUT_PIN, OUTPUT, LOW);
 
-    if (!tasks.requestHardwareTimer(handle, 0)) { VLF("(no hardware timer!)"); } else { VLF("success"); }
+    if (!tasks.requestHardwareTimer(handle, 0)) { VLF("(no hardware timer!)"); DLF("WRN: SerialST4, no hardware timer; using software"); } else { VLF("success"); }
     tasks.setPeriod(handle, ST4_TONE_INTERVAL);
 
     attachInterrupt(digitalPinToInterrupt(ST4_CLOCK_PIN), dataClock, CHANGE);
 
     isActive = true;
   } else {
-    VLF("FAILED!");
+    VLF("FAILED!"); DLF("ERR: SerialST4, monitor task failed");
   }
 }
 
@@ -89,6 +100,7 @@ void SerialST4Slave::paused(bool state) {
 
 bool SerialST4Slave::active() {
   if (!isActive) return false;
+  reportPendingErrors();
 
   bool result = false;
   noInterrupts();
@@ -139,6 +151,7 @@ size_t SerialST4Slave::write(const uint8_t *data, size_t quantity) {
 
 int SerialST4Slave::available(void) {
   if (!isActive) return 0;
+  reportPendingErrors();
 
   int a = 0;
   noInterrupts();
@@ -146,6 +159,18 @@ int SerialST4Slave::available(void) {
   interrupts();
 
   return a;
+}
+
+void SerialST4Slave::reportPendingErrors() {
+  noInterrupts();
+  uint8_t errors = pendingErrors;
+  pendingErrors = 0;
+  interrupts();
+  if (errors & ST4_ERROR_TIMEOUT) DLF("WRN: SerialST4.poll(), timeout error");
+  if (errors & ST4_ERROR_SEND) DLF("WRN: SerialST4.poll(), send retry requested");
+  if (errors & ST4_ERROR_START) DLF("WRN: SerialST4.poll(), frame/start error");
+  if (errors & ST4_ERROR_RECEIVE) DLF("WRN: SerialST4.poll(), receive rejected");
+  if (errors & ST4_ERROR_STOP) DLF("WRN: SerialST4.poll(), frame/stop error");
 }
 
 int SerialST4Slave::read(void) {
@@ -189,7 +214,7 @@ IRAM_ATTR void SerialST4Slave::poll() {
 
   unsigned long timeInMilliseconds = millis();
   if ((long)((timeInMilliseconds - lastTimeInMilliseconds) - (unsigned long)ST4_MAX_BIT_TIME) > 0) {
-    DLF("WRN: SerialST4.poll(), timeout error");
+    ST4_RECORD_ERROR(ST4_ERROR_TIMEOUT);
     index = 9;
   }
   lastTimeInMilliseconds = timeInMilliseconds;
@@ -202,7 +227,7 @@ IRAM_ATTR void SerialST4Slave::poll() {
       if (!send_error) {
         data_out = SerialST4.xmit_buffer[SerialST4.xmit_head]; 
         if (data_out != 0) SerialST4.xmit_head++;
-      } else { DLF("WRN: SerialST4.poll(), send retry requested"); }
+      } else { ST4_RECORD_ERROR(ST4_ERROR_SEND); }
 
       r_parity = 0;
       s_parity = 0;
@@ -215,7 +240,7 @@ IRAM_ATTR void SerialST4Slave::poll() {
       if (digitalRead(ST4_DATA_IN_PIN) != LOW) {
         frame_error = true;
         index = 9;
-        DLF("WRN: SerialST4.poll(), frame/start error");
+        ST4_RECORD_ERROR(ST4_ERROR_START);
       }
     break;
     case 15: case 13: case 11: case 9: case 7: case 5: case 3: case 1: // send data bit (clock LOW)
@@ -261,9 +286,11 @@ IRAM_ATTR void SerialST4Slave::poll() {
             SerialST4.recv_buffer[SerialST4.recv_tail] = (char)data_in; 
             SerialST4.recv_buffer[++SerialST4.recv_tail] = (char)0;
           }
-        } else { DLF("WRN: SerialST4.poll(), receive rejected"); }
+        } else { ST4_RECORD_ERROR(ST4_ERROR_RECEIVE); }
 
-      } else { DLF("WRN: SerialST4.poll(), frame/stop error"); }
+        if (!send_error && !recv_error) latchedErrors = 0;
+
+      } else { ST4_RECORD_ERROR(ST4_ERROR_STOP); }
 
     break;
   }

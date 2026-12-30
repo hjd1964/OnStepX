@@ -24,7 +24,7 @@ void Watchdog::enable(int seconds) {
         VLF("success"); 
         if (!tasks.requestHardwareTimer(monitorHandle, 0)) { DLF("WRN: Watchdog, hardware timer unavailable; using software"); }
       } else {
-        VLF("FAILED!");
+        VLF("FAILED!"); DLF("ERR: Watchdog, monitor task failed");
         return;
       }
     }

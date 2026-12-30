@@ -36,7 +36,7 @@ bool RainGeneric::init() {
     VLF("success");
     sourceRainGenericOutdoor.attach();
     active = true;
-  } else { VLF("FAILED!"); }
+  } else { VLF("FAILED!"); DLF("ERR: RainGeneric, monitor task failed"); }
 
   return active;
 }

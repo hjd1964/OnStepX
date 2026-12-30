@@ -46,7 +46,7 @@ bool RainDigital::init() {
     nextSampleAt = (uint32_t)millis();
     sourceRainDigitalOutdoor.attach();
     active = true;
-  } else { VLF("FAILED!"); }
+  } else { VLF("FAILED!"); DLF("ERR: RainDigital, monitor task failed"); }
 
   return active;
 }

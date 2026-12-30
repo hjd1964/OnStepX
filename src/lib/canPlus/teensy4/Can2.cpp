@@ -20,7 +20,7 @@ void CanPlus2Teesny4::init() {
 
   VLF("MSG: CanPlus, CAN_TEENSY4 CAN2 Start...");
   VF("MSG: CanPlus, start callback monitor task (rate "); V(CAN_RECV_RATE_MS); VF("ms priority 3)... ");
-  if (!tasks.add(CAN_RECV_RATE_MS, 0, true, 3, canT4Poll2, "SysCan2")) { VLF("FAILED!"); return; }
+  if (!tasks.add(CAN_RECV_RATE_MS, 0, true, 3, canT4Poll2, "SysCan2")) { VLF("FAILED!"); DLF("ERR: CAN2, monitor task failed"); return; }
   VLF("success");
 
   can2.begin();

@@ -27,7 +27,7 @@ bool AnalogTemperaturew::init() {
     VLF("success");
     sourceTAnalogOutdoor.attach();
     active = true;
-  } else { VLF("FAILED!"); }
+  } else { VLF("FAILED!"); DLF("ERR: TAnalogw, monitor task failed"); }
 
   return active;
 }

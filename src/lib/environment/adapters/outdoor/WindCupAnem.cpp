@@ -76,7 +76,7 @@ bool CupAnem::init() {
     }
     sourceWindCupAnemOutdoor.attach();
     active = true;
-  } else { VLF("FAILED!"); }
+  } else { VLF("FAILED!"); DLF("ERR: CupAnem, monitor task failed"); }
 
   return active;
 }

@@ -137,7 +137,7 @@ void KTechMotor::setReverse(int8_t state) {
   if (!ready) return;
 
   if (state == ON) {
-    V("WRN:"); V(axisPrefix); VLF("axis reversal must be accomplished with hardware or KTech setup!");
+    D("WRN:"); D(axisPrefix); DLF("axis reversal must be accomplished with hardware or KTech setup!");
   }
 }
 

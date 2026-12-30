@@ -164,7 +164,7 @@ bool StepDirDriver::init() {
   microstepCodeSlewing = subdivisionsToCode(normalizedMicrostepsSlewing);
 
   if (microstepCode == OFF || microstepCodeSlewing == OFF || normalizedMicrosteps < normalizedMicrostepsSlewing) {
-    DF("MSG:"); D(axisPrefix); DLF("invalid microstep mode for this driver.");
+    DF("WRN:"); D(axisPrefix); DLF("invalid microstep mode for this driver.");
     return false;
   }
 

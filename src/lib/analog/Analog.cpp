@@ -244,7 +244,7 @@ bool AnalogClass::pwmInit(int16_t pin, const AnalogPwmConfig& cfg) {
         analogWriteFrequency(p, reqHz);
         if (!warned) {
           warned = true;
-          VLF("WRN: Analog, adding new resolutions/frequencies may affect other PWM pins (tone, servo, due to shared timers.)");
+          DLF("WRN: Analog, adding new resolutions/frequencies may affect other PWM pins (tone, servo, due to shared timers.)");
         }
       #elif HAL_HAS_GLOBAL_PWM_FREQUENCY
         if (reqHz != gPwmHz) {
@@ -254,7 +254,7 @@ bool AnalogClass::pwmInit(int16_t pin, const AnalogPwmConfig& cfg) {
           }
           analogWriteFrequency(reqHz);
           gPwmHz = reqHz;
-          VF("WRN: Analog, pwmInit global PWM freq changed hz="); VL(reqHz);
+          DF("WRN: Analog, pwmInit global PWM freq changed hz="); DL(reqHz);
         }
       #else
         DF("ERR: Analog, pwmInit no PWM frequency control pin="); DL(pin);
@@ -268,13 +268,13 @@ bool AnalogClass::pwmInit(int16_t pin, const AnalogPwmConfig& cfg) {
         analogWriteResolution(p, reqBits);
         if (!warned) {
           warned = true;
-          VLF("WRN: Analog, adding new resolutions/frequencies may affect other PWM pins (tone, servo, due to shared timers.)");
+          DLF("WRN: Analog, adding new resolutions/frequencies may affect other PWM pins (tone, servo, due to shared timers.)");
         }
     #elif HAL_HAS_GLOBAL_PWM_RESOLUTION
       if (reqBits != gPwmBits) {
         analogWriteResolution(reqBits);
         gPwmBits = reqBits;
-        VF("WRN: Analog, pwmInit global PWM bits set bits="); VL(reqBits);
+        DF("WRN: Analog, pwmInit global PWM bits set bits="); DL(reqBits);
       }
       #endif
     } else reqBits = (uint16_t)BITS_FROM_RANGE(reqRange);
@@ -346,7 +346,8 @@ uint32_t AnalogClass::pwmRange(int16_t pin) const {
 void AnalogClass::write(int16_t pin, uint32_t v) {
   uint8_t p;
   if (!toCorePin(pin, p)) {
-    VF("WRN: Analog write(u32) invalid pin="); VL(pin);
+    static bool reported = false;
+    if (!reported) { reported = true; DF("WRN: Analog write(u32) invalid pin="); DL(pin); }
     return;
   }
 
@@ -362,7 +363,8 @@ void AnalogClass::write(int16_t pin, uint32_t v) {
 void AnalogClass::write(int16_t pin, float x01) {
   uint8_t p;
   if (!toCorePin(pin, p)) {
-    VF("WRN: Analog write(f) invalid pin="); VL(pin);
+    static bool reported = false;
+    if (!reported) { reported = true; DF("WRN: Analog write(f) invalid pin="); DL(pin); }
     return;
   }
 
@@ -379,7 +381,8 @@ void AnalogClass::write(int16_t pin, float x01) {
 void AnalogClass::writeQ16(int16_t pin, uint16_t q16) {
   uint8_t p;
   if (!toCorePin(pin, p)) {
-    VF("WRN: Analog writeQ16 invalid pin="); VL(pin);
+    static bool reported = false;
+    if (!reported) { reported = true; DF("WRN: Analog writeQ16 invalid pin="); DL(pin); }
     return;
   }
 
@@ -525,7 +528,7 @@ bool AnalogClass::adcInit(int16_t pin, const AnalogAdcConfig& cfg) {
         }
         analogReadResolution(reqBits);
         gAdcBits = reqBits; // reflect actual global state
-        VF("WRN: Analog, adcInit global ADC bits set bits="); VL(reqBits);
+        DF("WRN: Analog, adcInit global ADC bits set bits="); DL(reqBits);
       }
     #else
       DF("ERR: Analog, adcInit no ADC resolution control pin="); DL(pin);
@@ -595,7 +598,8 @@ uint32_t AnalogClass::adcRange(int16_t pin) const {
 uint32_t AnalogClass::read(int16_t pin) {
   uint8_t p;
   if (!toCorePin(pin, p)) {
-    VF("WRN: Analog, read invalid pin="); VL(pin);
+    static bool reported = false;
+    if (!reported) { reported = true; DF("WRN: Analog, read invalid pin="); DL(pin); }
     return 0;
   }
 
@@ -614,7 +618,8 @@ uint32_t AnalogClass::read(int16_t pin) {
 float AnalogClass::readf(int16_t pin) {
   uint8_t p;
   if (!toCorePin(pin, p)) {
-    VF("WRN: Analog, readf invalid pin="); VL(pin);
+    static bool reported = false;
+    if (!reported) { reported = true; DF("WRN: Analog, readf invalid pin="); DL(pin); }
     return 0.0f;
   }
   (void)p;
@@ -628,7 +633,8 @@ float AnalogClass::readf(int16_t pin) {
 float AnalogClass::readV(int16_t pin) {
   uint8_t p;
   if (!toCorePin(pin, p)) {
-    VF("WRN: Analog, readV invalid pin="); VL(pin);
+    static bool reported = false;
+    if (!reported) { reported = true; DF("WRN: Analog, readV invalid pin="); DL(pin); }
     return 0.0f;
   }
 
@@ -659,7 +665,8 @@ uint16_t AnalogClass::read10(int16_t pin) {
 uint16_t AnalogClass::readQ16(int16_t pin) {
   uint8_t p;
   if (!toCorePin(pin, p)) {
-    VF("WRN: Analog, readQ16 invalid pin="); VL(pin);
+    static bool reported = false;
+    if (!reported) { reported = true; DF("WRN: Analog, readQ16 invalid pin="); DL(pin); }
     return 0;
   }
   (void)p;

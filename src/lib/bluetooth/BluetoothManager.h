@@ -67,7 +67,7 @@ class BluetoothManager {
     int stationNumber = 1;
 
   private:
-    
+    bool connectionFailureReported = false;
 };
 
 extern BluetoothManager bluetoothManager;

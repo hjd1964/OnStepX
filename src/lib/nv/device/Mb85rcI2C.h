@@ -15,7 +15,7 @@ public:
     wire_->beginTransmission(addr_);
     bool success = (wire_->endTransmission() == 0);
     VF("MSG: NvDevice, MB85RC "); V(sizeBytes()/1024); VF("KB I2C FRAM ");
-    if (success) { VLF("found"); } else { VLF("NOT FOUND!"); }
+    if (success) { VLF("found"); } else { VLF("NOT FOUND!"); DLF("ERR: NvDevice, MB85RC I2C FRAM not found"); }
     return success;
   }
 

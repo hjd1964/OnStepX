@@ -23,7 +23,7 @@ public:
     wire_->beginTransmission(addr_);
     bool success = (wire_->endTransmission() == 0);
     VF("MSG: NvDevice, 24xx "); V(sizeBytes()/1024); VF("KB I2C EEPROM ");
-    if (success) { VLF("found"); } else { VLF("NOT FOUND!"); }
+    if (success) { VLF("found"); } else { VLF("NOT FOUND!"); DLF("ERR: NvDevice, 24xx I2C EEPROM not found"); }
     return success;
   }
 

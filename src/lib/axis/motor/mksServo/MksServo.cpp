@@ -159,13 +159,13 @@ bool Mks42DMotor::init() {
 void Mks42DMotor::setReverse(int8_t state) {
   if (!ready) return;
   if (state == ON) {
-    V("WRN:"); V(axisPrefix); VLF("axis reversal must be done in MKS setup or wiring!");
+    D("WRN:"); D(axisPrefix); DLF("axis reversal must be done in MKS setup or wiring!");
   }
 }
 
 void Mks42DMotor::setReverse(bool state) {
   if (state) {
-    V("WRN:"); V(axisPrefix); VLF("software reverse requested; prefer MKS setup or wiring!");
+    D("WRN:"); D(axisPrefix); DLF("software reverse requested; prefer MKS setup or wiring!");
   }
   Motor::setReverse(state);
 }
