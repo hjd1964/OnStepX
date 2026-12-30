@@ -206,7 +206,17 @@ void Mount::begin() {
       const bool commissioningAllowed = !va && !vb && missingA && missingB;
       startupAuthority.setCommissioningAllowed(commissioningAllowed);
       if (commissioningAllowed) {
-        VLF("MSG: Mount, startup authority commissioning allowed (coordinate memory not initialized)");
+        DLF("WRN: Mount, coordinate memory not initialized");
+        if (!initError.nv && !motorFault()) {
+          #if MOUNT_STARTUP_MODE == SA_PERMISSIVE
+            if (startupResetError == CE_NONE) {
+              DLF("MSG: Mount, initial motor counters set to zero");
+            }
+          #else
+            DLF("MSG: Mount, at physical home [Set Origin] before use");
+          #endif
+          DLF("MSG: Mount, at physical home [Home/Reset] to refine");
+        }
       } else {
         VF("MSG: Mount, startup authority coordinate memory verified (A=");
         if (missingA) { VF("missing"); } else
@@ -238,10 +248,17 @@ void Mount::begin() {
             captureNominalIndexPositions();
             mount.syncFromOnStepToEncoders = true;
             startupAuthority.setTrusted(true);
+            if (startupAuthority.trusted()) {
+              DLF("MSG: Mount, saved coordinates restored");
+            } else {
+              DLF("WRN: Mount, restored coordinates not trusted");
+            }
           } else { DLF("WRN: Mount, coordinate memory restore failed"); }
         } else {
           DLF("WRN: Mount, coordinate memory restore failed");
         }
+      } else if (!commissioningAllowed) {
+        DLF("WRN: Mount, no trusted saved coordinates");
       }
     }
   #endif

@@ -64,26 +64,33 @@ void StartupAuthority::logStatus() const {
       DLF("strict");
     #endif
 
-    if (trustedValue) { DLF("MSG: Mount, SA trusted: coordinate basis is valid"); } else {
+    if (trustedValue) {
+      #if MOUNT_STARTUP_MODE == SA_PERMISSIVE
+        DLF("MSG: Mount, startup position accepted");
+      #else
+        DLF("MSG: Mount, SA trusted: coordinate basis is valid");
+      #endif
+    } else {
       DLF("WRN: Mount, startup authority is not trusted");
       switch (untrustedReason) {
         case Reason::NvFault:    DLF("WRN: Mount, SA blocked by a latched NV fault"); break;
         case Reason::MotorFault: DLF("WRN: Mount, SA revoked by a latched motor or encoder fault"); break;
         case Reason::HomeSearch: DLF("WRN: Mount, SA requires a home coordinate reference"); break;
-        default: DLF("WRN: Mount, SA requires an established coordinate basis"); break;
+        default: break;
       }
     }
 
     if (!trustedValue && untrustedReason == Reason::NotEstablished) {
-      DF("MSG: Mount, absolute encoder axes: axis 1=");
-      D(axis1.motor->hasAbsoluteEncoder() ? "yes" : "no");
-      DF(", axis 2=");
-      D(axis2.motor->hasAbsoluteEncoder() ? "yes" : "no");
-      DF("; encoder origins=");
-      if (absoluteCoordinateOriginsEstablishedValue) { DLF("established"); } else { DLF("missing"); }
-      #if MOUNT_COORDS_MEMORY == ON
-        DLF("MSG: Mount, coordinate memory is enabled (see restore diagnostics)");
-      #else
+      if (axis1.motor->hasAbsoluteEncoder() || axis2.motor->hasAbsoluteEncoder()) {
+        DF("MSG: Mount, absolute encoders: axis 1=");
+        D(axis1.motor->hasAbsoluteEncoder() ? "yes" : "no");
+        DF(", axis 2=");
+        D(axis2.motor->hasAbsoluteEncoder() ? "yes" : "no");
+        DL("");
+        DF("MSG: Mount, absolute encoder origins: ");
+        if (absoluteCoordinateOriginsEstablishedValue) { DLF("established"); } else { DLF("missing"); }
+      }
+      #if MOUNT_COORDS_MEMORY == OFF
         DLF("MSG: Mount, coordinate memory is disabled");
       #endif
     }
