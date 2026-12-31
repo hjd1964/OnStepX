@@ -2,8 +2,6 @@
 // Pin map for SAL_XB1 (ESP32S)
 #pragma once
 
-// The SAL-XB1 has onboard MB85RC64 FRAM.
-#define PINMAP_NV_DRIVER_DEFAULT NV_MB85RC64
 
 #if defined(ESP32)
 

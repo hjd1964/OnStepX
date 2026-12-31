@@ -2,8 +2,6 @@
 // Pin map for JTW Manticore (ESP32S)
 #pragma once
 
-// The Manticore has onboard MB85RC64 FRAM.
-#define PINMAP_NV_DRIVER_DEFAULT NV_MB85RC64
 
 #if defined(ESP32)
 
