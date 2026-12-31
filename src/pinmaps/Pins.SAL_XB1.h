@@ -5,10 +5,6 @@
 // The SAL-XB1 has onboard MB85RC64 FRAM.
 #define PINMAP_NV_DRIVER_DEFAULT NV_MB85RC64
 
-#if NV_DRIVER != NV_DEFAULT
-  #error "SAL-XB1 selects NV_MB85RC64 automatically; remove the NV_DRIVER override or set it to NV_DEFAULT."
-#endif
-
 #if defined(ESP32)
 
 // Serial0: RX Pin GPIO3, TX Pin GPIO1 (to USB serial adapter)

@@ -5,10 +5,6 @@
 // The Manticore has onboard MB85RC64 FRAM.
 #define PINMAP_NV_DRIVER_DEFAULT NV_MB85RC64
 
-#if NV_DRIVER != NV_DEFAULT
-  #error "MANTICORE selects NV_MB85RC64 automatically; remove the NV_DRIVER override or set it to NV_DEFAULT."
-#endif
-
 #if defined(ESP32)
 
 // Manticore's remote GPIO is provided by its SWS processor.
