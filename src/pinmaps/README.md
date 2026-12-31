@@ -60,8 +60,8 @@ driver model, motor current, UART addressing, and physical straps using
 | --- | --- |
 | [STM32 Bluepill](Pins.STM32B.h) | The map accepts STM32F103xB or STM32F303xC. Serial A uses PA10/PA9 through the serial adapter; Serial B uses PB11/PB10. The RTC/EEPROM I2C connections are PB7 SDA/PB6 SCL. Match storage configuration to the installed device. |
 | [JTWSTM rev 2.1](Pins.JTWPCB2.h) | Uses STM32F401/F411. Serial A is PA10/PA9 and Serial B PA3/PA2; AUX5/AUX6 also name the Serial A pins. PPS defaults to PC14 and the buzzer to PC15. |
-| [JTW MANTICORE](Pins.Manticore.h) | Uses separate ESP32 controller/SWS processors. The pinmap selects `GPIO_DEVICE SWS` automatically; leave the setting undefined or set it to `OFF`. Pin initialization checks which MCU received the firmware and stops with a diagnostic if OnStepX is on the SWS MCU. The controller link uses RX GPIO39/TX GPIO18; driver UART uses GPIO17/16. |
-| [SAL-XB1](Pins.SAL_XB1.h) | Uses ESP32, with Serial B GPIO16/17 and TMC UART RX GPIO39/TX GPIO4. AUX5/AUX6 also name the USB serial-adapter pins GPIO1/3. Default OneWire uses GPIO25. |
+| [JTW MANTICORE](Pins.Manticore.h) | Uses separate ESP32 controller/SWS processors and onboard MB85RC64 FRAM. Leave `NV_DRIVER` undefined or set it to `NV_DEFAULT` to select the FRAM. The pinmap selects `GPIO_DEVICE SWS` automatically; leave the setting undefined or set it to `OFF`. Pin initialization checks which MCU received the firmware and stops with a diagnostic if OnStepX is on the SWS MCU. The controller link uses RX GPIO39/TX GPIO18; driver UART uses GPIO17/16. |
+| [SAL-XB1](Pins.SAL_XB1.h) | Uses ESP32 and onboard MB85RC64 FRAM. Leave `NV_DRIVER` undefined or set it to `NV_DEFAULT` to select the FRAM. Serial B uses GPIO16/17 and TMC UART uses RX GPIO39/TX GPIO4. AUX5/AUX6 also name the USB serial-adapter pins GPIO1/3. Default OneWire uses GPIO25. |
 | [MicroScope v0.2](Pins.MicroScope.h) | Experimental ESP32 map. Default OneWire is GPIO26; status and reticle use GPIO25. The add-on programming control pins are OFF in the map. |
 
 ## Provisional board ports
