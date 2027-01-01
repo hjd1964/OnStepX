@@ -5,6 +5,7 @@
 #include "../../lib/tasks/OnTask.h"
 #include "../../lib/convert/Convert.h"
 #include "ProcessCmds.h"
+#include "J2000.h"
 
 #include "../../telescope/Telescope.h"
 
@@ -133,6 +134,9 @@ void CommandProcessor::poll() {
     bool numericReply = true;
     bool suppressFrame = false;
 
+    #if defined(MOUNT_PRESENT) && MOUNT_J2000_CHANNEL != OFF
+      if (channel == MOUNT_J2000_CHANNEL) commandError = j2000Command(*this, reply, buffer.getCmd(), buffer.getParameter(), &suppressFrame, &numericReply); else
+    #endif
     commandError = command(reply, buffer.getCmd(), buffer.getParameter(), &suppressFrame, &numericReply);
 
     if (numericReply) {

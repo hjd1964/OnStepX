@@ -144,6 +144,10 @@
                                           //              2x refraction of the poles. Use TOPO_STRICT to apply refraction in full there.
                                           //              Use OBSERVED_PLACE for no refraction.
 
+#define MOUNT_J2000_CHANNEL           OFF //    OFF, or the one connection that uses J2000 (Stellarium Mobile Plus):       Option
+                                          //         J2000_IP_9999, J2000_IP_9996, J2000_IP_9997, J2000_IP_9998,
+                                          //         J2000_BLUETOOTH, J2000_SERIAL_A, J2000_SERIAL_B, J2000_SERIAL_C, J2000_SERIAL_D
+
 #define MOUNT_COORDS_MEMORY           OFF //    OFF, ON Remembers approximate mount coordinates across power cycles.          Option
                                           //         Requires FRAM NV memory and the mount must not move while powered down.
 

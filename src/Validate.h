@@ -505,6 +505,19 @@
   #error "Configuration (Config.h): Setting MOUNT_COORDS unknown, use a valid MOUNT COORDS (from Constants.h)"
 #endif
 
+#if MOUNT_J2000_CHANNEL != OFF && \
+    MOUNT_J2000_CHANNEL != J2000_IP_9999 && \
+    MOUNT_J2000_CHANNEL != J2000_IP_9996 && \
+    MOUNT_J2000_CHANNEL != J2000_IP_9997 && \
+    MOUNT_J2000_CHANNEL != J2000_IP_9998 && \
+    MOUNT_J2000_CHANNEL != J2000_BLUETOOTH && \
+    MOUNT_J2000_CHANNEL != J2000_SERIAL_A && \
+    MOUNT_J2000_CHANNEL != J2000_SERIAL_B && \
+    MOUNT_J2000_CHANNEL != J2000_SERIAL_C && \
+    MOUNT_J2000_CHANNEL != J2000_SERIAL_D
+  #error "Configuration (Config.h): Setting MOUNT_J2000_CHANNEL unknown, use OFF or a J2000_ name (see Config.h)"
+#endif
+
 #if MOUNT_COORDS_MEMORY != ON && MOUNT_COORDS_MEMORY != OFF
   #error "Configuration (Config.h): Setting MOUNT_COORDS_MEMORY unknown, use ON or OFF"
 #endif

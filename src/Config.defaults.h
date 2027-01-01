@@ -662,6 +662,9 @@
 #ifndef MOUNT_COORDS
 #define MOUNT_COORDS                  TOPOCENTRIC                 // mount coordinate system
 #endif
+#ifndef MOUNT_J2000_CHANNEL
+#define MOUNT_J2000_CHANNEL           OFF                         // command channel that uses J2000 coordinates
+#endif
 #ifndef MOUNT_COORDS_MEMORY
 #define MOUNT_COORDS_MEMORY           OFF                         // ON Enables mount position memory
 #endif

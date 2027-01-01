@@ -88,6 +88,17 @@
 #define ASTROMETRIC_J2000           4
 #define MOUNT_COORDS_LAST           4
 
+// command channels for MOUNT_J2000_CHANNEL
+#define J2000_IP_9999                 'I'
+#define J2000_IP_9996                 '1'
+#define J2000_IP_9997                 '2'
+#define J2000_IP_9998                 '3'
+#define J2000_BLUETOOTH               'T'
+#define J2000_SERIAL_A                'A'
+#define J2000_SERIAL_B                'B'
+#define J2000_SERIAL_C                'C'
+#define J2000_SERIAL_D                'D'
+
 // STARTUP AUTHORITY MODE
 #define SA_STRICT                   1
 #define SA_AUTO                     2
