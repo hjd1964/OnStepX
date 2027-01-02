@@ -540,6 +540,8 @@ private:
   float abortAccelTime = NAN;  // abort slew acceleration time in seconds
 
   HomingStage homingStage = HOME_NONE;
+  bool homeSearchActive = false;   // set until a home search succeeds
+  long homeSearchOriginSteps = 0;  // motor position where the search started
 
   const AxisPins *pins;
 

@@ -265,6 +265,7 @@ CommandError Axis::resetPosition(double value) {
 CommandError Axis::resetPositionSteps(long value) {
   if (autoRate != AR_NONE) return CE_SLEW_IN_MOTION;
   if (motor->getFrequencySteps() != 0) return CE_SLEW_IN_MOTION;
+  homeSearchOriginSteps += value - motor->getMotorPositionSteps();
   motor->resetPositionSteps(value);
   return CE_NONE;
 }
@@ -462,6 +463,23 @@ CommandError Axis::autoSlewHome(unsigned long timeout) {
   if (motionError(DIR_BOTH)) return CE_SLEW_ERR_OUTSIDE_LIMITS;
   if (motorFault()) return CE_SLEW_ERR_HARDWARE_FAULT;
 
+  // all searches since the last successful home share one travel limit
+  if (pins->axisSense.homeTrigger != OFF && homingStage == HOME_NONE) {
+    if (!homeSearchActive) {
+      homeSearchActive = true;
+      homeSearchOriginSteps = motor->getMotorPositionSteps();
+    }
+    float travel = (motor->getMotorPositionSteps() - homeSearchOriginSteps)/stepsPerMeasureValue;
+    if (!sense.isOn(homeSenseHandle)) travel = -travel;
+    if (travel < 0.0F) travel = 0.0F;
+    float remaining = pins->axisSense.homeDistLimit - travel;
+    if (remaining <= 0.0F) {
+      DF("WRN:"); D(axisPrefix); DLF("autoSlewHome travel limit reached");
+      return CE_SLEW_ERR_OUTSIDE_LIMITS;
+    }
+    if (timeout == 0) timeout = (remaining/slewFreq)*1.2F*1000.0F;
+  }
+
   motionComplete = false;
   if (pins->axisSense.homeTrigger != OFF) {
     motor->setSynchronized(true);
@@ -631,6 +649,7 @@ void Axis::poll() {
         if (homingStage == HOME_FINE) {
           homingStage = HOME_NONE;
           motionComplete = true;
+          homeSearchActive = false;
         }
         if (homingStage != HOME_NONE) {
           float f = fabs(slewFreq)/6.0F;
